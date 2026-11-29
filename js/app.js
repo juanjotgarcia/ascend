@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.15.2';
+const VERSION = '1.16.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -51,7 +51,7 @@ function parseRoute(r) {
   r = String(r || '');
   if (r === 'skills') { trainTab = 'skills'; return ['train', null]; }
   if (r === 'settings' || r.startsWith('settings/')) { const sec = r.split('/')[1] || null; return ['settings', SETTINGS_SECS.some(x => x.id === sec) ? sec : null]; }
-  return [NAV.find(n => n.id === r) || r === 'path' ? r : 'today', null];
+  return [NAV.find(n => n.id === r) || r === 'path' || r === 'insights' ? r : 'today', null];
 }
 // History entries pushed for Settings (so Android's back button steps out). Leaving Settings by a tab unwinds them.
 let navDepth = 0, pendingGo = null;
@@ -92,7 +92,7 @@ function render(scrollTop = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
   if (!S.onboarded) { app.classList.add('onboarding'); paintView(v, 'onb' + onb.step, viewOnboarding(), scrollTop); renderNav(); return; }
   app.classList.remove('onboarding');
-  paintView(v, route, stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings })[route]), scrollTop);
+  paintView(v, route, stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]), scrollTop);
   renderNav();
   if (scrollTop) {
     window.scrollTo({ top: 0 });
@@ -102,7 +102,7 @@ function render(scrollTop = false) {
   for (const [sel, cls] of fxQueue) document.querySelectorAll(sel).forEach(n => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); });
   fxQueue = [];
   countUps(scrollTop);
-  Motion.routeChanged(tr(!S.onboarded ? '' : route === 'path' ? 'Path to King' : route === 'settings' ? ((SETTINGS_SECS.find(x => x.id === settingsSec) || {}).title || 'Settings') : (NAV.find(n => n.id === route) || {}).label || ''));
+  Motion.routeChanged(tr(!S.onboarded ? '' : route === 'path' ? 'Path to King' : route === 'insights' ? 'Insights' : route === 'settings' ? ((SETTINGS_SECS.find(x => x.id === settingsSec) || {}).title || 'Settings') : (NAV.find(n => n.id === route) || {}).label || ''));
   tick();
 }
 let fxQueue = [];
@@ -115,7 +115,7 @@ function renderNav() {
   morphHTML(nav, `
     <i class="nav-pill" aria-hidden="true"></i>
     <div class="brand">${logoSVG({ size: 34 })}<span>ZELUM</span></div>
-    ${NAV.map(n => `<button class="nav-btn ${route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}">
+    ${NAV.map(n => `<button class="nav-btn ${route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today') ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}">
       <span class="nav-ic">${icon(n.icon)}${n.id === 'today' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
     <button class="nav-btn coach-side" data-act="coach"><span class="nav-ic">${icon('chat')}</span><span class="nav-l">Coach</span></button>`);
   document.getElementById('fab').style.display = S.onboarded ? '' : 'none';
@@ -154,6 +154,7 @@ function viewToday() {
     <p class="tiny muted mt-s">${fmtN(xpOnDay(k))} XP earned today · <button class="link" data-go="path">Path to King ${icon('right', 'xs')}</button></p>
   </section>
 
+  ${insReadyCard()}
   ${todayHabits()}
 
   <div class="grid mt">
@@ -165,6 +166,7 @@ function viewToday() {
       <p class="verse-note">${esc(v.note)}</p>
       ${faithDone ? '' : `<button class="btn soft wide mt" data-act="amen">${icon('heart', 'sm')} I've read & prayed — Amen</button>`}`, 'verse-card') : ''}
     ${trainTodayCard()}
+    ${insWeekCard()}
     ${missionsCard()}
     ${card(`<p class="quote">${esc(quoteOfDay())}</p>`, 'quote-card')}
   </div>`;
@@ -505,7 +507,8 @@ function viewMe() {
     ${questCard()}
     ${card(`${cardHead('Bodyweight', `<button class="btn soft sm" data-act="weighIn">${icon('plus', 'xs')} Log</button>`, 'scale')}${lineChart(bw, { unit: ' kg' })}
       ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`)}
-    ${card(`${cardHead('Workouts per week', '', 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}`)}
+    ${card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
+      <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`)}
     ${card(`${cardHead('Habit consistency', '<span class="tiny muted">12 weeks</span>', 'calendar')}${heatmap(12, k => dayCompletion(k))}
       <div class="row gap mt-s"><button class="btn ghost sm" data-go="habits">${icon('habits', 'xs')} Open Habits</button></div>`)}
 
@@ -522,15 +525,17 @@ const SETTINGS_SECS = [
   { id: 'notifications', title: 'Notifications', icon: 'bell', c: 'var(--danger)', sub: () => S.settings.notif.enabled ? 'On' : 'Off' },
   { id: 'appearance', title: 'Appearance & music colors', icon: 'palette', c: 'var(--accent)', sub: () => (THEMES[S.settings.theme.preset] || {}).name || 'Custom' },
   { id: 'language', title: 'Language', icon: 'globe', c: 'var(--accent-hi)', sub: () => langName(I18N.pref) },
+  { id: 'insights', title: 'Reviews & insights', icon: 'chart', c: 'var(--xp)', sub: () => revSet().auto ? `Weekly review on ${insDayName(revSet().day)}` : 'Reviews wait on Today' },
   { id: 'general', title: 'Training & app', icon: 'settings', c: 'var(--text-2)', sub: () => 'Days, goal, targets, sound, graphics' },
   { id: 'badges', title: 'Badges', icon: 'trophy', c: 'var(--xp)', sub: () => `${Object.keys(S.badges).length} of ${ACHIEVEMENTS.length} earned` },
   { id: 'data', title: 'Your data', icon: 'shield', c: 'var(--success)', sub: () => 'Backup, restore, reset' },
 ];
-const SETTINGS_GROUPS = [['notifications', 'appearance'], ['general', 'language'], ['badges'], ['data']];
+const SETTINGS_GROUPS = [['notifications', 'appearance'], ['general', 'insights', 'language'], ['badges'], ['data']];
 function settingsSection(id) {
   const p = S.profile, nBadges = Object.keys(S.badges).length;
   switch (id) {
     case 'notifications': return card(notifCardHTML(), 'notif-card');
+    case 'insights': return card(insSettingsHTML());
     case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Zelum's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
       <div class="choice-list mt">${LANGS.map(([v, l]) => `<button class="choice glass-btn ${I18N.pref === v ? 'on' : ''}" data-act="setLang" data-v="${v}"><b>${l}</b>${v === 'auto' ? `<span class="small muted">Follows your phone · ${langName(I18N.sys)}</span>` : ''}</button>`).join('')}</div>`);
     case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Choose a palette, then tune any color — accent, glows, XP, streak flames, water, food${faithOn() ? ', faith' : ''}.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
@@ -1029,6 +1034,7 @@ const ACT = {
     const a = S.chat[S.chat.length - 1].action; if (!a) return;
     if (a.act === 'start') startWorkout(a.tpl);
     if (a.act === 'openskill') { closeSheet(true); go('skills'); ACT.openSkill({ skill: a.skill }); }
+    if (a.act === 'review') { closeSheet(true); Insights.open(insRangeOf(a.id)); }
   },
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 
@@ -1059,7 +1065,7 @@ const ACT = {
   },
 };
 
-Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, { manageHabits: () => go('habits') });
+Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, { manageHabits: () => go('habits') });
 
 function addFoodItem(f, qty) {
   const fd = foodDay(fuelDay);
@@ -1101,6 +1107,7 @@ const CHG = {
   },
   ...NOTIF_CHG,
   ...TRAIN_CHG,
+  ...INSIGHTS_CHG,
   themeColorDone: () => { save(); render(); rerenderAppearance(); },
   volumeDone: () => { save(); SFX.play('check'); },
 };
@@ -1145,7 +1152,7 @@ window.addEventListener('hashchange', () => {
   go(location.hash.slice(1), true);
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (route === 'me' || route === 'settings') render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { if (fuelDay > today()) fuelDay = today(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { if (fuelDay > today()) fuelDay = today(); render(); Insights.maybeShow(); } });
 
 /* Boot */
 load();
@@ -1167,6 +1174,7 @@ weeklyReview = memoState(weeklyReview);
 render(true);
 setInterval(tick, 250);
 WhatsNew.maybeShow();   // once per update
+Insights.maybeShow(2200);   // a finished week, month, quarter or year: its review, once (insights.js)
 if (Cloud.enabled() && Cloud.meta().uid) Cloud.load();
 Music.handleRedirect().finally(() => Music.start());   // restore the signed-in session quietly
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

@@ -46,11 +46,13 @@ function defaultState() {
     routines: [],          // { id, name, plan, day, icon, desc, items:[{ex, sets, lo, hi, rest}] }
     plan: null,            // gym plan: { split, built, days:[routineId] } — the rotation
     deload: null,          // { start, until } — a lighter recovery week
+    reviews: {},           // id ('w:2026-11-23') -> review snapshot, schema v1 (insights.js)
     seenVersion: '',       // last release shown in What's new (whatsnew.js)
     founder: false,        // used the app before plans existed: Pro for life (plans.js)
     sub: null,             // subscription as Google Play / RevenueCat last reported it (plans.js)
     settings: { glassMl: 250, restSec: 90, sound: true, waterTarget: 0, kcalTarget: 0, proteinTarget: 0, faith: false,
       theme: { preset: 'midnight', colors: {}, glow: 0.55, blur: 26 },
+      review: { day: 1, auto: true, week: true, month: true, quarter: true, year: true },   // weekly review day: 0 = Sunday
       music: { enabled: false, source: 'phone', lfUser: '', lfKey: '' },   // 'phone' = any player (Android app); the web uses Last.fm
       notif: { enabled: false, workout: { on: true, time: '17:00' }, water: { on: true, every: 2, from: '08:00', to: '20:00' }, verse: { on: true, time: '07:00' }, habits: true } },
   };

@@ -474,7 +474,7 @@ function coachReply(input) {
     if (gp) return { text: `**Main Quest: ${S.goal.title}** — ${Math.round(gp.pct * 100)}% (${gp.label}). ${goalDaysLeft() >= 0 ? `${goalDaysLeft()} days left.` : 'Deadline passed — adjust it in Me, no shame.'}`, chips: ['Today\'s workout'] };
   }
 
-  if (has('water', 'hydrat', 'thirst', 'drink', 'agua', 'hidrat', /sed/, 'beber'))
+  if (has('water', 'hydrat', 'thirst', 'drink', 'agua', 'hidrat', /\bsed\b/, 'beber'))
     return { text: `Today: **${fmtL(tot.water)} / ${fmtL(tg.water)}**. ${tot.water >= tg.water ? 'Goal done! 💧' : `${fmtL(tg.water - tot.water)} left.`}\nWorking or training in the heat? Add 500 ml–1 L, and a pinch of salt + lemon or panela helps replace sweat.\n\nTell me “I drank 2 glasses” and I'll log it.`, chips: ['I drank 1 glass', 'How much protein?'] };
 
   if (has('protein', /\beat\b/, 'food', 'calor', 'diet', 'nutrition', 'meal', 'bulk', /\bgain\b/, 'mass', 'hungry', 'proteina', /\bcomer\b/, 'comida', 'dieta', 'nutricion', 'hambre', /\bmasa\b/, 'ganar peso'))
@@ -488,6 +488,12 @@ function coachReply(input) {
     return { text: `${done ? 'You already trained today 💪 If you want more, here\'s the next session:' : isTrainingDay() ? 'Today is a training day. Next up:' : 'Scheduled rest day — but if you feel fresh, here\'s the next session:'} **${w.name}**\n${lines.join('\n')}\n\n${isDeload() ? 'Deload week: everything is a little lighter on purpose. ' : ''}Targets come from your last session (progressive overload).`, chips: ['Start workout', 'I\'m sore'], action: done ? null : { label: `Start ${w.name}`, act: 'start', tpl } };
   }
 
+  // Reviews: "how was my week?", "¿cómo me fue este mes?" (insights.js)
+  if (typeof Insights !== 'undefined' && /how was my|how did (i|my)|review|insight|resumen|revision|como me fue|como estuvo|como fue mi|analisis/.test(t)) {
+    const kind = /year|\bano\b|anual/.test(t) ? 'year' : /quarter|trimestr/.test(t) ? 'quarter' : /month|\bmes\b|mensual/.test(t) ? 'month' : /\bday\b|today|\bdia\b|\bhoy\b/.test(t) ? 'day' : 'week';
+    return Insights.coachReply(kind);
+  }
+
   if (has('progress', 'how am i', 'stats', 'level', 'doing', 'progres', 'como voy', 'estadistic', 'nivel')) {
     const wk = weekKey(), weekW = S.workouts.filter(w => w.date >= wk).length;
     const prs = sum(S.workouts.slice(-10).map(w => (w.prs || []).length));
@@ -497,7 +503,7 @@ function coachReply(input) {
   if (has('sleep', 'insomnia', 'dormir', 'sueno', 'insomnio'))
     return { text: `Sleep is where the muscle is built. Aim for **7–9 h**. Early mornings? Then protect the bedtime: screens off 30 min before, ${faith ? 'a short prayer, ' : 'a calm wind-down, '}same time every night.`, chips: [vchip] };
 
-  if (faith && has('verse', 'pray', 'god', 'jesus', 'faith', 'bible', 'scripture', 'lord', 'christ', 'versiculo', 'orar', 'oracion', 'dios', /fe/, 'biblia', 'escritura', 'senor', 'cristo'))
+  if (faith && has('verse', 'pray', 'god', 'jesus', 'faith', 'bible', 'scripture', 'lord', 'christ', 'versiculo', 'orar', 'oracion', 'dios', /\bfe\b/, 'biblia', 'escritura', 'senor', 'cristo'))
     return { text: `_“${v.text}”_\n— **${v.ref}**\n\n${v.note}\n\n🙏 *Lord Jesus, thank You for this body and this day. Give me strength to train with discipline, humility in my progress, and a heart that gives You the glory. Amen.*`, chips: ['Motivate me', 'Today\'s workout'] };
 
   if (has('motivat', 'lazy', 'give up', 'quit', 'don\'t feel', 'dont feel', 'unmotivated', 'sad', 'discourag', 'hard', 'motiva', 'pereza', 'flojer', 'rendir', 'sin ganas', 'no tengo ganas', 'triste', 'desanim', 'dificil'))

@@ -10,6 +10,18 @@
 
 const RELEASES = [
   {
+    v: '1.16.0', date: '2026-11-29',
+    title: 'Your weekly review',
+    intro: 'Zelum now reviews your training, habits, nutrition and water every week, month, quarter and year, compares them with the period before and tells you what to focus on next.',
+    items: [
+      ['new', 'Weekly review', 'On your review day (Monday unless you change it) a full-screen review opens once: your score, wins, interactive charts and three moves for next week. It also waits on Today for a few days.'],
+      ['new', 'Insights', 'Today → This week → Insights: day, week, month and year views with tap-able bars, comparisons with the period before and tips that quote your own numbers.'],
+      ['new', 'Ask Caleb', '“How was my week?” or “¿Cómo me fue este mes?” gets a short summary and a button to the full review.'],
+      ['new', 'Export for AI', 'Me → Settings → Reviews & insights saves every review as plain numbers you can hand to an AI or a spreadsheet.'],
+      ['fixed', 'Caleb in Spanish', '“Tengo sed” and questions about “fe” now get the right answer.'],
+    ],
+  },
+  {
     v: '1.15.2', date: '2026-11-26',
     title: 'Put the workout bar where you want it',
     intro: 'Hold the floating workout bar and drag it anywhere, or let go for a menu to shrink it or send it to the top, middle or bottom.',
