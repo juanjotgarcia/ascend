@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.17.0', date: '2026-12-01',
+    title: 'A new welcome',
+    intro: 'People who install Zelum now get to know it one question at a time, and Zelum gets to know them: how they train, how last week went and what gets in their way.',
+    items: [
+      ['new', 'Slide to begin', 'A glass bar that turns from red to green as you slide.'],
+      ['new', 'Your answers, read back', 'Zelum types out what it heard, then shows how progressive overload works and builds a plan around it.'],
+      ['improved', 'A plan that fits', 'Training days start from how much you really trained last week, and the plan names what it does for the things you said get in your way.'],
+    ],
+  },
+  {
     v: '1.16.0', date: '2026-11-29',
     title: 'Your weekly review',
     intro: 'Zelum now reviews your training, habits, nutrition and water every week, month, quarter and year, compares them with the period before and tells you what to focus on next.',

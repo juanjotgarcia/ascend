@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -13,8 +13,6 @@ const NAV = [
 let route = 'today';
 let fuelDay = today();
 let missionTab = 'daily';
-let onb = { step: 0, d: { name: '', height: 171, weight: '', age: 22, sex: 'm', pullups: 8, pushups: 25, dips: 10, pistol: 'no', trainDays: 4, bodyGoal: 'gain', goal: 'g_muscleup', target: '', weeks: 12, why: '',
-  discipline: 'cal', experience: 'beginner', focus: 'hypertrophy', kit: 'gym', sessionMin: 60 } };
 let rest = null;            // { end, total }
 let pendingLevelUp = 0;
 let installEvt = null;
@@ -90,8 +88,8 @@ function stableIds(fn) {
 }
 function render(scrollTop = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
-  if (!S.onboarded) { app.classList.add('onboarding'); paintView(v, 'onb' + onb.step, viewOnboarding(), scrollTop); renderNav(); return; }
-  app.classList.remove('onboarding');
+  if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); return; }   // js/intro.js
+  app.classList.remove('onboarding'); Intro.hide();
   paintView(v, route, stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]), scrollTop);
   renderNav();
   if (scrollTop) {
@@ -588,52 +586,23 @@ function viewSettings() {
 /* =====================================================================
    ONBOARDING
    ===================================================================== */
-function viewOnboarding() {
-  const d = onb.d, s = onb.step, total = 6, gym = d.discipline === 'gym';
-  const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(d[k]) === String(v) ? 'on' : ''}" data-act="onbSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const num = (k, label, extra = '') => `<label class="field"><span>${label}</span><input class="inp" type="number" inputmode="decimal" name="${k}" value="${esc(d[k])}" data-input="onb" ${extra}></label>`;
-  const steps = [
-    () => `<div class="onb-hero">${logoSVG({ size: 110, cls: 'onb-logo' })}<h1 class="display">ZELUM</h1>
-      <p class="lead">Every rep, every meal, every habit&nbsp;— tracked.<br>Calisthenics. Gym. Discipline.</p>
-      <p class="quote mt">Small daily wins compound into the impossible.</p>
-      <div class="seg sm onb-lang mt" role="group" aria-label="Language">${LANGS.slice(1).map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" data-act="setLang" data-v="${v}">${l}</button>`).join('')}</div></div>`,
-    () => `<h2>How do you train?</h2><p class="muted">You can switch any time — both keep their own plan, and one coach reads them together.</p>
-      <div class="choice-list mt">${[['cal', 'Calisthenics', 'Bodyweight: bars, floor, skills like the muscle-up and handstand. Progressions instead of plates.', 'train'], ['gym', 'Gym / weights', 'Barbells, dumbbells, cables and machines. A full plan with sets, reps, weights and rest.', 'dumbbell']].map(([v, l, x, ic]) =>
-        `<button class="choice glass-btn ${d.discipline === v ? 'on' : ''}" data-act="onbSet" data-k="discipline" data-v="${v}"><b>${icon(ic, 'sm')} ${l}</b><span class="small muted">${x}</span></button>`).join('')}</div>`,
-    () => `<h2>About you</h2><p class="muted">Used for your nutrition and water targets. Not sure of your weight? Use your best guess and weigh in when you can.</p>
-      <div class="form-grid mt">
-        <label class="field span2"><span>Name</span><input class="inp" name="name" value="${esc(d.name)}" data-input="onb" placeholder="Your name" autocomplete="given-name"></label>
-        ${num('height', 'Height (cm)')}${num('weight', 'Weight (kg)', 'placeholder="e.g. 61"')}${num('age', 'Age')}
-        <label class="field"><span>Sex</span>${seg('sex', [['m', 'Male'], ['f', 'Female']])}</label>
-      </div>`,
-    () => gym ? `<h2>Your training</h2><p class="muted">This shapes your plan, rep ranges and how fast Zelum adds weight.</p>
-      <div class="form-grid mt">
-        <label class="field span2"><span>Experience</span>${seg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']])}</label>
-        <label class="field span2"><span>Goal</span>${seg('focus', [['hypertrophy', 'Muscle'], ['strength', 'Strength'], ['endurance', 'Endurance'], ['general', 'Fitness']])}</label>
-        <label class="field span2"><span>Training days per week</span>${seg('trainDays', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']])}</label>
-        <label class="field span2"><span>Session length</span>${seg('sessionMin', [[45, '45 min'], [60, '60 min'], [75, '75 min'], [90, '90 min']])}</label>
-        <label class="field span2"><span>Where do you train?</span>${seg('kit', [['gym', 'Full gym'], ['home', 'Home gym'], ['db', 'Dumbbells']])}</label></div>
-      <p class="tiny muted mt">Fine-tune equipment, split and favorite exercises later in Train → Setup.</p>`
-    : `<h2>Placement test</h2><p class="muted">Max strict reps in one set — honest numbers. This sets your starting level on every progression.</p>
-      <div class="form-grid mt">${num('pullups', 'Pull-ups')}${num('pushups', 'Push-ups')}${num('dips', 'Dips')}
-        <label class="field"><span>Pistol squat?</span>${seg('pistol', [['no', 'No'], ['assisted', 'Assisted'], ['yes', 'Yes']])}</label>
-        <label class="field span2"><span>Training days per week</span>${seg('trainDays', [[3, '3'], [4, '4'], [5, '5'], [6, '6']])}</label></div>
-      <p class="tiny muted mt">Not sure? 4 days is a great default.</p>`,
-    () => `<h2>Body goal</h2><p class="muted">Sets your calories. At your height, a lean gain usually makes skills easier to learn over time — strength first, then size.</p>
-      <div class="choice-list mt">${[['gain', 'Lean muscle gain', 'Small surplus (+300 kcal), high protein. Aim +0.25 kg/week.'], ['maintain', 'Maintain & recomp', 'Eat at maintenance, get stronger at the same weight.'], ['cut', 'Lose fat', 'Moderate deficit (−400 kcal). Easier skills, slower strength.']].map(([v, l, x]) =>
-        `<button class="choice glass-btn ${d.bodyGoal === v ? 'on' : ''}" data-act="onbSet" data-k="bodyGoal" data-v="${v}"><b>${l}</b><span class="small muted">${x}</span></button>`).join('')}</div>`,
-    () => goalPicker(d, true),
-    () => `<div class="onb-hero"><div class="onb-check">${icon('check')}</div><h2>Your quest begins</h2>
-      <p class="muted">Every workout, meal, glass of water and habit earns XP. Missions refresh daily. Your coach, Caleb, is one tap away.</p>
-      <p class="quote mt">The rep you don't want to do is the one that changes you.</p></div>`,
-  ];
-  return `<div class="onb glass">
-    <div class="onb-progress">${Array.from({ length: total + 1 }, (_, i) => `<i class="${i <= s ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="onb-body">${steps[s]()}</div>
-    <div class="row gap mt">${s > 0 ? `<button class="btn ghost" data-act="onbBack">Back</button>` : ''}
-      <button class="btn primary grow" data-act="onbNext">${s === 0 ? 'Begin' : s === total ? 'Begin my journey' : 'Continue'}</button></div>
-    ${s === 0 && Cloud.enabled() ? `<button class="btn google wide mt-s" data-act="cloudSignIn">${GOOGLE_G} I already use Zelum — restore with Google</button>` : ''}
-  </div>`;
+/* Called by the welcome flow (js/intro.js) with the person's answers */
+function finishOnboarding(d) {
+  S.seenVersion = VERSION;   // new people start on this version: no What's new for them
+  const gym = d.discipline === 'gym', days = +d.trainDays || 4, pu = +d.pullups || 0;
+  Object.assign(S.profile, { name: d.name.trim(), heightCm: +d.height || 171, age: +d.age || 22, sex: d.sex, trainDays: days, bodyGoal: d.bodyGoal,
+    discipline: d.discipline, schedule: [...(TRAIN_PATTERNS[days] || TRAIN_PATTERNS[4])],
+    experience: gym ? d.experience : pu >= 15 ? 'advanced' : pu >= 5 ? 'intermediate' : 'beginner', focus: gym ? d.focus : 'general',
+    sessionMin: gym ? +d.sessionMin || 60 : 45, equipment: gym ? [...EQUIP_PRESETS[d.kit].list] : ['pullbar', 'dipbars'] });
+  S.placement = { pullup: pu, pushup: +d.pushups || 0, dip: +d.dips || 0 };
+  S.levels = placeLevels(d);
+  logWeight(+d.weight);
+  if (gym) { S.flags.gymSetup = true; rebuildPlan(); }
+  setGoalFrom(d);
+  S.onboarded = true;
+  addXP('onboard', 100, 'Answered the call');
+  saveNow(); route = 'today'; render(true); flushLevelUp();
+  setTimeout(() => burst(innerWidth / 2, 180, 40), 500);
 }
 
 /* Account: Google sign-in keeps progress safe across phones and computers */
@@ -653,17 +622,17 @@ function accountCard() {
     <div class="row gap mt"><button class="btn soft grow" data-act="cloudSync">${icon('refresh', 'sm')} Sync now</button><button class="btn ghost" data-act="cloudSignOut">Sign out</button></div>
     <button class="btn ghost wide mt-s tiny muted" data-act="cloudDelete">Delete account &amp; cloud backup</button>`, 'account-card');
 }
-function goalPicker(d, inOnb) {
-  const disc = inOnb ? d.discipline : S.profile.discipline, presets = GOAL_PRESETS.filter(g => !g.disc || g.disc === disc);
+function goalPicker(d) {
+  const disc = S.profile.discipline, presets = GOAL_PRESETS.filter(g => !g.disc || g.disc === disc);
   const sel = presets.find(g => g.id === d.goal) || presets[0];
   const defTarget = sel.type === 'reps' ? sel.target : sel.type === 'lift' ? liftTarget(sel, +d.weight || latestWeight() || 65) : sel.type === 'weight' ? Math.round(((+d.weight || latestWeight() || 61) + 4)) : '';
   return `<h2>Choose your Main Quest</h2><p class="muted">One clear goal. Missions, workouts and the coach will all point you toward it.</p>
-    <div class="goal-grid mt">${presets.map(g => `<button class="goal-opt glass-btn ${g.id === sel.id ? 'on' : ''}" data-act="${inOnb ? 'onbSet' : 'goalSet'}" data-k="goal" data-v="${g.id}">
+    <div class="goal-grid mt">${presets.map(g => `<button class="goal-opt glass-btn ${g.id === sel.id ? 'on' : ''}" data-act="goalSet" data-k="goal" data-v="${g.id}">
       <span>${icon(g.type === 'skill' ? 'star' : g.type === 'reps' ? 'bolt' : g.type === 'lift' ? 'dumbbell' : 'scale')}</span><b>${esc(g.title)}</b><small class="muted">${g.type === 'skill' ? `${SKILLS[g.skill].steps.length}-step skill tree` : g.type === 'reps' ? 'Max reps in one set' : g.type === 'lift' ? 'Estimated 1-rep max' : 'Bodyweight target'}</small></button>`).join('')}</div>
     <div class="form-grid mt">
-      ${sel.type !== 'skill' ? `<label class="field"><span>${sel.type === 'reps' ? 'Target reps' : sel.type === 'lift' ? 'Target (kg, est. 1-rep max)' : 'Target weight (kg)'}</span><input class="inp" type="number" inputmode="decimal" name="target" value="${esc(d.target || defTarget)}" data-input="${inOnb ? 'onb' : 'goalForm'}"></label>` : ''}
-      <label class="field ${sel.type === 'skill' ? 'span2' : ''}"><span>Deadline</span><div class="seg">${[8, 12, 16, 24].map(n => `<button class="${+d.weeks === n ? 'on' : ''}" data-act="${inOnb ? 'onbSet' : 'goalSet'}" data-k="weeks" data-v="${n}">${n} wk</button>`).join('')}</div></label>
-      <label class="field span2"><span>Why does this matter to you?</span><input class="inp" name="why" value="${esc(d.why)}" data-input="${inOnb ? 'onb' : 'goalForm'}" placeholder="e.g. To honor God with a strong body"></label>
+      ${sel.type !== 'skill' ? `<label class="field"><span>${sel.type === 'reps' ? 'Target reps' : sel.type === 'lift' ? 'Target (kg, est. 1-rep max)' : 'Target weight (kg)'}</span><input class="inp" type="number" inputmode="decimal" name="target" value="${esc(d.target || defTarget)}" data-input="goalForm"></label>` : ''}
+      <label class="field ${sel.type === 'skill' ? 'span2' : ''}"><span>Deadline</span><div class="seg">${[8, 12, 16, 24].map(n => `<button class="${+d.weeks === n ? 'on' : ''}" data-act="goalSet" data-k="weeks" data-v="${n}">${n} wk</button>`).join('')}</div></label>
+      <label class="field span2"><span>Why does this matter to you?</span><input class="inp" name="why" value="${esc(d.why)}" data-input="goalForm" placeholder="e.g. To honor God with a strong body"></label>
     </div>`;
 }
 function placeLevels(d) {
@@ -850,9 +819,9 @@ const ACT = {
   pickGoal: d => {
     const g = { goal: d.preset || S.goal?.presetId || 'g_muscleup', target: '', weeks: 12, why: S.goal?.why || '' };
     ACT._goalDraft = g;
-    openSheet(`${goalPicker(g, false)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`, { cls: 'tall' });
+    openSheet(`${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`, { cls: 'tall' });
   },
-  goalSet: d => { const g = ACT._goalDraft; g[d.k] = d.v; if (d.k === 'goal') g.target = ''; sheetEl().innerHTML = `<div class="grabber"></div>${goalPicker(g, false)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`; },
+  goalSet: d => { const g = ACT._goalDraft; g[d.k] = d.v; if (d.k === 'goal') g.target = ''; sheetEl().innerHTML = `<div class="grabber"></div>${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`; },
   saveGoal: () => { setGoalFrom(ACT._goalDraft); addXP(`goalset:${S.goal.start}:${S.goal.presetId}`, 30, 'New Main Quest'); closeSheet(); toast(`${icon('target', 'xs')} Main Quest: ${esc(S.goal.title)}`); refresh(); },
   completeGoal: () => {
     const g = S.goal;
@@ -1008,7 +977,7 @@ const ACT = {
   },
   resetAll: () => askConfirm('Reset this device?', `All workouts, XP, habits and settings on this device will be erased.${Cloud.user ? ' You\'ll be signed out first, so your Google backup stays safe.' : ' Export a backup first if you want to keep them.'}`, 'Erase all', async () => {
     if (Cloud.user) await Cloud.signOut();
-    localStorage.removeItem(STORE_KEY); S = defaultState(); applyTheme(); onb.step = 0; route = 'today'; render(true);
+    localStorage.removeItem(STORE_KEY); S = defaultState(); applyTheme(); Intro.reset(); route = 'today'; render(true);
   }),
 
   /* Cloud */
@@ -1037,32 +1006,6 @@ const ACT = {
     if (a.act === 'review') { closeSheet(true); Insights.open(insRangeOf(a.id)); }
   },
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
-
-  /* Onboarding */
-  onbSet: d => { onb.d[d.k] = d.v; if (d.k === 'goal') onb.d.target = ''; render(); },
-  onbBack: () => { onb.step = Math.max(0, onb.step - 1); render(); },
-  onbNext: () => {
-    const d = onb.d;
-    if (onb.step === 2 && !(+d.weight >= 30)) { toast('Enter your weight (a best guess is fine)'); return; }
-    if (onb.step === 1 && !GOAL_PRESETS.some(g => g.id === d.goal && (!g.disc || g.disc === d.discipline))) d.goal = d.discipline === 'gym' ? 'g_bench' : 'g_muscleup';
-    if (onb.step < 6) { onb.step++; render(); window.scrollTo({ top: 0 }); return; }
-    // Finish onboarding
-    S.seenVersion = VERSION;   // new people start on this version: no What's new for them
-    const gym = d.discipline === 'gym', days = +d.trainDays || 4, pu = +d.pullups || 0;
-    Object.assign(S.profile, { name: d.name.trim(), heightCm: +d.height || 171, age: +d.age || 22, sex: d.sex, trainDays: days, bodyGoal: d.bodyGoal,
-      discipline: d.discipline, schedule: [...(TRAIN_PATTERNS[days] || TRAIN_PATTERNS[4])],
-      experience: gym ? d.experience : pu >= 15 ? 'advanced' : pu >= 5 ? 'intermediate' : 'beginner', focus: gym ? d.focus : 'general',
-      sessionMin: gym ? +d.sessionMin || 60 : 45, equipment: gym ? [...EQUIP_PRESETS[d.kit].list] : ['pullbar', 'dipbars'] });
-    S.placement = { pullup: pu, pushup: +d.pushups || 0, dip: +d.dips || 0 };
-    S.levels = placeLevels(d);
-    logWeight(+d.weight);
-    if (gym) { S.flags.gymSetup = true; rebuildPlan(); }
-    setGoalFrom(d);
-    S.onboarded = true;
-    addXP('onboard', 100, 'Answered the call');
-    saveNow(); route = 'today'; render(true); flushLevelUp();
-    setTimeout(() => burst(innerWidth / 2, 180, 40), 200);
-  },
 };
 
 Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, { manageHabits: () => go('habits') });
@@ -1114,7 +1057,6 @@ const CHG = {
 const INP = {
   ...HABIT_INP,
   ...TRAIN_INP,
-  onb: el => { onb.d[el.name] = el.value; },
   goalForm: el => { ACT._goalDraft[el.name] = el.value; },
   foodSearch: el => {
     foodQuery = el.value;
@@ -1136,7 +1078,7 @@ const INP = {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act],[data-go]'); if (!el || el.disabled) return;
   if (el.dataset.go) { SFX.play('nav'); closeSheet(true); go(el.dataset.go); return; }
-  const snd = { missionTab: 'tap', habitTod: 'tap', habitDayPick: 'tap', trainTab: 'tap', newHabit: 'open', themePreset: 'tap', fuelDay: 'tap', servings: 'tap', habitMonth: 'tap', setInc: 'tap', addSet: 'tap', delSet: 'tap', onbSet: 'tap', onbBack: 'tap', onbNext: 'swoosh', famLevel: 'coin', logSkill: 'toggleOn', setDisc: 'swoosh', libGroup: 'tap', libKit: 'tap', libMech: 'tap', libFav: 'tap', recFilter: 'tap', setupSet: 'tap', setupDay: 'tap', setupKit: 'tap', rtSets: 'tap', rtMove: 'tap', rtAdd: 'open', exInfo: 'open', trainSetup: 'open', setupSave: 'badge', rtSave: 'check', coachChip: 'tap', coachSend: 'tap', restAdd: 'tap', restSkip: 'tap', saveWeight: 'check', saveMax: 'check', saveGoal: 'badge', customFood: 'toggleOn', addHabit: 'toggleOn' }[el.dataset.act];
+  const snd = { missionTab: 'tap', habitTod: 'tap', habitDayPick: 'tap', trainTab: 'tap', newHabit: 'open', themePreset: 'tap', fuelDay: 'tap', servings: 'tap', habitMonth: 'tap', setInc: 'tap', addSet: 'tap', delSet: 'tap', famLevel: 'coin', logSkill: 'toggleOn', setDisc: 'swoosh', libGroup: 'tap', libKit: 'tap', libMech: 'tap', libFav: 'tap', recFilter: 'tap', setupSet: 'tap', setupDay: 'tap', setupKit: 'tap', rtSets: 'tap', rtMove: 'tap', rtAdd: 'open', exInfo: 'open', trainSetup: 'open', setupSave: 'badge', rtSave: 'check', coachChip: 'tap', coachSend: 'tap', restAdd: 'tap', restSkip: 'tap', saveWeight: 'check', saveMax: 'check', saveGoal: 'badge', customFood: 'toggleOn', addHabit: 'toggleOn' }[el.dataset.act];
   if (snd) SFX.play(snd);
   const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
 });
@@ -1163,7 +1105,7 @@ Billing.init();   // Google Play subscriptions (Android app with a RevenueCat ke
 window.addEventListener('error', e => { window.__ledgerErr = String(e.message || e.error || 'error'); });
 setTimeout(() => {
   const v = document.getElementById('view');
-  if (v && !v.innerHTML.trim()) v.innerHTML = `<div class="handback-card glass" style="margin:30vh auto 0"><h2>Zelum couldn't start</h2><p class="muted small">${esc(window.__ledgerErr || 'Unknown error')}</p><button class="btn primary wide mt" onclick="location.reload()">Reload</button></div>`;
+  if (v && !v.innerHTML.trim() && !document.getElementById('intro')) v.innerHTML = `<div class="handback-card glass" style="margin:30vh auto 0"><h2>Zelum couldn't start</h2><p class="muted small">${esc(window.__ledgerErr || 'Unknown error')}</p><button class="btn primary wide mt" onclick="location.reload()">Reload</button></div>`;
 }, 4000);
 // Pieces that only depend on the saved state are remembered between renders (memoState in ui.js)
 Gfx.init();
