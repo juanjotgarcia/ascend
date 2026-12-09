@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -131,18 +131,25 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up'
 function viewToday() {
   const li = levelInfo(), st = streak(), k = today();
   const v = verseOfDay(), faithDone = !!S.claimed[`done:m:${k}:faith`];
-  const d = parseDay(k);
-  return `
+  const d = parseDay(k), mode = themeMode();
+  const head = `
   <header class="today-head">
     <button class="round-btn glass" data-act="appearance" aria-label="Appearance and colors">${icon('palette')}</button>
     <p class="title">Today<span>, ${d.getDate()} ${d.toLocaleDateString(LOCALE, { month: 'short' })}</span></p>
     <button class="lvl-pill glass" data-go="path" aria-label="Level ${li.lvl}, view path">${ring({ pct: li.pct, size: 38, sw: 3.5, color: 'var(--xp)', inner: `<b>${li.lvl}</b>` })}</button>
-  </header>
+  </header>`;
+  // Quiet (Focus Mode): only today's habits and the one next step. XP, quest, missions, verse and insights wait on their own tabs.
+  if (mode === 'quiet') return `${head}
+  <div data-nowplaying>${nowPlayingHTML()}</div>
+  ${quietHero()}
+  ${todayHabits()}
+  <div class="grid mt">${trainTodayCard()}</div>`;
+  return `${head}
   <h1 class="hello">${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1>
   <div data-nowplaying>${nowPlayingHTML()}</div>
 
   <section class="hero today-hero glass">
-    <div class="hero-art">${logoSVG({ size: 220, mark: 'currentColor', bg: 'transparent' })}</div>
+    <div class="hero-art">${mode ? starSVG(130) : logoSVG({ size: 220, mark: 'currentColor', bg: 'transparent' })}</div>
     <div class="row center gap">
       <button class="hero-shield" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 64)}</button>
       <div class="grow"><p class="eyebrow gold">Level ${li.lvl} · ${esc(li.title)}</p><p class="xp-num"><b data-count="${li.into}" data-ck="xpinto">${fmtN(li.into)}</b> / ${fmtN(li.need)} XP</p></div>
@@ -168,6 +175,16 @@ function viewToday() {
     ${missionsCard()}
     ${card(`<p class="quote">${esc(quoteOfDay())}</p>`, 'quote-card')}
   </div>`;
+}
+
+/* Quiet mode's top of Today: the star and how many habits are done */
+function quietHero() {
+  const k = today(), due = buildDue(k), done = due.filter(h => habitDone(h, k)).length;
+  return `<section class="quiet-hero">
+    <div class="quiet-star">${starSVG(92)}</div>
+    <p class="quiet-n">${done} / ${due.length}</p>
+    <p class="quiet-l">${due.length ? (done === due.length ? 'All habits done today' : 'habits done today') : 'No habits due today'}</p>
+  </section>`;
 }
 
 function questCard() {
@@ -239,7 +256,8 @@ function missionsCard() {
 function appearanceHTML() {
   const t = S.settings.theme, c = themeColors();
   return `<div class="swatches">${Object.entries(THEMES).map(([id, T]) => `<button class="swatch ${t.preset === id && !Object.keys(t.colors || {}).length ? 'on' : ''}" data-act="themePreset" data-v="${id}">
-      <span class="sw" style="background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})"></span>${T.name}</button>`).join('')}</div>
+      ${T.mode ? `<span class="sw sw-mode">${starSVG(40)}</span>` : `<span class="sw" style="background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})"></span>`}${T.name}</button>`).join('')}</div>
+    ${themeMode() ? `<p class="tiny muted mt-s">${themeMode() === 'quiet' ? 'Quiet: Focus Mode, and Today shows only your habits and the next step.' : 'Focus Mode: black, white and silver, thin type and quieter glass.'}</p>` : ''}
     ${Object.keys(t.colors || {}).length ? `<p class="tiny muted mt-s">Custom colors on top of ${esc(THEMES[t.preset]?.name || 'Midnight')}. <button class="btn ghost xs" data-act="themeReset">Reset colors</button></p>` : ''}
     <div class="slider-row"><label><span>Background glow</span><span id="glowVal">${Math.round((t.glow ?? .55) * 100)}%</span></label>
       <input type="range" min="0" max="100" value="${Math.round((t.glow ?? .55) * 100)}" data-input="themeGlow" aria-label="Background glow"></div>

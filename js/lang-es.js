@@ -3164,3 +3164,20 @@ Object.assign(LANG_ES, {
   "A plan that fits": "Un plan a tu medida",
   "Training days start from how much you really trained last week, and the plan names what it does for the things you said get in your way.": "Los días de entreno parten de lo que de verdad entrenaste la semana pasada, y el plan te dice qué hace por lo que dijiste que te frena.",
 });
+
+/* ---------- Focus Mode and 3D figures (v1.18.0) ---------- */
+Object.assign(LANG_ES, {
+  "Focus": "Enfoque",
+  "Quiet": "Calma",
+  "Focus Mode: black, white and silver, thin type and quieter glass.": "Modo Enfoque: negro, blanco y plata, letra fina y un cristal más sereno.",
+  "Quiet: Focus Mode, and Today shows only your habits and the next step.": "Calma: Modo Enfoque, y Hoy muestra solo tus hábitos y el siguiente paso.",
+  "habits done today": "hábitos hechos hoy",
+  "All habits done today": "Todos los hábitos hechos hoy",
+  "No habits due today": "Hoy no toca ningún hábito",
+  "Focus Mode": "Modo Enfoque",
+  "Two new looks in Me → Settings → Appearance, for days you want Zelum calm: black, white and silver, thin titles and quieter glass.": "Dos estilos nuevos en Perfil → Ajustes → Apariencia, para los días en que quieres un Zelum tranquilo: negro, blanco y plata, títulos finos y un cristal más sereno.",
+  "Midnight in black and white, with a silver main button and a glowing star.": "Medianoche en blanco y negro, con un botón principal plateado y una estrella que brilla.",
+  "Focus, and Today shows only your habits and the next step. XP, missions and the rest wait on their tabs.": "Enfoque, y Hoy muestra solo tus hábitos y el siguiente paso. La XP, las misiones y lo demás te esperan en sus pestañas.",
+  "Exercise figures in 3D": "Figuras de ejercicios en 3D",
+  "The figures now have light and shadow, joints, a far side set back and a shadow on the floor. The guide moves like a real rep: a steady lift, a short squeeze, a slow way down.": "Las figuras ahora tienen luz y sombra, articulaciones, un lado de atrás con profundidad y sombra en el suelo. La guía se mueve como una repetición real: subida firme, una pausa breve y bajada lenta.",
+});

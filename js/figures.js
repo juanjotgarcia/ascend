@@ -3,10 +3,12 @@
    bars, benches, barbells, dumbbells, kettlebells, cable towers, machines.
    Small tiles show the start position as a faint ghost and the finish solid; the big guide view
    animates the real movement (SVG <animate>, no script loop), easing through the concentric and
-   lowering more slowly. Colors come from the theme (--accent → --accent2). */
+   lowering more slowly. Colors come from the theme (--accent → --accent2).
+   3D look (v1.18.0): light from the top left, a highlight and core shadow on every limb, ball joints, a darker
+   far side set a little back, a chest wider than the waist and a floor shadow that follows the body. */
 
 const SEG = { torso: 38, neck: 5, head: 9.5, ua: 22, fa: 21, th: 29, sh: 28, foot: 9, hd: 7 };
-const W = { torso: 13, th: 11, sh: 9, ua: 8, fa: 7, foot: 6, hd: 5 };
+const W = { torso: 13, chest: 15, pelvis: 12, th: 11, sh: 9, ua: 8, fa: 7, foot: 6, hd: 5 };
 const rad = d => d * Math.PI / 180;
 const step2 = (p, a, len) => [p[0] + len * Math.cos(rad(a)), p[1] + len * Math.sin(rad(a))];
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -423,24 +425,58 @@ function boundsOf(prims, B) {
   return B;
 }
 
+/* ---------- 3D look ----------
+   Plain lines and circles with gradients, no filters or blur, so any phone draws it as easily as the flat figure.
+   Small tiles (lod 1) keep the depth colors, the shaped torso and the highlight; the big guide (lod 2) adds the
+   core shadow on each limb and the ball joints of an artist's mannequin. */
+const LIGHT = [-.6, -.8];                 // light comes from the top left
+const FAR = [-1.5, -1.1];                 // far-side limbs sit a little up and back
+const fz = p => [p[0] + FAR[0], p[1] + FAR[1]];
+const nudge = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k];
+/* Points from a limb's center line toward its lit side; length = how much that side faces the light. Smooth as the
+   limb turns (no flip), so the shading glides during the animation. */
+function litDir(p, q) {
+  const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (p[1] - q[1]) / L, ny = (q[0] - p[0]) / L, s = nx * LIGHT[0] + ny * LIGHT[1];
+  return [nx * s, ny * s];
+}
+/* One limb as a lit capsule. Always pushes the same shapes for the same flags, so animation frames line up. */
+function capsule(o, p, q, w, stroke, ghost, full) {
+  o.push(pL(p, q, w, { stroke }));
+  if (ghost) return;
+  const v = litDir(p, q);
+  if (full) o.push(pL(nudge(p, v, -.2 * w), nudge(q, v, -.2 * w), w * .34, { stroke: '#000', 'stroke-opacity': .24 }));
+  o.push(pL(nudge(p, v, .24 * w), nudge(q, v, .24 * w), w * .3, { stroke: '#fff', 'stroke-opacity': .4 }));
+}
+const jointBall = (o, p, r, gid) => o.push(['circle', { cx: p[0], cy: p[1], r, fill: `url(#${gid}j)` }]);
+/* Soft shadow on the floor under the parts of the body near it (feet, hands, knees…). Weighted, so it slides and
+   stretches smoothly as the body moves. Always one ellipse. */
+function contactShadow(J, id) {
+  let sw = 0, sx = 0, sxx = 0;
+  for (const k in J) { if (k === 'head') continue; const [x, y] = J[k], w = Math.max(0, 1 - Math.max(0, -y) / 42); sw += w; sx += w * x; sxx += w * x * x; }
+  const cx = sw ? sx / sw : 0, sd = sw ? Math.sqrt(Math.max(0, sxx / sw - cx * cx)) : 0;
+  return [['ellipse', { cx, cy: 1.5, rx: sw ? sd * 1.9 + 7 : 0, ry: 3.4, fill: `url(#${id}cs)`, opacity: Math.min(.95, .4 + sw * .1) }]];
+}
+const onFloor = A => (A.eq || []).some(e => e === 'floor' || (e && e.k === 'floor'));
+
 /* ---------- Side view: body, implement, equipment ---------- */
-function sideBody(J, gid, ghost) {
-  const o = [], g = `url(#${gid}g)`;
-  const seg = (p, q, w, op) => o.push(pL(p, q, w, op ? { stroke: g, opacity: op } : { stroke: g }));
-  const shine = (p, q, w) => o.push(pL([p[0] - w * .22, p[1] - w * .26], [q[0] - w * .22, q[1] - w * .26], w * .3, { stroke: '#fff', 'stroke-opacity': .38 }));
-  seg(J.sh, J.el2, W.ua, .42); seg(J.el2, J.hand2, W.fa, .42); if (J.tip2) seg(J.hand2, J.tip2, W.hd, .42);
-  seg(J.hip, J.kn2, W.th, .42); seg(J.kn2, J.an2, W.sh, .42); seg(J.an2, J.toe2, W.foot, .42);
-  const body = [[J.hip, J.sh, W.torso], [J.hip, J.kn, W.th], [J.kn, J.an, W.sh], [J.an, J.toe, W.foot]], arm = [[J.sh, J.el, W.ua], [J.el, J.hand, W.fa]];
-  if (J.tip) arm.push([J.hand, J.tip, W.hd]);
-  for (const [p, q, w] of body) { seg(p, q, w); if (!ghost) shine(p, q, w); }
+function sideBody(J, gid, ghost, lod = 2) {
+  const o = [], g = `url(#${gid}g)`, gf = `url(#${gid}f)`, full = !ghost && lod > 1;
+  const far = (p, q, w) => o.push(pL(fz(p), fz(q), w, { stroke: gf }));
+  far(J.sh, J.el2, W.ua); far(J.el2, J.hand2, W.fa); if (J.tip2) far(J.hand2, J.tip2, W.hd);
+  far(J.hip, J.kn2, W.th); far(J.kn2, J.an2, W.sh); far(J.an2, J.toe2, W.foot);
+  const waist = [lerp(J.hip[0], J.sh[0], .45), lerp(J.hip[1], J.sh[1], .45)];
+  capsule(o, J.hip, waist, W.pelvis, g, ghost, full); capsule(o, waist, J.sh, W.chest, g, ghost, full);
+  capsule(o, J.hip, J.kn, W.th, g, ghost, full); capsule(o, J.kn, J.an, W.sh, g, ghost, full); capsule(o, J.an, J.toe, W.foot, g, ghost, full);
+  if (full) jointBall(o, J.kn, W.th * .5, gid);
   o.push(['circle', { cx: J.head[0], cy: J.head[1], r: SEG.head, fill: `url(#${gid}hd)` }]);   // near arm passes in front of the head
-  for (const [p, q, w] of arm) { seg(p, q, w); if (!ghost) shine(p, q, w); }
+  capsule(o, J.sh, J.el, W.ua, g, ghost, full); capsule(o, J.el, J.hand, W.fa, g, ghost, full); if (J.tip) capsule(o, J.hand, J.tip, W.hd, g, ghost, full);
+  if (full) { jointBall(o, J.sh, W.ua * .62, gid); jointBall(o, J.el, W.ua * .5, gid); jointBall(o, J.hand, W.fa * .6, gid); }
   return o;
 }
 /* Implement in the hands: far copy (behind the body) and near copy (in front) */
 function sideImpl(A, J) {
   const k = implKind(A), far = [], near = []; if (!k || k === 'none') return { far, near };
-  const ip = implPoint(A, J), h = J.tip || J.hand, h2 = J.tip2 || J.hand2, at = ip && A.grab == null ? ip : h;
+  const ip = implPoint(A, J), h = J.tip || J.hand, h2 = fz(J.tip2 || J.hand2), at = ip && A.grab == null ? ip : h;
   if (k === 'bb') near.push(...pDisc(ip || h, 11));
   else if (k === 'db') { far.push(...pDisc(h2, 6.5, .5)); near.push(...pDisc(ip || h, 6.5)); }
   else if (k === 'db1') near.push(...pDisc(h, 6.5));
@@ -531,13 +567,20 @@ function frontPose(A, k) {
   if (A.pin) return J;                                  // seated / lying: hips stay put
   return shiftJ(J, 0, -(Math.max(J.toeR[1], J.toeL[1]) + 3));
 }
-function frontBody(J, gid, ghost) {
-  const o = [], g = `url(#${gid}g)`;
-  const ln = (p, q, w) => o.push(pL(p, q, w, { stroke: g }));
-  const shine = (p, q, w) => o.push(pL([p[0] - w * .25, p[1]], [q[0] - w * .25, q[1]], w * .28, { stroke: '#fff', 'stroke-opacity': .36 }));
-  for (const s of ['R', 'L']) { ln(J['hip' + s], J['kn' + s], W.th); ln(J['kn' + s], J['an' + s], W.sh); ln(J['an' + s], J['toe' + s], W.foot); }
-  ln(J.neck, J.pelvis, W.torso + 7); ln(J.shL, J.shR, W.ua); if (!ghost) shine([0, J.neck[1] + 1], [0, J.pelvis[1] - 3], W.torso + 7);
-  for (const s of ['R', 'L']) { ln(J['sh' + s], J['el' + s], W.ua); ln(J['el' + s], J['hand' + s], W.fa); if (!ghost) { shine(J['sh' + s], J['el' + s], W.ua); shine(J['el' + s], J['hand' + s], W.fa); } }
+function frontBody(J, gid, ghost, lod = 2) {
+  const o = [], g = `url(#${gid}g)`, full = !ghost && lod > 1;
+  for (const s of ['R', 'L']) {
+    capsule(o, J['hip' + s], J['kn' + s], W.th, g, ghost, full); capsule(o, J['kn' + s], J['an' + s], W.sh, g, ghost, full); capsule(o, J['an' + s], J['toe' + s], W.foot, g, ghost, full);
+    if (full) jointBall(o, J['kn' + s], W.th * .5, gid);
+  }
+  const mid = [lerp(J.neck[0], J.pelvis[0], .55), lerp(J.neck[1], J.pelvis[1], .55)];
+  capsule(o, mid, J.pelvis, W.torso + 4, g, ghost, full);     // waist
+  capsule(o, J.neck, mid, W.torso + 9, g, ghost, full);       // chest, wider toward the shoulders
+  capsule(o, J.shL, J.shR, W.ua, g, ghost, full);
+  for (const s of ['R', 'L']) {
+    capsule(o, J['sh' + s], J['el' + s], W.ua, g, ghost, full); capsule(o, J['el' + s], J['hand' + s], W.fa, g, ghost, full);
+    if (full) { jointBall(o, J['sh' + s], W.ua * .62, gid); jointBall(o, J['el' + s], W.ua * .5, gid); jointBall(o, J['hand' + s], W.fa * .6, gid); }
+  }
   o.push(['circle', { cx: J.head[0], cy: J.head[1], r: SEG.head, fill: `url(#${gid}hd)` }]);
   return o;
 }
@@ -591,25 +634,28 @@ function pullJoints(hw, shY) {
 }
 
 /* ---------- Frames & animation ---------- */
-const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-/* start hold → lift (1.1 s) → squeeze → lower slowly (1.5 s) */
+/* Lift: starts from rest and drives through (ease in-out). Lower: a gentler, controlled curve. */
+const easeLift = x => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
+const easeLower = x => (1 - Math.cos(Math.PI * x)) / 2;
+/* pause → lift (1.2 s) → squeeze (0.3 s) → lower slowly (1.6 s) → pause; 0.7 s of rest in all, like a real rep */
 const ANIM = (() => { const T = [], K = []; const push = (t, k) => { T.push(t); K.push(k); };
-  push(0, 0); push(.08, 0); for (let i = 1; i <= 8; i++) push(.08 + .34 * i / 8, ease(i / 8)); push(.52, 1); for (let i = 1; i <= 10; i++) push(.52 + .48 * i / 10, 1 - ease(i / 10));
-  return { T, K, dur: 3.6 }; })();
+  push(0, 0); push(.09, 0); for (let i = 1; i <= 10; i++) push(.09 + .32 * i / 10, easeLift(i / 10)); push(.49, 1);
+  for (let i = 1; i <= 12; i++) push(.49 + .42 * i / 12, 1 - easeLower(i / 12)); push(1, 0);
+  return { T, K, dur: 3.8 }; })();
 
 function figureModel(exId, opts) {
   const spec = figSpec(exId), A = spec.A;
   if (FRONT_PULL.includes(exId)) {
     const hw = HAND_X[opts.width] || HAND_X.medium, top = exId === 'c2b_pullup' ? 22 : 15, hang = Math.sqrt(Math.max(1, (SEG.ua + SEG.fa) ** 2 - (hw - 11) ** 2));
     const grip = opts.grip || 'over';
-    return { two: true, frame: k => pullJoints(hw, lerp(hang, top, k)), body: frontBody, impl: () => [], dyn: () => ({ back: [], front: [] }),
+    return { two: true, frame: k => pullJoints(hw, lerp(hang, top, k)), body: frontBody, shadow: null, impl: () => [], dyn: () => ({ back: [], front: [] }),
       fixed: (J, B, id) => { const bg = [pL([-46, 0], [46, 0], 4, { stroke: 'rgba(255,255,255,.55)' }), pL([-44, -1], [44, -1], 1, { stroke: '#fff', 'stroke-opacity': .7 })];
         B.x0 = Math.min(B.x0, -48); B.x1 = Math.max(B.x1, 48); B.y0 = Math.min(B.y0, -24); return bg; },
       over: J => [J.handR, J.handL].map(h => grip === 'neutral' ? pL([h[0], -9], [h[0], 9], 4, { stroke: 'rgba(255,255,255,.6)' })
         : ['rect', { x: h[0] - 4.5, y: -4.5, width: 9, height: 9, rx: 3, fill: grip === 'under' ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.35)', stroke: 'rgba(255,255,255,.7)', 'stroke-width': 1 }]) };
   }
-  if (spec.view === 'front') return { two: !!A.a, frame: k => frontPose(A, k), body: frontBody, impl: J => frontImpl(A, J), dyn: J => frontDyn(A, J), fixed: (J, B, id) => frontFixed(A, J, B, id) };
-  return { two: !!A.a, frame: k => sidePose(A, k), body: sideBody, impl: J => { const s = sideImpl(A, J); return [...s.far, ...s.near]; }, implSplit: J => sideImpl(A, J), dyn: J => sideDyn(A, J), fixed: (J, B, id) => sideFixed(A, J, B, id) };
+  if (spec.view === 'front') return { two: !!A.a, frame: k => frontPose(A, k), body: frontBody, shadow: onFloor(A) && !A.top ? contactShadow : null, impl: J => frontImpl(A, J), dyn: J => frontDyn(A, J), fixed: (J, B, id) => frontFixed(A, J, B, id) };
+  return { two: !!A.a, frame: k => sidePose(A, k), body: sideBody, shadow: onFloor(A) && A.anchor !== 'hands' ? contactShadow : null, impl: J => { const s = sideImpl(A, J); return [...s.far, ...s.near]; }, implSplit: J => sideImpl(A, J), dyn: J => sideDyn(A, J), fixed: (J, B, id) => sideFixed(A, J, B, id) };
 }
 
 let figSeq = 0;
@@ -628,10 +674,10 @@ function figureSVG(exId, size = 96, opts = {}) {
 }
 function figureSVGBuild(exId, size = 96, opts = {}) {
   const M = figureModel(exId, opts), id = svgIdPrefix + 'fg' + (++figSeq);
-  const anim = opts.anim && M.two && !reducedMotion();
+  const anim = opts.anim && M.two && !reducedMotion(), lod = size >= 60 || opts.anim ? 2 : 1;
   const layers = J => {   // ordered layers for one pose
     const d = M.dyn(J), s = M.implSplit ? M.implSplit(J) : { far: [], near: M.impl(J) };
-    return [...d.back, ...s.far, ...M.body(J, id, false), ...(M.over ? M.over(J) : []), ...s.near, ...d.front];
+    return [...(M.shadow ? M.shadow(J, id) : []), ...d.back, ...s.far, ...M.body(J, id, false, lod), ...(M.over ? M.over(J) : []), ...s.near, ...d.front];
   };
   const Jb = M.frame(1), Ja = M.two ? M.frame(0) : null;
   const frames = anim ? ANIM.K.map(k => layers(M.frame(k))) : null;
@@ -652,7 +698,7 @@ function figureSVGBuild(exId, size = 96, opts = {}) {
       return `<${tag}${attrs}>${kids}</${tag}>`;
     }).join('');
   } else {
-    const ghost = Ja ? `<g opacity=".2">${(() => { const d = M.dyn(Ja); return [...d.back, ...M.body(Ja, id, true), ...M.impl(Ja), ...d.front]; })().map(primStr).join('')}</g>` : '';
+    const ghost = Ja ? `<g opacity=".2">${(() => { const d = M.dyn(Ja); return [...d.back, ...M.body(Ja, id, true, lod), ...M.impl(Ja), ...d.front]; })().map(primStr).join('')}</g>` : '';
     fg = ghost + layers(Jb).map(primStr).join('');
   }
   const w = B.x1 - B.x0, h = B.y1 - B.y0, side = Math.max(w, h);   // square-ish box so tiles line up
@@ -660,7 +706,10 @@ function figureSVGBuild(exId, size = 96, opts = {}) {
   return `<svg class="fig ${opts.cls || ''}" viewBox="${R1(vx)} ${R1(vy)} ${R1(side)} ${R1(side)}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <defs>
       <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${R1(vx)}" y1="${R1(vy)}" x2="${R1(vx + side)}" y2="${R1(vy + side)}"><stop offset="0" style="stop-color:var(--accent-hi)"/><stop offset=".55" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent2)"/></linearGradient>
-      <radialGradient id="${id}hd" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" style="stop-color:var(--accent-hi)"/><stop offset="1" style="stop-color:var(--accent2)"/></radialGradient>
-      <radialGradient id="${id}sd"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${id}f" gradientUnits="userSpaceOnUse" x1="${R1(vx)}" y1="${R1(vy)}" x2="${R1(vx + side)}" y2="${R1(vy + side)}"><stop offset="0" style="stop-color:color-mix(in srgb, var(--accent-hi) 48%, #0c0c12)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--accent2) 42%, #060609)"/></linearGradient>
+      <radialGradient id="${id}hd" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" style="stop-color:var(--accent-hi)"/><stop offset=".8" style="stop-color:var(--accent2)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--accent2) 60%, #000)"/></radialGradient>
+      <radialGradient id="${id}j" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".3" style="stop-color:var(--accent-hi)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--accent2) 70%, #000)"/></radialGradient>
+      <radialGradient id="${id}sd"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${id}cs"><stop offset="0" stop-color="#000" stop-opacity=".8"/><stop offset=".6" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     </defs>${bg}${fg}</svg>`;
 }

@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.18.0', date: '2026-12-09',
+    title: 'Focus Mode',
+    intro: 'Two new looks in Me → Settings → Appearance, for days you want Zelum calm: black, white and silver, thin titles and quieter glass.',
+    items: [
+      ['new', 'Focus', 'Midnight in black and white, with a silver main button and a glowing star.'],
+      ['new', 'Quiet', 'Focus, and Today shows only your habits and the next step. XP, missions and the rest wait on their tabs.'],
+      ['improved', 'Exercise figures in 3D', 'The figures now have light and shadow, joints, a far side set back and a shadow on the floor. The guide moves like a real rep: a steady lift, a short squeeze, a slow way down.'],
+    ],
+  },
+  {
     v: '1.17.0', date: '2026-12-01',
     title: 'A new welcome',
     intro: 'People who install Zelum now get to know it one question at a time, and Zelum gets to know them: how they train, how last week went and what gets in their way.',
