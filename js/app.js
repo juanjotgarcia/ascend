@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.18.0';
+const VERSION = '1.18.1';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -86,11 +86,22 @@ function stableIds(fn) {
   const saved = [shieldSeq, figSeq]; shieldSeq = figSeq = 0; svgIdPrefix = 'v';
   try { return fn(); } finally { [shieldSeq, figSeq] = saved; svgIdPrefix = ''; }
 }
+/* A screen that throws shows a friendly card instead of freezing or going blank; the tab bar keeps working
+   and the error is kept in ErrLog (ui.js). */
+function crashHTML(e) {
+  return `<div class="handback-card glass" style="margin:18vh auto 0"><h2>This screen hit a problem</h2>
+    <p class="muted small">Your progress is safe. Try again, or open another tab.</p><p class="tiny muted mt-s">${esc((e && e.message) || e)}</p>
+    <button class="btn primary wide mt" data-act="crashRetry">Try again</button>
+    <button class="btn ghost wide mt-s" data-act="copyErrors">Copy error details</button></div>`;
+}
 function render(scrollTop = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
   if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); return; }   // js/intro.js
   app.classList.remove('onboarding'); Intro.hide();
-  paintView(v, route, stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]), scrollTop);
+  let html, key = route;
+  try { html = stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]); }
+  catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
+  paintView(v, key, html, scrollTop);
   renderNav();
   if (scrollTop) {
     window.scrollTo({ top: 0 });
@@ -583,7 +594,8 @@ function settingsSection(id) {
         ${installEvt ? `<button class="btn primary" data-act="install">${icon('download', 'sm')} Install app</button>` : ''}
         <button class="btn ghost danger-text" data-act="resetAll">${icon('trash', 'sm')} Reset</button>
       </div>
-      <p class="tiny muted mt">iPhone: open in Safari → Share → <b>Add to Home Screen</b>. Android/PC: browser menu → <b>Install app</b>. · <button class="link" data-act="whatsNew">v${VERSION} · What's new</button> · <button class="link" data-act="privacy">Privacy policy</button>${engineTag()}</p>`);
+      ${safetyCopy() ? '<p class="tiny muted mt">Zelum keeps a safety copy of the progress it last replaced (a sync from another device, an import or a start-up problem). <button class="link" data-act="exportSafety">Download safety copy</button></p>' : ''}
+      <p class="tiny muted mt">iPhone: open in Safari → Share → <b>Add to Home Screen</b>. Android/PC: browser menu → <b>Install app</b>. · <button class="link" data-act="whatsNew">v${VERSION} · What's new</button> · <button class="link" data-act="privacy">Privacy policy</button>${ErrLog.list().length ? ' · <button class="link" data-act="copyErrors">Copy error log</button>' : ''}${engineTag()}</p>`);
   }
   return '';
 }
@@ -988,11 +1000,10 @@ const ACT = {
     p.age = +document.getElementById('pfAge').value || p.age; p.sex = document.getElementById('pfSex').value; p.activity = +document.getElementById('pfAct').value;
     closeSheet(); refresh();
   },
-  exportData: () => {
-    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ledger-backup-${today()}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Backup downloaded');
-  },
+  exportData: () => { downloadJSON(JSON.stringify(S, null, 1), `ledger-backup-${today()}.json`); toast('Backup downloaded'); },
+  exportSafety: () => { const raw = safetyCopy(); if (!raw) return; downloadJSON(raw, `ledger-safety-copy-${today()}.json`); toast('Safety copy downloaded'); },
+  copyErrors: async () => toast(await copyText(ErrLog.text()) ? 'Error log copied. Paste it into your message.' : 'Couldn\'t copy on this device'),
+  crashRetry: () => location.reload(),
   resetAll: () => askConfirm('Reset this device?', `All workouts, XP, habits and settings on this device will be erased.${Cloud.user ? ' You\'ll be signed out first, so your Google backup stays safe.' : ' Export a backup first if you want to keep them.'}`, 'Erase all', async () => {
     if (Cloud.user) await Cloud.signOut();
     localStorage.removeItem(STORE_KEY); S = defaultState(); applyTheme(); Intro.reset(); route = 'today'; render(true);
@@ -1058,9 +1069,13 @@ const CHG = {
     r.onload = () => {
       try {
         const data = JSON.parse(r.result);
-        if (!data || typeof data !== 'object' || !('workouts' in data) || !('profile' in data)) throw new Error('bad');
+        if (!isObj(data) || !Array.isArray(data.workouts) || !isObj(data.profile)) throw new Error('bad');
+        sanitizeState(data, defaultState());
         askConfirm('Import backup?', `This replaces the data on this device with the backup (${data.workouts.length} workouts).`, 'Import', () => {
-          S = migrate(data); applyTheme(); saveNow(); render(true); toast('Backup imported');
+          const before = S;
+          try { localStorage.setItem(PREV_KEY, JSON.stringify(S)); } catch (e) { }   // safety copy of what the backup replaces
+          try { S = migrate(data); } catch (e) { S = before; ErrLog.add(e, 'import'); return toast('That file is not a Zelum backup'); }
+          applyTheme(); saveNow(); render(true); toast('Backup imported');
         }, false);
       } catch (e) { toast('That file is not a Zelum backup'); }
     };
@@ -1132,6 +1147,10 @@ dayCompletion = memoState(dayCompletion);
 weeklyReview = memoState(weeklyReview);
 [route, settingsSec] = parseRoute((location.hash || '#today').slice(1));
 render(true);
+if (loadFailed) {   // store.js kept the unreadable save in RESCUE_KEY instead of starting over on top of it
+  ErrLog.add(loadFailed, 'load');
+  setTimeout(() => askConfirm('Your saved progress couldn\'t be opened', 'Nothing is lost: Zelum kept a copy on this device. Download it and keep it safe, then import it from Me → Settings → Your data. If you use Google sign-in, signing in restores your cloud backup.', 'Download the copy', () => ACT.exportSafety(), false), 800);
+}
 setInterval(tick, 250);
 WhatsNew.maybeShow();   // once per update
 Insights.maybeShow(2200);   // a finished week, month, quarter or year: its review, once (insights.js)

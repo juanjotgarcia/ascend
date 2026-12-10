@@ -58,20 +58,52 @@ function defaultState() {
   };
 }
 
+/* Copies of progress Zelum replaced or couldn't read. Settings → Your data offers them as a download. */
+const RESCUE_KEY = 'ledger.rescue', PREV_KEY = 'ledger.prev';
+let loadFailed = '';   // why the saved progress couldn't be opened at start-up (app.js tells the person)
+function safetyCopy() { try { return localStorage.getItem(RESCUE_KEY) || localStorage.getItem(PREV_KEY); } catch (e) { return null; } }
 function load() {
+  let raw = null;
   try {
-    let raw = localStorage.getItem(STORE_KEY);
+    raw = localStorage.getItem(STORE_KEY);
     if (!raw) {   // carry over progress from the old name, keep the old copy as a safety net
       for (const k of OLD_KEYS) { raw = localStorage.getItem(k); if (raw) { localStorage.setItem(STORE_KEY, raw); break; } }
     }
     S = raw ? migrate(JSON.parse(raw)) : defaultState();
   } catch (e) {
     console.error(e);
+    // Never start over on top of saved progress: the next save would overwrite it. Keep the unreadable copy first.
+    if (raw) { try { localStorage.setItem(RESCUE_KEY, raw); } catch (x) { } loadFailed = String((e && e.message) || e); }
     S = defaultState();
   }
 }
+/* State can come from this device, the cloud or a backup file. Wrong types (a list that isn't a list, a missing
+   settings group) would otherwise crash migrate() or a screen, so each one falls back to its default. */
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function sanitizeState(s, d) {
+  if (!isObj(s)) throw new Error('Not a Zelum save');
+  for (const k of Object.keys(d)) {
+    if (s[k] === undefined) continue;
+    if (Array.isArray(d[k])) s[k] = Array.isArray(s[k]) ? s[k] : d[k];
+    else if (isObj(d[k])) s[k] = isObj(s[k]) ? s[k] : d[k];
+    else if (d[k] === null && s[k] !== null && !isObj(s[k])) s[k] = null;
+  }
+  for (const k of ['habits', 'workouts', 'routines', 'bodyweight', 'skillLog', 'customFoods', 'pastGoals', 'chat']) if (Array.isArray(s[k])) s[k] = s[k].filter(isObj);
+  for (const w of s.workouts || []) {
+    w.entries = Array.isArray(w.entries) ? w.entries.filter(isObj) : [];
+    if (!Array.isArray(w.prs)) w.prs = [];
+    for (const e of w.entries) e.sets = Array.isArray(e.sets) ? e.sets.filter(isObj) : [];
+  }
+  if (isObj(s.food)) for (const [k, f] of Object.entries(s.food)) {
+    if (!isObj(f)) delete s.food[k];
+    else if (!Array.isArray(f.items)) f.items = [];
+  }
+  if (isObj(s.settings)) for (const k of Object.keys(d.settings)) if (isObj(d.settings[k]) && s.settings[k] !== undefined && !isObj(s.settings[k])) s.settings[k] = d.settings[k];
+  return s;
+}
 function migrate(s) {
   const d = defaultState();
+  sanitizeState(s, d);
   // Faith mode came later (v1.12): anyone who already used the app keeps the faith content they had
   if (s.settings && s.settings.faith === undefined) s.settings.faith = !!s.onboarded;
   // Plans came in v1.13: everyone who already used the app is a Founder (Pro for life)

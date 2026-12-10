@@ -60,7 +60,9 @@
       // The compat SDK puts the Google tokens on result.credential (credentialFromResult is for the modular SDK)
       const cred = result.credential || (firebase.auth.GoogleAuthProvider.credentialFromResult && firebase.auth.GoogleAuthProvider.credentialFromResult(result)) || {};
       if (!cred.idToken && !cred.accessToken) throw new Error('Google did not return sign-in tokens — please try again');
-      const url = 'ledger://auth?' + new URLSearchParams({ id_token: cred.idToken || '', access_token: cred.accessToken || '' });
+      // state: the one-time code the app put after # when it opened this page; the app accepts only its own code
+      const state = new URLSearchParams(location.hash.slice(1)).get('s') || '';
+      const url = 'ledger://auth?' + new URLSearchParams({ id_token: cred.idToken || '', access_token: cred.accessToken || '', state });
       $('title').textContent = 'You\'re signed in';
       $('sub').textContent = (result.user && result.user.email ? result.user.email + ' · ' : '') + 'tap below to return to the app.';
       $('go').hidden = true;

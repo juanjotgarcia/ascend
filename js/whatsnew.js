@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.18.1', date: '2026-12-09',
+    title: 'Safer and sturdier',
+    intro: 'A round of work under the hood so your progress and your account stay safe.',
+    items: [
+      ['fixed', 'Safer sign-in on Android', 'Zelum now only accepts a Google sign-in that it started itself.'],
+      ['improved', 'No frozen screens', 'If a screen ever hits a problem, it tells you and offers Try again, and the other tabs keep working.'],
+      ['improved', 'Your progress is protected', 'If saved progress can\'t be opened, Zelum keeps a copy instead of starting over. Me → Settings → Your data can download it.'],
+      ['fixed', 'Song names', 'Songs and videos with unusual characters in their names now show correctly in Appearance.'],
+    ],
+  },
+  {
     v: '1.18.0', date: '2026-12-09',
     title: 'Focus Mode',
     intro: 'Two new looks in Me → Settings → Appearance, for days you want Zelum calm: black, white and silver, thin titles and quieter glass.',

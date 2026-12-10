@@ -3,7 +3,8 @@
    pushed a few seconds later, and changes from your other device arrive live.
    Data lives at users/{uid} (meta) + users/{uid}/parts/p0..pN (the saved state, in chunks). */
 const FB_VER = '10.14.1';
-const CHUNK = 700000;   // characters per part (Firestore documents max out at 1 MiB)
+const CHUNK = 700000;   // characters per part (Firestore documents max out at 1 MiB). firestore.rules allows parts p0..p39
+                        // of at most this size and only the fields push() writes: change both together.
 
 const Cloud = {
   user: null, status: 'off', lastError: '', loading: null, unsub: null, pushTimer: null, pending: null,
@@ -38,8 +39,21 @@ const Cloud = {
     return this.loading;
   },
 
+  /* Android: sign-in runs in a Chrome tab (auth.html) and comes back as a ledger://auth link. Any web page can open
+     such a link with tokens for a different Google account, which would sign the app into that account and upload
+     this person's progress to it. So the app sends a one-time code out and only accepts a link that brings it back. */
+  openAuthTab() {
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('ledger.authState', JSON.stringify({ nonce, at: Date.now() })); } catch (e) { }
+    Native.openBrowser(location.origin + location.pathname.replace(/index\.html$/, '') + 'auth.html#s=' + nonce);
+  },
+  authStateOk(state) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('ledger.authState') || '{}') || {}; localStorage.removeItem('ledger.authState'); } catch (e) { }
+    return !!(state && saved.nonce && state === saved.nonce && Date.now() - saved.at < 15 * 60000);   // one use, 15 minutes
+  },
   async signIn() {
-    if (Native.isApp) { Native.openBrowser(location.origin + location.pathname.replace(/index\.html$/, '') + 'auth.html'); return; }
+    if (Native.isApp) { this.openAuthTab(); return; }
     if (!(await this.load())) { toast('Can\'t reach Google right now — check your connection'); return; }
     const p = new firebase.auth.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -50,8 +64,9 @@ const Cloud = {
     }
   },
   /* Android app: the Chrome tab signs in with Google and hands back the tokens */
-  async signInWithTokens(idToken, accessToken) {
+  async signInWithTokens(idToken, accessToken, state) {
     if (!idToken && !accessToken) throw new Error('No sign-in token received');
+    if (!this.authStateOk(state)) { this.pendingDelete = 0; throw new Error('this sign-in link didn\'t come from this app. Tap Continue with Google again'); }
     if (!(await this.load())) throw new Error('Can\'t reach Google right now');
     const cred = firebase.auth.GoogleAuthProvider.credential(idToken || null, accessToken || null);
     // Coming back from the "confirm it's you" step of Delete account
@@ -79,7 +94,7 @@ const Cloud = {
     const fresh = Date.now() - new Date(this.user.metadata.lastSignInTime || 0).getTime() < 4 * 60000;
     if (!fresh) {
       this.pendingDelete = Date.now();
-      if (Native.isApp) { toast('Confirm it\'s you with Google to finish deleting'); Native.openBrowser(location.origin + location.pathname.replace(/index\.html$/, '') + 'auth.html'); return; }
+      if (Native.isApp) { toast('Confirm it\'s you with Google to finish deleting'); this.openAuthTab(); return; }
       const p = new firebase.auth.GoogleAuthProvider();
       p.setCustomParameters({ login_hint: this.user.email || '' });
       try { await this.user.reauthenticateWithPopup(p); }
@@ -156,8 +171,10 @@ const Cloud = {
     return JSON.parse(parts.map(p => (p.data() || {}).d || '').join(''));
   },
   apply(state, cm, msg) {
-    try { localStorage.setItem('ledger.prev', JSON.stringify(S)); } catch (e) { }   // safety copy of what we replace
-    S = migrate(state); S.updatedAt = cm.updated;
+    const before = S;
+    try { localStorage.setItem(PREV_KEY, JSON.stringify(S)); } catch (e) { }   // safety copy of what we replace
+    try { S = migrate(state); } catch (e) { S = before; throw e; }   // an unreadable cloud copy never replaces this device's
+    S.updatedAt = cm.updated;
     saveNow(false); this.done(cm.updated);
     applyTheme(); render(true);
     if (msg) toast(`${icon('check', 'xs')} ${msg}`);

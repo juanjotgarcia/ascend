@@ -262,7 +262,7 @@ function nowPlayingHTML() {
     <span class="grow np-text"><b>${esc(t.title)}</b><span>${sub}</span></span>
     <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
   // A phone player opens in its own app; Spotify and Last.fm tracks open their web page
-  return t.url ? `<a class="nowplaying glass" href="${esc(t.url)}" target="_blank" rel="noopener">${inner}</a>`
+  return /^https:\/\//i.test(t.url || '') ? `<a class="nowplaying glass" href="${esc(t.url)}" target="_blank" rel="noopener">${inner}</a>`
     : `<button class="nowplaying glass np-btn" data-act="openPlayer" aria-label="Open ${esc(t.app || 'the music app')}">${inner}</button>`;
 }
 function renderNowPlaying() { document.querySelectorAll('[data-nowplaying]').forEach(el => el.innerHTML = nowPlayingHTML()); }
@@ -308,7 +308,7 @@ function musicSettingsHTML() {
         <label class="field"><span>Last.fm username</span><input class="inp" id="lfUser" value="${esc(c.lfUser)}" autocomplete="off" autocapitalize="off"></label>
         <label class="field"><span>API key</span><input class="inp" id="lfKey" value="${esc(c.lfKey)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       </div><button class="btn soft wide mt-s" data-act="lastfmSave">${icon('check', 'sm')} Save & test</button>`}
-    <p class="tiny muted mt-s" data-music-status>${musicStatusText()}</p>` : ''}`;
+    <p class="tiny muted mt-s" data-music-status>${esc(musicStatusText())}</p>` : ''}`;   // song titles come from other apps: always escape
 }
 
 const MUSIC_ACT = {

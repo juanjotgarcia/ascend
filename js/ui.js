@@ -113,6 +113,39 @@ function logoSVG({ mark = 'var(--logo)', bg = 'var(--logoBg)', size = 40, cls = 
 }
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
+/* ---------- Errors ----------
+   The last 20 errors stay on this device only (nothing is sent anywhere). Settings → Your data → "Copy error log"
+   puts them on the clipboard so the person can paste them into a bug report. */
+const ErrLog = {
+  KEY: 'ledger.errors',
+  list() { try { return JSON.parse(localStorage.getItem(this.KEY) || '[]'); } catch (e) { return []; } },
+  add(err, where) {
+    try {
+      const e = err || {}, msg = String(e.message || e).slice(0, 300);
+      const list = this.list();
+      list.push({ at: new Date().toISOString(), v: typeof VERSION !== 'undefined' ? VERSION : '', where, msg,
+        stack: String(e.stack || '').split('\n').slice(0, 5).join('\n').slice(0, 800) });
+      localStorage.setItem(this.KEY, JSON.stringify(list.slice(-20)));
+    } catch (x) { }
+  },
+  text() { return JSON.stringify({ app: typeof VERSION !== 'undefined' ? VERSION : '', ua: navigator.userAgent, errors: this.list() }, null, 1); },
+};
+window.addEventListener('error', e => ErrLog.add(e.error || e.message, 'window'));
+window.addEventListener('unhandledrejection', e => ErrLog.add(e.reason, 'promise'));
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {   // older Android WebViews: fall back to a hidden text box
+    const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (x) { }
+    t.remove(); return ok;
+  }
+}
+function downloadJSON(text, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 /* ---------- Text ---------- */
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function md(s) {

@@ -55,7 +55,7 @@ const Native = {
     this.p.browser.close().catch(() => { });
     const u = new URL(url), kind = u.host || u.pathname.replace(/^\/+/, '').split('/')[0];
     try {
-      if (kind === 'auth') await Cloud.signInWithTokens(u.searchParams.get('id_token'), u.searchParams.get('access_token'));
+      if (kind === 'auth') await Cloud.signInWithTokens(u.searchParams.get('id_token'), u.searchParams.get('access_token'), u.searchParams.get('state'));
       else if (kind === 'spotify') await Music.exchange(u.searchParams.get('code'), u.searchParams.get('state'));
       else if (kind === 'go') go(u.pathname.replace(/^\/+/, '') || 'today');
     } catch (e) { toast(`Couldn't finish: ${esc(e.message || e)}`); }
