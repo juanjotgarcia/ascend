@@ -1285,6 +1285,27 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 3px; 
 .plan-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 750; letter-spacing: .02em; background: var(--fill-2); color: var(--text-2); }
 .plan-tag.basic { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-hi); }
 .plan-tag.pro { background: color-mix(in srgb, var(--xp) 18%, transparent); color: var(--xp); }
+.plan-tag { flex: none; white-space: nowrap; }
+.plan-tag .ic { width: 12px; height: 12px; }
+/* The small caps label under a palette's name or next to a tab */
+.plan-tag.mini { padding: 1px 6px; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1.5; }
+.tpl .plan-tag, .goal-opt .plan-tag, .kind .plan-tag { font-size: 11px; padding: 2px 8px; }
+.tpl .plan-tag .ic, .kind .plan-tag .ic { color: inherit; }
+/* Locked features as slim rows (lockRow / lockedRows in plans.js) */
+.sgroup.lock-rows { margin-bottom: 0; }
+.lock-rows .grow, .card .srow .grow, .sheet .srow .grow { min-width: 0; }
+.card > .srow, .card div > .srow { padding-left: 4px; padding-right: 4px; }
+.cdots { flex: none; display: grid; grid-template-columns: repeat(3, 11px); gap: 4px; width: 41px; }
+.cdots i { width: 11px; height: 11px; border-radius: 50%; }
+.rt-row .chip { max-width: 100%; white-space: normal; }   /* long muscle names wrap instead of sliding under the buttons */
+.rt-row .chip .gdot { flex: none; }
+.rt-row .col .btn { padding-left: 11px; padding-right: 11px; }
+.slider-row.off { cursor: pointer; }
+.slider-row.off input { opacity: .35; pointer-events: none; }   /* a tap on a locked slider explains the plan */
+.slider-row label > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+button.nrow.lock { width: 100%; text-align: left; }
+.nav-lock { position: absolute; right: -8px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: #1c1c20; color: var(--text-2); }
+.nav-lock .ic, .nav-btn .nav-lock .ic { width: 9px; height: 9px; stroke-width: 2.6; }
 .pay-head { text-align: center; padding: 4px 6px 0; }
 .pay-head h2 { margin: 12px 0 6px; font-size: 22px; }
 .pay-logo { display: inline-grid; place-items: center; border-radius: 18px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 16px 40px -12px rgba(255, 255, 255, .18); }
@@ -1302,7 +1323,8 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 3px; 
 .plan-save { color: var(--success); font-weight: 700; margin-top: 4px; }
 .perks { list-style: none; margin: 10px 0 2px; padding: 0; display: grid; gap: 7px; }
 .perks li { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--text-2); line-height: 1.35; }
-.perks li .ic { color: var(--success); margin-top: 2px; }
+.perks li .ic { color: var(--text-3); margin-top: 2px; }   /* plus: this plan adds it */
+.perks li.have .ic { color: var(--success); }              /* check: you have it */
 .perks li b { color: var(--text); font-weight: 700; }
 .plan-owned { color: var(--success); font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .center-row { justify-content: center; }
@@ -1310,6 +1332,8 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 3px; 
 .locked { text-align: center; padding: 10px 6px; }
 .locked-ic { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; margin-bottom: 10px; color: var(--xp); background: color-mix(in srgb, var(--xp) 14%, transparent); }
 .locked-ic .ic { width: 28px; height: 28px; }
+.locked-ic.basic { color: var(--accent-hi); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.tabs + .locked-card { margin-top: 12px; }
 .locked h3 { font-size: 18px; margin-bottom: 4px; }
 .btn[aria-busy="true"] { opacity: .7; }
 
@@ -1555,56 +1579,3 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 3px; 
 .rv-focus { border-color: color-mix(in srgb, var(--tc) 40%, var(--stroke)); }
 .rv-end { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .ia-bar i, .ia-mini i, .rv-sec { transition: none; animation: none !important; } .rv-sec { opacity: 1; transform: none; } }
-
-/* ---------- Focus Mode (v1.18.0): the Focus and Quiet palettes set html[data-mode] ----------
-   Same layout as Midnight. What changes: one soft white light at the top instead of colored glows, thin titles,
-   quieter glass with light catching its top edge, a silver chrome main button and the star instead of the Z.
-   Only colors, borders and shadows: no extra blur layers, so it costs a phone nothing more than Midnight. */
-[data-mode] {
-  --text: #ededef; --text-2: rgba(235, 235, 240, .55); --text-3: rgba(235, 235, 240, .3);
-  --fill: rgba(255, 255, 255, .045); --fill-2: rgba(255, 255, 255, .075); --fill-3: rgba(255, 255, 255, .115);
-  --stroke: rgba(255, 255, 255, .075); --stroke-hi: rgba(255, 255, 255, .18);
-  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .008) 50%), rgba(15, 15, 17, .72);
-  --silver: linear-gradient(180deg, #f6f6f6 0%, #d4d4d6 45%, #9d9da1 100%);
-}
-/* One light from above, like a studio lamp (the glow slider still sets how bright) */
-[data-mode] .b1 { width: 130vmax; height: 70vmax; left: 50%; top: -48vmax; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 55%, transparent); }
-[data-mode] .b2, [data-mode] .b3 { display: none; }
-/* Thin, tight titles */
-[data-mode] h1 { font-weight: 300; letter-spacing: -.04em; }
-[data-mode] h2 { font-weight: 500; letter-spacing: -.025em; }
-[data-mode] .big-num, [data-mode] b.big { font-weight: 500; letter-spacing: -.03em; }
-[data-mode] .eyebrow { font-weight: 600; }
-[data-mode] .card-head h3 { font-weight: 600; letter-spacing: .12em; color: var(--text-3); }
-[data-mode] .card-head h3 .ic { color: var(--text-3); }
-[data-mode] .today-head .title { font-weight: 500; }
-[data-mode] .lvl-pill b { font-weight: 500; }
-/* Quieter glass: a hairline edge and light catching the top edge, less shine on the sides */
-[data-mode] .glass { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 30px 50px -30px #000; }
-[data-mode] .glass::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
-  background: linear-gradient(90deg, transparent 18%, rgba(255, 255, 255, .42) 50%, transparent 82%) top / 100% 1px no-repeat; }
-/* Silver chrome main button and add button */
-[data-mode] .btn.primary { color: #0c0c0d; background: var(--silver); border-color: rgba(255, 255, 255, .55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 8px 22px -12px rgba(255, 255, 255, .4); }
-[data-mode] .btn.primary:hover { filter: brightness(1.04); }
-[data-mode] #fab { color: #0c0c0d; background: var(--silver); border-color: rgba(255, 255, 255, .6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 12px 28px -10px rgba(255, 255, 255, .35); }
-/* Nav: same capsule, calmer */
-[data-mode] #nav { background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01)), rgba(10, 10, 11, .74); border-color: var(--stroke); }
-[data-mode] .nav-btn.on { background: rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
-[data-mode] .nav-btn.on .nav-ic { color: var(--text); }
-/* Light glows instead of colored ones */
-[data-mode] .xp-bar i { box-shadow: 0 0 12px rgba(255, 255, 255, .35); }
-[data-mode] .hring.done { box-shadow: 0 0 14px rgba(255, 255, 255, .3); }
-/* The star in the Today hero, top right like the Z was */
-[data-mode] .today-hero .hero-art { right: -40px; top: -48px; opacity: .5; transform: none; }
-/* Palette swatch for the two modes */
-.swatch .sw-mode { display: grid; place-items: center; background: radial-gradient(circle at 50% 0%, #2a2a2e, #000 70%); overflow: hidden; }
-.swatch .sw-mode .star { width: 40px; height: 40px; }
-/* Quiet: the star and the habit count on Today */
-.quiet-hero { text-align: center; padding: 6px 0 22px; }
-.quiet-star { display: grid; place-items: center; height: 76px; }
-.quiet-n { font-size: 64px; font-weight: 200; letter-spacing: -.05em; line-height: 1; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.quiet-l { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); margin-top: 10px; }
-@media (prefers-reduced-transparency: reduce) { [data-mode] .glass::before { background: none; } }
-@media (prefers-contrast: more) { [data-mode] { --text-2: rgba(240, 240, 245, .8); --text-3: rgba(240, 240, 245, .6); --stroke: rgba(255, 255, 255, .25); } }

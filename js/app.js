@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.18.1';
+const VERSION = '1.19.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -125,7 +125,7 @@ function renderNav() {
     <i class="nav-pill" aria-hidden="true"></i>
     <div class="brand">${logoSVG({ size: 34 })}<span>ZELUM</span></div>
     ${NAV.map(n => `<button class="nav-btn ${route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today') ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}">
-      <span class="nav-ic">${icon(n.icon)}${n.id === 'today' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
+      <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'today' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
     <button class="nav-btn coach-side" data-act="coach"><span class="nav-ic">${icon('chat')}</span><span class="nav-l">Coach</span></button>`);
   document.getElementById('fab').style.display = S.onboarded ? '' : 'none';
 }
@@ -142,25 +142,19 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up'
 function viewToday() {
   const li = levelInfo(), st = streak(), k = today();
   const v = verseOfDay(), faithDone = !!S.claimed[`done:m:${k}:faith`];
-  const d = parseDay(k), mode = themeMode();
+  const d = parseDay(k);
   const head = `
   <header class="today-head">
     <button class="round-btn glass" data-act="appearance" aria-label="Appearance and colors">${icon('palette')}</button>
     <p class="title">Today<span>, ${d.getDate()} ${d.toLocaleDateString(LOCALE, { month: 'short' })}</span></p>
     <button class="lvl-pill glass" data-go="path" aria-label="Level ${li.lvl}, view path">${ring({ pct: li.pct, size: 38, sw: 3.5, color: 'var(--xp)', inner: `<b>${li.lvl}</b>` })}</button>
   </header>`;
-  // Quiet (Focus Mode): only today's habits and the one next step. XP, quest, missions, verse and insights wait on their own tabs.
-  if (mode === 'quiet') return `${head}
-  <div data-nowplaying>${nowPlayingHTML()}</div>
-  ${quietHero()}
-  ${todayHabits()}
-  <div class="grid mt">${trainTodayCard()}</div>`;
   return `${head}
   <h1 class="hello">${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1>
   <div data-nowplaying>${nowPlayingHTML()}</div>
 
   <section class="hero today-hero glass">
-    <div class="hero-art">${mode ? starSVG(130) : logoSVG({ size: 220, mark: 'currentColor', bg: 'transparent' })}</div>
+    <div class="hero-art">${logoSVG({ size: 220, mark: 'currentColor', bg: 'transparent' })}</div>
     <div class="row center gap">
       <button class="hero-shield" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 64)}</button>
       <div class="grow"><p class="eyebrow gold">Level ${li.lvl} · ${esc(li.title)}</p><p class="xp-num"><b data-count="${li.into}" data-ck="xpinto">${fmtN(li.into)}</b> / ${fmtN(li.need)} XP</p></div>
@@ -184,25 +178,16 @@ function viewToday() {
     ${trainTodayCard()}
     ${insWeekCard()}
     ${missionsCard()}
+    ${lockedRows('missions', 'analytics')}
     ${card(`<p class="quote">${esc(quoteOfDay())}</p>`, 'quote-card')}
   </div>`;
-}
-
-/* Quiet mode's top of Today: the star and how many habits are done */
-function quietHero() {
-  const k = today(), due = buildDue(k), done = due.filter(h => habitDone(h, k)).length;
-  return `<section class="quiet-hero">
-    <div class="quiet-star">${starSVG(92)}</div>
-    <p class="quiet-n">${done} / ${due.length}</p>
-    <p class="quiet-l">${due.length ? (done === due.length ? 'All habits done today' : 'habits done today') : 'No habits due today'}</p>
-  </section>`;
 }
 
 function questCard() {
   const g = S.goal;
   if (!g) return card(`${cardHead('Main Quest', '', 'target')}<p class="muted">Everything in Zelum points to one goal. Choose yours.</p><button class="btn primary wide mt" data-act="pickGoal">Choose Main Quest</button>`, 'quest-card');
   const gp = goalProgress(), dl = goalDaysLeft();
-  const action = g.type === 'skill' ? `<button class="btn soft" data-act="openSkill" data-skill="${g.skill}">Open skill tree</button>`
+  const action = g.type === 'skill' ? `<button class="btn soft" data-act="openSkill" data-skill="${g.skill}">Open skill tree ${lockTag('skills')}</button>`
     : g.type === 'reps' ? `<button class="btn soft" data-act="maxTest">Log a max test</button>`
     : g.type === 'lift' ? `<button class="btn soft" data-act="exInfo" data-ex="${g.ex}">Open lift</button>`
     : `<button class="btn soft" data-act="weighIn">Weigh in</button>`;
@@ -217,7 +202,7 @@ function questCard() {
         ${g.why ? `<p class="why">“${esc(g.why)}”</p>` : ''}
       </div>
     </div>
-    <div class="row gap mt">${action}${gp.pct >= 1 ? `<button class="btn primary" data-act="completeGoal">${icon('trophy', 'sm')} Complete quest</button>` : ''}</div>`, 'quest-card');
+    <div class="row gap mt wrap">${action}${gp.pct >= 1 ? `<button class="btn primary" data-act="completeGoal">${icon('trophy', 'sm')} Complete quest</button>` : '<button class="btn ghost" data-act="pickGoal">Change quest</button>'}</div>`, 'quest-card');
 }
 
 function trainTodayCard() {
@@ -256,6 +241,7 @@ function missionRow(m) {
     </div>${right}</li>`;
 }
 function missionsCard() {
+  if (!can('missions')) return '';
   const list = missionTab === 'daily' ? dailyMissions() : weeklyMissions();
   const done = list.filter(m => m.claimed).length;
   return card(`${cardHead('Missions', `<div class="seg sm"><button class="${missionTab === 'daily' ? 'on' : ''}" data-act="missionTab" data-v="daily">Daily</button><button class="${missionTab === 'weekly' ? 'on' : ''}" data-act="missionTab" data-v="weekly">Weekly</button></div>`, 'target')}
@@ -263,21 +249,23 @@ function missionsCard() {
     <ul class="missions">${list.map(missionRow).join('')}</ul>`, 'missions-card');
 }
 
-/* Appearance: presets, every color role, glow and glass blur */
+/* Appearance: palettes (each with its plan under the name), glow, glass blur, every color role and music colors.
+   Without the plan the controls show what they do and their label, and a tap explains the plan. */
 function appearanceHTML() {
-  const t = S.settings.theme, c = themeColors();
-  return `<div class="swatches">${Object.entries(THEMES).map(([id, T]) => `<button class="swatch ${t.preset === id && !Object.keys(t.colors || {}).length ? 'on' : ''}" data-act="themePreset" data-v="${id}">
-      ${T.mode ? `<span class="sw sw-mode">${starSVG(40)}</span>` : `<span class="sw" style="background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})"></span>`}${T.name}</button>`).join('')}</div>
-    ${themeMode() ? `<p class="tiny muted mt-s">${themeMode() === 'quiet' ? 'Quiet: Focus Mode, and Today shows only your habits and the next step.' : 'Focus Mode: black, white and silver, thin type and quieter glass.'}</p>` : ''}
-    ${Object.keys(t.colors || {}).length ? `<p class="tiny muted mt-s">Custom colors on top of ${esc(THEMES[t.preset]?.name || 'Midnight')}. <button class="btn ghost xs" data-act="themeReset">Reset colors</button></p>` : ''}
-    <div class="slider-row"><label><span>Background glow</span><span id="glowVal">${Math.round((t.glow ?? .55) * 100)}%</span></label>
-      <input type="range" min="0" max="100" value="${Math.round((t.glow ?? .55) * 100)}" data-input="themeGlow" aria-label="Background glow"></div>
-    <div class="slider-row"><label><span>Glass blur</span><span id="blurVal">${t.blur ?? 26}px</span></label>
-      <input type="range" min="0" max="50" value="${t.blur ?? 26}" data-input="themeBlur" aria-label="Glass blur"></div>
+  const t = themeNow(), c = themeColors(), open = can('themes'), custom = Object.keys(t.colors || {}).length > 0;
+  const slider = (title, id, text, value, max, input) => `<div class="slider-row${open ? '' : ' off'}" ${open ? '' : 'data-act="openPlans" data-f="themes"'}><label><span>${title} ${lockTag('themes')}</span><span id="${id}">${text}</span></label>
+      <input type="range" min="0" max="${max}" value="${value}" ${open ? `data-input="${input}"` : 'disabled'} aria-label="${title}"></div>`;
+  const glow = Math.round((t.glow ?? .55) * 100), blur = t.blur ?? 26;
+  return `<div class="swatches">${Object.entries(THEMES).map(([id, T]) => `<button class="swatch ${t.preset === id && !custom ? 'on' : ''}" data-act="themePreset" data-v="${id}">
+      <span class="sw" style="background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})"></span>${T.name}${FREE_THEMES.includes(id) ? '<span class="plan-tag mini">Free</span>' : planTag('themes')}</button>`).join('')}</div>
+    ${custom ? `<p class="tiny muted mt-s">Custom colors on top of ${esc(THEMES[t.preset].name)}. <button class="btn ghost xs" data-act="themeReset">Reset colors</button></p>` : ''}
+    ${slider('Background glow', 'glowVal', `${glow}%`, glow, 100, 'themeGlow')}
+    ${slider('Glass blur', 'blurVal', `${blur}px`, blur, 50, 'themeBlur')}
     <h4 class="mt">${icon('palette', 'sm')} Colors</h4>
-    <div class="colors mt-s">${THEME_ROLES.filter(([k]) => k !== 'faith' || faithOn()).map(([k, name, desc]) => `<label class="color-row">
+    ${!open ? `<button class="srow" data-act="openPlans" data-f="themes"><span class="cdots">${['accent', 'xp', 'streak', 'success', 'water', 'protein'].map(k => `<i style="background:${c[k]}"></i>`).join('')}</span>
+      <span class="grow"><b>Your own colors</b><span>A color picker for every part of the app</span></span>${lockTag('themes')}</button>` : `<div class="colors mt-s">${THEME_ROLES.filter(([k]) => k !== 'faith' || faithOn()).map(([k, name, desc]) => `<label class="color-row">
       <input type="color" value="${c[k]}" data-input="themeColor" data-change="themeColorDone" data-k="${k}" aria-label="${name}">
-      <span class="grow"><b class="small">${name}</b><br><span class="tiny muted">${desc}</span></span><span class="hex" id="hex-${k}">${c[k].toUpperCase()}</span></label>`).join('')}</div>
+      <span class="grow"><b class="small">${name}</b><br><span class="tiny muted">${desc}</span></span><span class="hex" id="hex-${k}">${c[k].toUpperCase()}</span></label>`).join('')}</div>`}
     ${musicSettingsHTML()}`;
 }
 
@@ -299,7 +287,7 @@ function waterMini() {
 function viewTrain() {
   if (S.active) return viewActive();
   const gym = gymMode(), tabs = trainTabs();
-  const body = trainTab === 'skills' ? skillsContent() : trainTab === 'coach' ? (can('coach') ? coachTab() : lockedHTML('coach')) : trainTab === 'library' ? libraryTab() : trainTab === 'records' ? (can('records') ? recordsTab() : lockedHTML('records'))
+  const body = trainTab === 'skills' ? planView('skills', skillsContent) : trainTab === 'coach' ? planView('coach', coachTab) : trainTab === 'library' ? libraryTab() : trainTab === 'records' ? planView('records', recordsTab)
     : gym ? gymWorkoutsTab() : calWorkoutsTab();
   return trainHero() + tabs + body;
 }
@@ -310,11 +298,20 @@ function calWorkoutsTab() {
     ${card(`${cardHead('Start a workout', '', 'play')}
       <div class="tpl-grid">${Object.entries(TEMPLATES).map(([id, T]) => `
         <button class="tpl glass-btn ${id === rec ? 'rec' : ''}" data-act="start" data-tpl="${id}">
-          <span class="tpl-ic">${icon(T.icon)}</span><b>${esc(T.name)}</b><span class="tiny muted">${id === rec ? 'Recommended' : esc(T.desc)}</span></button>`).join('')}
+          <span class="tpl-ic">${icon(T.icon)}</span><b>${esc(T.name)}</b><span class="tiny muted">${id === rec ? 'Recommended' : esc(T.desc)}</span>${id === 'skill' ? lockTag('skills') : ''}</button>`).join('')}
       </div>`, 'span2')}
     ${trainWeekStrip()}
     ${weeklyCoachCard()}
-    ${card(`${cardHead('Progressions', '<span class="tiny muted">Overload engine</span>', 'mountain')}
+    ${progressionsCard()}
+    ${routinesCard()}
+    ${lockedRows('progressions', 'weekly')}
+    ${historyCard()}
+  </div>`;
+}
+/* The ladder of every movement: current step, what's next, level up */
+function progressionsCard() {
+  if (!can('progressions')) return '';
+  return card(`${cardHead('Progressions', '<span class="tiny muted">Overload engine</span>', 'mountain')}
       <p class="tiny muted">Hit the top of the rep range on every set → add weight or level up. Tap a figure for form tips, ‹ › to adjust.</p>
       <ul class="progs">${Object.entries(FAMILIES).map(([fam, F]) => {
         const lv = familyLevel(fam), ex = F.ladder[lv], r = recommend(ex.id), best = bestEver(ex.id);
@@ -326,10 +323,7 @@ function calWorkoutsTab() {
           ${r.status === 'levelup' || r.next ? `<button class="btn claim sm" data-act="famLevel" data-fam="${fam}" data-d="1">Level up</button>` : ''}
           <div class="stepper"><button data-act="famLevel" data-fam="${fam}" data-d="-1" ${lv === 0 ? 'disabled' : ''} aria-label="Easier">${icon('left', 'sm')}</button><button data-act="famLevel" data-fam="${fam}" data-d="1" data-manual="1" ${lv === F.ladder.length - 1 ? 'disabled' : ''} aria-label="Harder">${icon('right', 'sm')}</button></div>
         </li>`;
-      }).join('')}</ul>`)}
-    ${routinesCard()}
-    ${historyCard()}
-  </div>`;
+      }).join('')}</ul>`);
 }
 
 function viewActive() {
@@ -397,6 +391,7 @@ function recShort(r, ex) {
   return `Next: ${r.targets.join('·')}${u}${r.kg ? ` @ +${r.kg} kg` : ''}`;
 }
 function weeklyCoachCard() {
+  if (!can('weekly')) return '';
   const R = weeklyReview();
   if (!R.sessions && !R.sessionsPrev) return '';
   const pct = (a, b) => b ? Math.round((a / b - 1) * 100) : null, dv = pct(R.vol, R.volPrev);
@@ -462,6 +457,7 @@ function skillSheet(id) {
    FUEL
    ===================================================================== */
 function viewFuel() {
+  if (!can('nutrition')) return head('Fuel', 'Nutrition & water') + lockedHTML('nutrition');
   const k = fuelDay, t = targets(k), d = dayTotals(k), fd = peekFoodDay(k);
   const isToday = k === today();
   return `${head('Fuel', 'Nutrition & water', `<div class="date-nav glass"><button data-act="fuelDay" data-d="-1" aria-label="Previous day">${icon('left', 'sm')}</button><span>${relDay(k)}</span><button data-act="fuelDay" data-d="1" ${isToday ? 'disabled' : ''} aria-label="Next day">${icon('right', 'sm')}</button></div>`)}
@@ -534,8 +530,8 @@ function viewMe() {
     ${questCard()}
     ${card(`${cardHead('Bodyweight', `<button class="btn soft sm" data-act="weighIn">${icon('plus', 'xs')} Log</button>`, 'scale')}${lineChart(bw, { unit: ' kg' })}
       ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`)}
-    ${card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
-      <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`)}
+    ${can('analytics') ? card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
+      <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`) : lockedRows('analytics')}
     ${card(`${cardHead('Habit consistency', '<span class="tiny muted">12 weeks</span>', 'calendar')}${heatmap(12, k => dayCompletion(k))}
       <div class="row gap mt-s"><button class="btn ghost sm" data-go="habits">${icon('habits', 'xs')} Open Habits</button></div>`)}
 
@@ -550,9 +546,9 @@ function viewMe() {
 let settingsSec = null;
 const SETTINGS_SECS = [
   { id: 'notifications', title: 'Notifications', icon: 'bell', c: 'var(--danger)', sub: () => S.settings.notif.enabled ? 'On' : 'Off' },
-  { id: 'appearance', title: 'Appearance & music colors', icon: 'palette', c: 'var(--accent)', sub: () => (THEMES[S.settings.theme.preset] || {}).name || 'Custom' },
+  { id: 'appearance', title: 'Appearance & music colors', icon: 'palette', c: 'var(--accent)', sub: () => THEMES[themeNow().preset].name },
   { id: 'language', title: 'Language', icon: 'globe', c: 'var(--accent-hi)', sub: () => langName(I18N.pref) },
-  { id: 'insights', title: 'Reviews & insights', icon: 'chart', c: 'var(--xp)', sub: () => revSet().auto ? `Weekly review on ${insDayName(revSet().day)}` : 'Reviews wait on Today' },
+  { id: 'insights', title: 'Reviews & insights', icon: 'chart', c: 'var(--xp)', plan: 'analytics', sub: () => !can('analytics') ? 'Scores, charts and reviews' : revSet().auto ? `Weekly review on ${insDayName(revSet().day)}` : 'Reviews wait on Today' },
   { id: 'general', title: 'Training & app', icon: 'settings', c: 'var(--text-2)', sub: () => 'Days, goal, targets, sound, graphics' },
   { id: 'badges', title: 'Badges', icon: 'trophy', c: 'var(--xp)', sub: () => `${Object.keys(S.badges).length} of ${ACHIEVEMENTS.length} earned` },
   { id: 'data', title: 'Your data', icon: 'shield', c: 'var(--success)', sub: () => 'Backup, restore, reset' },
@@ -562,7 +558,7 @@ function settingsSection(id) {
   const p = S.profile, nBadges = Object.keys(S.badges).length;
   switch (id) {
     case 'notifications': return card(notifCardHTML(), 'notif-card');
-    case 'insights': return card(insSettingsHTML());
+    case 'insights': return planView('analytics', () => card(insSettingsHTML()));
     case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Zelum's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
       <div class="choice-list mt">${LANGS.map(([v, l]) => `<button class="choice glass-btn ${I18N.pref === v ? 'on' : ''}" data-act="setLang" data-v="${v}"><b>${l}</b>${v === 'auto' ? `<span class="small muted">Follows your phone · ${langName(I18N.sys)}</span>` : ''}</button>`).join('')}</div>`);
     case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Choose a palette, then tune any color — accent, glows, XP, streak flames, water, food${faithOn() ? ', faith' : ''}.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
@@ -572,15 +568,16 @@ function settingsSection(id) {
         <label class="field"><span>Training days / week</span><select data-change="setting" data-k="trainDays">${[2, 3, 4, 5, 6].map(n => `<option ${p.trainDays === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field"><span>Body goal</span><select data-change="setting" data-k="bodyGoal">${[['gain', 'Lean muscle gain'], ['maintain', 'Maintain'], ['cut', 'Fat loss']].map(([v, l]) => `<option value="${v}" ${p.bodyGoal === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field"><span>Rest timer (s)</span><input class="inp" type="number" inputmode="numeric" value="${S.settings.restSec}" data-change="setting" data-k="restSec"></label>
-        <label class="field"><span>Glass size (ml)</span><input class="inp" type="number" inputmode="numeric" value="${S.settings.glassMl}" data-change="setting" data-k="glassMl"></label>
+        ${!can('nutrition') ? '' : `<label class="field"><span>Glass size (ml)</span><input class="inp" type="number" inputmode="numeric" value="${S.settings.glassMl}" data-change="setting" data-k="glassMl"></label>
         <label class="field"><span>Calorie target <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.kcalTarget}" data-change="setting" data-k="kcalTarget"></label>
         <label class="field"><span>Protein g <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.proteinTarget}" data-change="setting" data-k="proteinTarget"></label>
-        <label class="field"><span>Water ml <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.waterTarget}" data-change="setting" data-k="waterTarget"></label>
+        <label class="field"><span>Water ml <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.waterTarget}" data-change="setting" data-k="waterTarget"></label>`}
         <label class="field"><span>Sound effects</span><select data-change="setting" data-k="sound"><option value="1" ${S.settings.sound ? 'selected' : ''}>On</option><option value="0" ${S.settings.sound ? '' : 'selected'}>Off</option></select></label>
         <label class="field"><span>Volume <em id="volVal">${Math.round((S.settings.volume ?? 0.7) * 100)}%</em></span><input type="range" min="0" max="100" value="${Math.round((S.settings.volume ?? 0.7) * 100)}" data-input="volume" data-change="volumeDone" aria-label="Volume"></label>
         <label class="field"><span>Graphics</span><select data-change="gfx">${[['auto', 'Auto'], ['full', 'Full glass'], ['smooth', 'Smooth (less blur)']].map(([v, l]) => `<option value="${v}" ${Gfx.pref() === v ? 'selected' : ''}>${l}${v === 'auto' ? ` · now ${Gfx.lite() ? 'Smooth' : 'Full'}` : ''}</option>`).join('')}</select></label>
         ${Native.isApp && Native.renderMode ? `<label class="field"><span>Drawing mode <em>(Android)</em></span><select data-change="rendering">${RENDER_MODES.map(([v, l]) => `<option value="${v}" ${Native.renderMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       </div>
+      ${can('nutrition') ? '' : `<div class="mt-s">${lockRow('nutrition')}</div>`}
       ${Native.isApp && Native.renderMode ? '<p class="tiny muted mt-s">Seeing coloured dots or glitches while switching screens? Try another drawing mode; it applies instantly.</p>' : ''}
       <div class="nrow faith-row mt"><div class="grow"><b class="small">Faith mode</b><span class="tiny muted">Adds a verse of the day, Scripture in workouts and level-ups, prayer and Bible habits, and a daily faith mission.</span></div>
         <button class="switch ${faithOn() ? 'on' : ''}" data-act="faithToggle" role="switch" aria-checked="${faithOn()}" aria-label="Faith mode"><i></i></button></div>`);
@@ -606,7 +603,7 @@ function viewSettings() {
   if (sec) return `<header class="page-head set-head">${back}<div class="grow"><p class="eyebrow">Settings</p><h1>${sec.title}</h1></div></header>
     <div class="set-body">${settingsSection(sec.id)}</div>`;
   const row = x => `<button class="srow" data-go="settings/${x.id}"><span class="s-ic" style="--tc:${x.c}">${icon(x.icon, 'sm')}</span>
-    <span class="grow"><b>${x.title}</b><span>${esc(x.sub())}</span></span>${icon('right', 'sm s-chev')}</button>`;
+    <span class="grow"><b>${x.title}</b><span>${esc(x.sub())}</span></span>${x.plan ? lockTag(x.plan) : ''}${icon('right', 'sm s-chev')}</button>`;
   return `<header class="page-head set-head">${back}<div class="grow"><p class="eyebrow">Me</p><h1>Settings</h1></div></header>
     ${SETTINGS_GROUPS.map(g => `<div class="sgroup glass">${g.map(id => row(SETTINGS_SECS.find(x => x.id === id))).join('')}</div>`).join('')}
     <div class="sgroup glass"><button class="srow" data-act="whatsNew"><span class="s-ic" style="--tc:var(--accent-hi)">${icon('info', 'sm')}</span>
@@ -652,13 +649,15 @@ function accountCard() {
     <div class="row gap mt"><button class="btn soft grow" data-act="cloudSync">${icon('refresh', 'sm')} Sync now</button><button class="btn ghost" data-act="cloudSignOut">Sign out</button></div>
     <button class="btn ghost wide mt-s tiny muted" data-act="cloudDelete">Delete account &amp; cloud backup</button>`, 'account-card');
 }
+/* Skill quests are climbed on a skill tree, so they need the Skills plan */
+const goalLocked = id => (GOAL_PRESETS.find(g => g.id === id) || {}).type === 'skill' && !can('skills');
 function goalPicker(d) {
   const disc = S.profile.discipline, presets = GOAL_PRESETS.filter(g => !g.disc || g.disc === disc);
   const sel = presets.find(g => g.id === d.goal) || presets[0];
   const defTarget = sel.type === 'reps' ? sel.target : sel.type === 'lift' ? liftTarget(sel, +d.weight || latestWeight() || 65) : sel.type === 'weight' ? Math.round(((+d.weight || latestWeight() || 61) + 4)) : '';
   return `<h2>Choose your Main Quest</h2><p class="muted">One clear goal. Missions, workouts and the coach will all point you toward it.</p>
     <div class="goal-grid mt">${presets.map(g => `<button class="goal-opt glass-btn ${g.id === sel.id ? 'on' : ''}" data-act="goalSet" data-k="goal" data-v="${g.id}">
-      <span>${icon(g.type === 'skill' ? 'star' : g.type === 'reps' ? 'bolt' : g.type === 'lift' ? 'dumbbell' : 'scale')}</span><b>${esc(g.title)}</b><small class="muted">${g.type === 'skill' ? `${SKILLS[g.skill].steps.length}-step skill tree` : g.type === 'reps' ? 'Max reps in one set' : g.type === 'lift' ? 'Estimated 1-rep max' : 'Bodyweight target'}</small></button>`).join('')}</div>
+      <span>${icon(g.type === 'skill' ? 'star' : g.type === 'reps' ? 'bolt' : g.type === 'lift' ? 'dumbbell' : 'scale')}</span><b>${esc(g.title)}</b><small class="muted">${g.type === 'skill' ? `${SKILLS[g.skill].steps.length}-step skill tree` : g.type === 'reps' ? 'Max reps in one set' : g.type === 'lift' ? 'Estimated 1-rep max' : 'Bodyweight target'}</small>${g.type === 'skill' ? lockTag('skills') : ''}</button>`).join('')}</div>
     <div class="form-grid mt">
       ${sel.type !== 'skill' ? `<label class="field"><span>${sel.type === 'reps' ? 'Target reps' : sel.type === 'lift' ? 'Target (kg, est. 1-rep max)' : 'Target weight (kg)'}</span><input class="inp" type="number" inputmode="decimal" name="target" value="${esc(d.target || defTarget)}" data-input="goalForm"></label>` : ''}
       <label class="field ${sel.type === 'skill' ? 'span2' : ''}"><span>Deadline</span><div class="seg">${[8, 12, 16, 24].map(n => `<button class="${+d.weeks === n ? 'on' : ''}" data-act="goalSet" data-k="weeks" data-v="${n}">${n} wk</button>`).join('')}</div></label>
@@ -758,6 +757,8 @@ function addWater(ml, k = today()) {
 }
 function startWorkout(tpl, skill) {
   if (S.active) { go('train'); toast('Finish or discard your current workout first'); return; }
+  const own = String(tpl).startsWith('r:') && routineById(tpl.slice(2));   // plan days are free, routines of your own need a plan
+  if ((tpl === 'skill' && !requirePlan('skills')) || (own && !own.plan && !requirePlan('routines'))) return;
   if (tpl === 'skill' && skill) {
     const saved = S.goal; S.goal = { type: 'skill', skill }; S.active = buildWorkout('skill'); S.goal = saved;
     S.active.name = `${SKILLS[skill].name} Practice`;
@@ -770,6 +771,7 @@ function startRest(sec) {
   islandSig = ''; tick();
 }
 function tick() {
+  Plan.watch();
   quitTick();
   if (S.active) {
     const el = (Date.now() - S.active.start) / 1000;
@@ -823,8 +825,8 @@ const ACT = {
   faithToggle: () => {
     S.settings.faith = !faithOn();
     if (S.settings.faith) {   // bring back prayer and Scripture habits for people who never had them
-      const added = DEFAULT_HABITS.filter(h => h.faith && !S.habits.some(x => x.id === h.id)).map(h => normHabit({ ...h, created: today() }));
-      S.habits.push(...added);
+      for (const h of DEFAULT_HABITS.filter(h => h.faith && !S.habits.some(x => x.id === h.id)))
+        S.habits.push(normHabit({ ...h, created: today(), ...(habitRoom() ? {} : { archived: true }) }));   // a full Free list: they wait in Archived
     }
     save(); SFX.play(S.settings.faith ? 'toggleOn' : 'toggleOff'); haptic(); render(); Native.sync();
     toast(S.settings.faith ? `${icon('check', 'xs')} Faith mode on: verse of the day, Scripture and prayer habits` : 'Faith mode off. Your prayer and Scripture habits stay until you remove them.');
@@ -842,17 +844,18 @@ const ACT = {
   /* Appearance */
   appearance: () => openSheet(`<div class="row between center"><h3 class="sheet-title">Appearance</h3><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button></div>
     <p class="small muted">Pick a palette, then fine-tune any color. Changes apply instantly.</p><div class="mt" id="appearanceBody">${appearanceHTML()}</div>`, { cls: 'tall' }),
-  themePreset: d => { if (!FREE_THEMES.includes(d.v) && !requirePlan('themes')) return; S.settings.theme.preset = d.v; S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
+  themePreset: d => { if (!THEMES[d.v] || (!FREE_THEMES.includes(d.v) && !requirePlan('themes'))) return; S.settings.theme.preset = d.v; S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
   themeReset: () => { S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); },
   start: d => startWorkout(d.tpl),
   startSkill: d => startWorkout('skill', d.skill),
   pickGoal: d => {
     const g = { goal: d.preset || S.goal?.presetId || 'g_muscleup', target: '', weeks: 12, why: S.goal?.why || '' };
+    if (goalLocked(g.goal)) g.goal = 'g_pullups';
     ACT._goalDraft = g;
     openSheet(`${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`, { cls: 'tall' });
   },
-  goalSet: d => { const g = ACT._goalDraft; g[d.k] = d.v; if (d.k === 'goal') g.target = ''; sheetEl().innerHTML = `<div class="grabber"></div>${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`; },
-  saveGoal: () => { setGoalFrom(ACT._goalDraft); addXP(`goalset:${S.goal.start}:${S.goal.presetId}`, 30, 'New Main Quest'); closeSheet(); toast(`${icon('target', 'xs')} Main Quest: ${esc(S.goal.title)}`); refresh(); },
+  goalSet: d => { if (d.k === 'goal' && goalLocked(d.v) && !requirePlan('skills')) return; const g = ACT._goalDraft; g[d.k] = d.v; if (d.k === 'goal') g.target = ''; sheetEl().innerHTML = `<div class="grabber"></div>${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`; },
+  saveGoal: () => { if (goalLocked(ACT._goalDraft.goal) && !requirePlan('skills')) return; setGoalFrom(ACT._goalDraft); addXP(`goalset:${S.goal.start}:${S.goal.presetId}`, 30, 'New Main Quest'); closeSheet(); toast(`${icon('target', 'xs')} Main Quest: ${esc(S.goal.title)}`); refresh(); },
   completeGoal: () => {
     const g = S.goal;
     S.pastGoals.push({ ...g, ended: today(), completed: true });
@@ -878,7 +881,7 @@ const ACT = {
   saveWeight: () => { const v = parseFloat(String(document.getElementById('wVal').value).replace(',', '.')); if (!(v >= 30 && v <= 200)) return toast('Enter a weight in kg'); logWeight(v); closeSheet(); refresh(); },
 
   /* Skills */
-  openSkill: d => { if (!FREE_SKILLS.includes(d.skill) && d.skill !== goalSkill() && !requirePlan('skills')) return; openSheet(skillSheet(d.skill), { cls: 'tall' }); },
+  openSkill: d => openSheet(skillSheet(d.skill), { cls: 'tall' }),
   logSkill: d => {
     const inp = document.getElementById('skillVal'), v = +inp.value; if (!v) return;
     const st = S.skills[d.skill] || 0;
@@ -941,7 +944,7 @@ const ACT = {
       <div class="stats mini"><div class="stat glass"><b>${w.mins}</b><span>min</span></div><div class="stat glass"><b>${sets}</b><span>sets</span></div><div class="stat glass"><b>${vol.kg ? fmtN(vol.kg) : vol.reps}</b><span>${vol.kg ? 'kg lifted' : 'reps'}</span></div><div class="stat glass gold"><b>+${w.xp}</b><span>XP</span></div></div>
       ${w.prs.length ? `<h4 class="mt">${icon('trophy', 'sm gold')} Personal records</h4><ul class="pr-list">${w.prs.map(p => `<li>${esc(p.name || getEx(p.ex).name)} <b>${esc(prText(p))}</b></li>`).join('')}</ul>` : ''}
       ${loads.length ? `<h4 class="mt">${icon('plus', 'sm gold')} Weight goes up next time</h4><ul class="pr-list">${loads.map(x => `<li>${esc(entryName(x.e))} <b>${x.r.kg} kg</b></li>`).join('')}</ul>` : ''}
-      ${ups.length ? `<h4 class="mt">${icon('up', 'sm gold')} Ready to level up</h4>${ups.map(x => `<div class="row center between up-row"><span class="small">${esc(entryName(x.e))} → <b>${esc(EX[x.r.next].name)}</b></span><button class="btn claim sm" data-act="famLevel" data-fam="${getEx(x.e.ex).fam}" data-d="1" data-close="1">Level up</button></div>`).join('')}` : ''}
+      ${ups.length && !can('progressions') ? `<div class="mt">${lockRow('progressions')}</div>` : ups.length ? `<h4 class="mt">${icon('up', 'sm gold')} Ready to level up</h4>${ups.map(x => `<div class="row center between up-row"><span class="small">${esc(entryName(x.e))} → <b>${esc(EX[x.r.next].name)}</b></span><button class="btn claim sm" data-act="famLevel" data-fam="${getEx(x.e.ex).fam}" data-d="1" data-close="1">Level up</button></div>`).join('')}` : ''}
       ${skillHits.length ? `<h4 class="mt">${icon('star', 'sm gold')} Skill target hit</h4>${skillHits.map(h => `<div class="row center between up-row"><span class="small">${esc(SKILLS[h.skill].steps[h.step].name)}</span><button class="btn claim sm" data-act="openSkill" data-skill="${h.skill}">Unlock</button></div>`).join('')}` : ''}
       ${lineHTML(v, 'mt')}
       <button class="btn primary wide mt" data-act="closeSheet">${faithOn() ? 'Amen' : 'Done'}</button></div>`, { cls: 'center', onClose: flushLevelUp });
@@ -975,7 +978,6 @@ const ACT = {
     toast(`${icon('check', 'xs')} ${foodServings} × ${esc(f.name)} added`); SFX.play('toggleOn'); haptic();
   },
   customFood: () => {
-    if (!requirePlan('foods')) return;
     const name = document.getElementById('cfName').value.trim(), kcal = +document.getElementById('cfKcal').value, p = +document.getElementById('cfP').value || 0;
     if (!name || !kcal) return toast('Add a name and calories');
     const f = { id: 'c_' + uid(), name, unit: document.getElementById('cfUnit').value.trim() || '1 serving', kcal, p };
@@ -1007,6 +1009,7 @@ const ACT = {
   resetAll: () => askConfirm('Reset this device?', `All workouts, XP, habits and settings on this device will be erased.${Cloud.user ? ' You\'ll be signed out first, so your Google backup stays safe.' : ' Export a backup first if you want to keep them.'}`, 'Erase all', async () => {
     if (Cloud.user) await Cloud.signOut();
     localStorage.removeItem(STORE_KEY); S = defaultState(); applyTheme(); Intro.reset(); route = 'today'; render(true);
+    Billing.refresh();   // a plan paid on Google Play isn't progress: it comes back by itself
   }),
 
   /* Cloud */
@@ -1020,7 +1023,7 @@ const ACT = {
     const p = Cloud.pending; if (!p) return closeSheet();
     closeSheet(true);
     if (d.v === 'cloud') Cloud.apply(p.cloud, p.cm, 'Using the progress from your Google account');
-    else { try { localStorage.setItem('ledger.prev', JSON.stringify(p.cloud)); } catch (e) { } S.updatedAt = Math.max(stampNow(), p.cm.updated + 1); saveNow(false); await Cloud.push(); toast(`${icon('check', 'xs')} This device's progress is now in the cloud`); }
+    else { try { localStorage.setItem('ledger.prev', JSON.stringify(p.cloud)); } catch (e) { } Plan.carry(p.cloud); S.updatedAt = Math.max(stampNow(), p.cm.updated + 1); saveNow(false); await Cloud.push(); toast(`${icon('check', 'xs')} This device's progress is now in the cloud`); }
     Cloud.pending = null;
   },
   install: async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; render(); },
@@ -1033,11 +1036,13 @@ const ACT = {
     if (a.act === 'start') startWorkout(a.tpl);
     if (a.act === 'openskill') { closeSheet(true); go('skills'); ACT.openSkill({ skill: a.skill }); }
     if (a.act === 'review') { closeSheet(true); Insights.open(insRangeOf(a.id)); }
+    if (a.act === 'plans') Paywall.open(a.f);
   },
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 };
 
 Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, { manageHabits: () => go('habits') });
+guardActions(ACT, PLAN_GATES.act);   // paid actions check the plan first (plans.js)
 
 function addFoodItem(f, qty) {
   const fd = foodDay(fuelDay);
@@ -1057,6 +1062,7 @@ const CHG = {
   addEx: el => { if (!el.value) return; S.active.entries.push(makeEntry(el.value)); save(); render(); setTimeout(() => document.getElementById(`ex-${S.active.entries.length - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); },
   setting: el => {
     const k = el.dataset.k, v = el.value;
+    if (['glassMl', 'kcalTarget', 'proteinTarget', 'waterTarget'].includes(k) && !requirePlan('nutrition')) return;
     if (k === 'trainDays') { S.profile.trainDays = +v; S.profile.schedule = [...(TRAIN_PATTERNS[+v] || TRAIN_PATTERNS[4])]; if (gymMode() && (!S.profile.split || S.profile.split === 'auto')) rebuildPlan(); }
     else if (k === 'bodyGoal') S.profile.bodyGoal = v;
     else if (k === 'sound') S.settings.sound = v === '1';
@@ -1075,6 +1081,7 @@ const CHG = {
           const before = S;
           try { localStorage.setItem(PREV_KEY, JSON.stringify(S)); } catch (e) { }   // safety copy of what the backup replaces
           try { S = migrate(data); } catch (e) { S = before; ErrLog.add(e, 'import'); return toast('That file is not a Zelum backup'); }
+          Plan.carry(before);   // an older backup never takes a plan away
           applyTheme(); saveNow(); render(true); toast('Backup imported');
         }, false);
       } catch (e) { toast('That file is not a Zelum backup'); }
@@ -1098,7 +1105,6 @@ const INP = {
   },
   /* Live theme editing: update CSS variables instantly, save on release */
   themeColor: el => {
-    if (!can('themes')) { rerenderAppearance(); return requirePlan('themes'); }
     S.settings.theme.colors = { ...(S.settings.theme.colors || {}), [el.dataset.k]: el.value };
     applyTheme(); const hx = document.getElementById(`hex-${el.dataset.k}`); if (hx) hx.textContent = el.value.toUpperCase(); save();
   },
@@ -1106,6 +1112,9 @@ const INP = {
   themeGlow: el => { S.settings.theme.glow = +el.value / 100; applyTheme(); document.getElementById('glowVal').textContent = `${el.value}%`; save(); },
   themeBlur: el => { S.settings.theme.blur = +el.value; applyTheme(); document.getElementById('blurVal').textContent = `${el.value}px`; save(); },
 };
+
+guardActions(CHG, PLAN_GATES.change);
+guardActions(INP, PLAN_GATES.input);
 
 /* ---------- Wiring ---------- */
 document.addEventListener('click', e => {

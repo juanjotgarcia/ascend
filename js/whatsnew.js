@@ -10,6 +10,22 @@
 
 const RELEASES = [
   {
+    v: '1.19.0', date: '2026-12-11',
+    title: 'Clearer plans',
+    intro: 'Each plan now has one job: Free trains you, Basic is your daily system and Pro shows you what works. Every feature says which plan it belongs to before you tap it.',
+    items: [
+      ['new', 'Habit analytics', 'Habits has a new card with your last 30 days, habit by habit. It comes with Basic.'],
+      ['improved', 'A label on every feature', 'Palettes, tabs and locked features show Basic or Pro next to their name. Me → See plans lists what each plan includes, Free too.'],
+      ['improved', 'What\'s in Free', 'Workouts, training history, the exercise library, up to 4 habits, XP and ranks, and Coach Caleb\'s chat.'],
+      ['improved', 'What\'s in Basic', 'Nutrition, daily missions, unlimited habits, skills, progressions, custom routines, and every palette and color.'],
+      ['improved', 'What\'s in Pro', 'Training analytics for your day, week, month and year, the Coach, Weekly coach, Records and music colors.'],
+      ['improved', 'Nothing you logged is lost', 'If something you used is now in another plan, its data stays saved and comes back with the plan.'],
+      ['improved', 'Change your Main Quest', 'Today → Main Quest → Change quest.'],
+      ['improved', 'The Focus and Quiet palettes', 'They are gone. If you used one, you are back on Midnight.'],
+      ['fixed', 'Your plan stays with you', 'Choosing which progress to keep after signing in, or importing a backup, no longer loses your plan.'],
+    ],
+  },
+  {
     v: '1.18.1', date: '2026-12-09',
     title: 'Safer and sturdier',
     intro: 'A round of work under the hood so your progress and your account stay safe.',
@@ -22,11 +38,9 @@ const RELEASES = [
   },
   {
     v: '1.18.0', date: '2026-12-09',
-    title: 'Focus Mode',
-    intro: 'Two new looks in Me → Settings → Appearance, for days you want Zelum calm: black, white and silver, thin titles and quieter glass.',
+    title: 'Exercise figures in 3D',
+    intro: 'The exercise figures now have light, shadow and depth.',
     items: [
-      ['new', 'Focus', 'Midnight in black and white, with a silver main button and a glowing star.'],
-      ['new', 'Quiet', 'Focus, and Today shows only your habits and the next step. XP, missions and the rest wait on their tabs.'],
       ['improved', 'Exercise figures in 3D', 'The figures now have light and shadow, joints, a far side set back and a shadow on the floor. The guide moves like a real rep: a steady lift, a short squeeze, a slow way down.'],
     ],
   },
@@ -167,7 +181,7 @@ function whatsNewHTML(list) {
       <h2>${esc(top.title)}</h2>
       <p class="small muted wn-intro">Hey${name}! ${esc(top.intro)}</p>
     </div>
-    ${S.founder && list.some(r => r.v === '1.13.1') ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You were here first, so you're a <b>Founder</b>: every Pro feature is yours for life, on us.</span></div>` : ''}
+    ${S.founder && list.some(r => ['1.13.1', '1.19.0'].includes(r.v)) ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You were here first, so you're a <b>Founder</b>: every Pro feature is yours for life, on us.</span></div>` : ''}
     ${list.map(release).join('')}
     <button class="btn primary wide mt" data-act="closeSheet">Let's go</button>
     <p class="tiny muted center-t mt-s">See this again any time: Me → the version number.</p>`;

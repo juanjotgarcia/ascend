@@ -1,10 +1,20 @@
 /* ZELUM — plans: Free, Basic, Pro (monthly or annual) and Lifetime (one payment, Pro forever).
 
-   Free trains you; paid plans add depth. Everything you need to train, log and build habits stays free:
-   both disciplines, the overload engine, workout logging and history, the rest timer and live notification, XP,
-   ranks and missions, nutrition, Coach Caleb, reminders, widgets, cloud backup and Faith mode.
+   Free trains you: both disciplines, the overload engine, workout logging and history, the exercise library, the rest
+   timer and live notification, up to 4 habits, XP and ranks, Coach Caleb's chat, reminders, widgets, cloud backup and
+   Faith mode. Basic adds the daily system (habits without limits, missions, nutrition, skills, progressions, routines,
+   looks). Pro adds the analysis (training analytics, Coach, Records) and music colors.
 
-   What each plan adds is in FEATURES below: change a feature's `need` to move it between plans.
+   How access works: one table, and no screen decides a plan by itself.
+   1. FEATURES says which plan each feature needs, and can(feature) is the only question the app asks. A higher plan
+      always includes the lower ones. To move a feature, change its `need`: labels, locks and this screen follow.
+   2. PLAN_GATES lists the actions that belong to a paid feature. guardActions() wraps them once (end of ACT, CHG and
+      INP in app.js), so a button, the Enter key, Coach Caleb and a direct call all meet the same check.
+   3. Code that isn't an action asks can() itself: adding a habit (habitRoom, habits.js), starting a workout
+      (startWorkout), the theme in use (themeNow, ui.js), music colors (Music.on), water reminders (remindersFor),
+      the water and protein habits (activeHabits), reviews that open on their own (Insights.maybeShow).
+   When a plan ends nothing is deleted: the data stays in the save and in backups, and comes back with the plan.
+
    Purchases go through Google Play Billing (required for digital goods sold in a Play app) via RevenueCat,
    which verifies them on its servers and keeps the subscription status. The Android app checks it on every
    start and resume and stores the result in S.sub, so it also reaches the website through cloud sync.
@@ -13,26 +23,55 @@
 
 const PLAN_RANK = { free: 0, basic: 1, pro: 2 };
 const PLAN_NAMES = { free: 'Free', basic: 'Basic', pro: 'Pro' };
-const FREE_HABITS = 8;                                       // active habits on the Free plan (6 come built in)
-const FREE_SKILLS = ['muscleup', 'handstand', 'lsit'];      // skill trees on the Free plan (the Main Quest's tree is always open)
-const FREE_THEMES = ['midnight', 'mono'];                    // palettes on the Free plan
+const FREE_HABITS = 4;                                       // active habits on the Free plan (2 come switched on, see DEFAULT_HABITS)
+const FREE_THEMES = ['midnight'];                            // palettes on the Free plan
 
 const FEATURES = {
-  habits:   { need: 'basic', name: 'Unlimited habits',      desc: `More than ${FREE_HABITS} active habits`, icon: 'habits' },
-  quit:     { need: 'basic', name: 'Quit habits',           desc: 'Break a habit with a live clean-time clock, milestones and slip tracking', icon: 'ban' },
-  skills:   { need: 'basic', name: 'All 8 skill trees',     desc: 'Front lever, planche, back lever, pistol and human flag', icon: 'star' },
-  foods:    { need: 'basic', name: 'Custom foods',          desc: 'Save your own foods and meals', icon: 'fuel' },
-  themes:   { need: 'basic', name: 'All palettes & colors', desc: 'Every palette and a color picker for every part of the app', icon: 'palette' },
-  plan:     { need: 'basic', name: 'Plan rebuilds',         desc: 'Rebuild your gym plan from your split, equipment and favorites any time', icon: 'refresh' },
-  coach:    { need: 'pro',   name: 'Coach analysis',        desc: 'Stalls, weekly sets per muscle, balance, fatigue and deload timing', icon: 'chart' },
-  records:  { need: 'pro',   name: 'Records & strength charts', desc: 'Best sets, estimated 1-rep max and its chart for every exercise', icon: 'trophy' },
-  routines: { need: 'pro',   name: 'Custom routines',       desc: 'Build and edit your own routines: sets, rep ranges, rest, order', icon: 'edit' },
-  music:    { need: 'pro',   name: 'Music colors',          desc: 'The app recolors itself with the album you are playing', icon: 'play' },
+  habits:       { need: 'basic', name: 'Unlimited habits',  desc: `More than ${FREE_HABITS} active habits`, icon: 'habits' },
+  habitStats:   { need: 'basic', name: 'Habit analytics',   desc: 'Completion rates, best streaks, charts and a calendar for every habit', icon: 'chart' },
+  quit:         { need: 'basic', name: 'Quit habits',       desc: 'Break a habit with a live clean-time clock, milestones and slip tracking', icon: 'ban' },
+  missions:     { need: 'basic', name: 'Daily missions',    desc: 'New missions every day, plus weekly ones, for bonus XP', icon: 'target' },
+  nutrition:    { need: 'basic', name: 'Nutrition',         desc: 'Calories, protein and water: your targets, food log, own foods and reminders', icon: 'fuel' },
+  skills:       { need: 'basic', name: 'Skills',            desc: '8 skill trees, from the muscle-up to the human flag, step by step', icon: 'star' },
+  progressions: { need: 'basic', name: 'Progressions',      desc: 'The ladder of every movement, your step on it and when to level up', icon: 'mountain' },
+  routines:     { need: 'basic', name: 'Custom routines',   desc: 'Build and edit your own routines: sets, rep ranges, rest, order', icon: 'edit' },
+  plan:         { need: 'basic', name: 'Plan rebuilds',     desc: 'Rebuild your gym plan from your split, equipment and favorites any time', icon: 'refresh' },
+  themes:       { need: 'basic', name: 'Palettes & colors', desc: 'Every palette, your own colors, background glow and glass blur', icon: 'palette' },
+  analytics:    { need: 'pro',   name: 'Training analytics', desc: 'Your day, week, month and year: scores, charts, comparisons and reviews', icon: 'chart' },
+  coach:        { need: 'pro',   name: 'Coach analysis',    desc: 'Stalls, weekly sets per muscle, balance, fatigue and deload timing', icon: 'chat' },
+  weekly:       { need: 'pro',   name: 'Weekly coach',      desc: 'This week against the last one and the next move for each exercise', icon: 'calendar' },
+  records:      { need: 'pro',   name: 'Records & strength charts', desc: 'Best sets, estimated 1-rep max and its chart for every exercise', icon: 'trophy' },
+  music:        { need: 'pro',   name: 'Music colors',      desc: 'The app recolors itself with the album you are playing', icon: 'play' },
 };
 // What the plan cards list (in order)
 const PLAN_PERKS = {
-  basic: ['habits', 'quit', 'skills', 'foods', 'themes', 'plan'],
-  pro: ['coach', 'records', 'routines', 'music'],
+  basic: ['habits', 'habitStats', 'quit', 'missions', 'nutrition', 'skills', 'progressions', 'routines', 'plan', 'themes'],
+  pro: ['analytics', 'coach', 'weekly', 'records', 'music'],
+};
+const FREE_PERKS = [
+  ['Workouts', 'Your plan, targets that grow with you, rest timer and live workout bar'],
+  ['Training history', 'Every session you log, and your week at a glance'],
+  ['Exercise library', 'How to do every exercise, with figures and substitutes'],
+  [`Up to ${FREE_HABITS} habits`, 'Streaks, reminders and 12 weeks of consistency'],
+  ['Coach Caleb', 'Ask him about your training from the chat button'],
+  ['XP, ranks and badges', 'Plus your Main Quest, bodyweight log and cloud backup'],
+];
+/* Every action that belongs to a paid feature. tools/check.js makes sure each name really exists. */
+const PLAN_GATES = {
+  act: {
+    missions: ['missionTab', 'claim', 'manualMission'],
+    nutrition: ['water', 'habitWater', 'fuelDay', 'addFood', 'servings', 'pickFood', 'customFood', 'delFood'],
+    skills: ['openSkill', 'startSkill', 'logSkill', 'achieveSkill', 'undoSkill'],
+    progressions: ['famLevel'],
+    routines: ['newRoutine', 'editRoutine', 'rtSave', 'rtStart', 'rtDelete'],
+    plan: ['rebuildPlan'],
+    analytics: ['openInsights', 'openReview', 'reviewInsights', 'insKind', 'insShift', 'insDay', 'reviewAuto', 'reviewKind', 'exportInsights'],
+    coach: ['coachDeload', 'coachDays', 'coachSplit', 'coachAddVol', 'coachSwap'],   // ending a deload stays open to everyone
+    records: ['recFilter'],
+    music: ['musicToggle', 'musicSource', 'musicAccess', 'spotifyOn', 'lastfmSave'],
+  },
+  change: { routines: ['exToRoutine'], analytics: ['reviewDay'], themes: ['themeColorDone'] },
+  input: { themes: ['themeColor', 'themeGlow', 'themeBlur'] },
 };
 // Shown only until Google Play's real, local prices load (or on the website)
 const PRICE_HINT = { basic_monthly: 'US$2.99', basic_annual: 'US$19.99', pro_monthly: 'US$4.99', pro_annual: 'US$34.99', lifetime: 'US$69.99' };
@@ -44,7 +83,7 @@ const Plan = {
     if (!S) return 'free';
     if (S.founder) return 'pro';
     const s = S.sub;
-    if (s && PLAN_RANK[s.plan] && (s.lifetime || (s.expires && s.expires + this.GRACE > Date.now()))) return s.plan;
+    if (s && PLAN_RANK[s.plan] && (s.source !== 'test' || Billing.testOk) && (s.lifetime || (s.expires && s.expires + this.GRACE > Date.now()))) return s.plan;
     return 'free';
   },
   is(p) { return PLAN_RANK[this.current()] >= PLAN_RANK[p]; },
@@ -59,7 +98,8 @@ const Plan = {
   fromCustomerInfo(ci, source = 'play') {
     const act = (ci && ci.entitlements && ci.entitlements.active) || {};
     const e = act[BILLING_CONFIG.entitlements.pro] || act[BILLING_CONFIG.entitlements.basic];
-    const before = JSON.stringify(S.sub || null);
+    // `checked` changes on every look: saving for that alone would upload the whole save each time the app is opened
+    const sig = () => JSON.stringify(S.sub ? { ...S.sub, checked: 0 } : null), before = sig();
     if (!e) { if (S.sub && S.sub.source === source) S.sub = { ...S.sub, plan: 'free', lifetime: false, expires: 0, checked: Date.now() }; }
     else {
       const pid = e.productIdentifier || '';
@@ -67,19 +107,60 @@ const Plan = {
         expires: e.expirationDate ? Date.parse(e.expirationDate) : 0, period: !e.expirationDate ? 'lifetime' : /annual|year/i.test(pid) ? 'annual' : 'monthly',
         willRenew: !!e.willRenew, trial: e.periodType === 'TRIAL', product: pid, source, checked: Date.now() };
     }
-    if (JSON.stringify(S.sub || null) !== before) { save(); render(); }
+    if (sig() !== before) { save(); render(); }
+  },
+  /* The plan belongs to the person, not to one copy of their progress. When a copy replaces another (cloud sync,
+     "keep this device", a backup), Founder status and the most recently checked subscription come along from the
+     other one. Returns true if that changed anything. */
+  carry(other) {
+    if (!isObj(other)) return false;
+    const before = JSON.stringify([S.founder, S.sub || null]);
+    if (other.founder === undefined ? other.onboarded : other.founder) S.founder = true;   // no field = saved before plans existed
+    if (isObj(other.sub) && (other.sub.checked || 0) > ((S.sub || {}).checked || 0)) S.sub = { ...other.sub };
+    return JSON.stringify([S.founder, S.sub || null]) !== before;
+  },
+  /* Runs with the app's clock (tick). When the plan changes for any reason (bought, ended, refunded, synced from
+     another device) the colors, music, reminders and every lock on screen follow at once. */
+  last: null,
+  watch() {
+    const p = this.current(); if (p === this.last) return;
+    const start = this.last === null; this.last = p;
+    if (start) return;
+    applyTheme(); Music.start(); Native.sync(true); render(); rerenderAppearance(); Paywall.rerender();
   },
 };
 const can = f => Plan.is((FEATURES[f] || {}).need || 'free');
 /* Use before a paid action: true if allowed, otherwise opens the plans and returns false */
 function requirePlan(f) { if (can(f)) return true; Paywall.open(f); return false; }
+/* Puts the check in front of every action in a PLAN_GATES list (used once, in app.js) */
+function guardActions(table, gates) {
+  for (const [f, names] of Object.entries(gates)) for (const n of names) {
+    const run = table[n];
+    table[n] = (...a) => requirePlan(f) ? run(...a) : undefined;
+  }
+}
+
+/* ---------- Plan labels ----------
+   planTag: "BASIC" or "PRO", always shown (palettes). lockTag: the same with a padlock, only while it's locked.
+   lockRow / lockedRows: a slim row with the name, what it does and the plan, where the feature would be. */
+const planTag = f => `<span class="plan-tag mini ${FEATURES[f].need}">${PLAN_NAMES[FEATURES[f].need]}</span>`;
 const lockTag = f => can(f) ? '' : `<span class="plan-tag ${FEATURES[f].need}">${icon('lock', 'xs')} ${PLAN_NAMES[FEATURES[f].need]}</span>`;
+const lockRow = f => `<button class="srow" data-act="openPlans" data-f="${f}"><span class="s-ic" style="--tc:${FEATURES[f].need === 'pro' ? 'var(--xp)' : 'var(--accent-hi)'}">${icon(FEATURES[f].icon, 'sm')}</span>
+    <span class="grow"><b>${esc(FEATURES[f].name)}</b><span>${esc(FEATURES[f].desc)}</span></span>${lockTag(f)}</button>`;
+function lockedRows(...fs) {
+  const l = fs.filter(f => !can(f));
+  return l.length ? `<div class="sgroup glass lock-rows">${l.map(lockRow).join('')}</div>` : '';
+}
 
 /* ---------- Google Play Billing (RevenueCat Capacitor plugin, called through the native bridge) ---------- */
+const PREVIEW_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const Billing = {
   p: null, ready: false, offering: null, busy: false, error: '',
-  /* Test purchases: on a local preview, or with ?billing=test, buying just switches the plan on this device */
-  test: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]billing=test\b/.test(location.search),
+  /* Test purchases: buying just switches the plan. On a local preview always; on the real site with ?billing=test, but
+     only until plans are on sale (revenuecatAndroidKey set). From then on test plans stop counting there, also the
+     ones already saved or synced (testOk), or anyone could open Pro with a link. */
+  testOk: PREVIEW_HOST || !BILLING_CONFIG.revenuecatAndroidKey,
+  test: PREVIEW_HOST || (!BILLING_CONFIG.revenuecatAndroidKey && /[?&]billing=test\b/.test(location.search)),
   native() { return Native.isApp && !!BILLING_CONFIG.revenuecatAndroidKey && this.hasPlugin(); },
   /* An APK built before plans existed has no Purchases plugin: it shows the plans but can't sell them */
   hasPlugin() {
@@ -135,7 +216,9 @@ const Billing = {
     try {
       const r = await this.p.purchasePackage({ aPackage: p });
       Plan.fromCustomerInfo(r.customerInfo);
-      this.done(info);
+      // Cash and some card payments stay pending for a while: never say a plan is on before Google confirms it
+      if (Plan.is(info.plan)) this.done(info);
+      else { closeSheet(); toast('Google Play is still confirming your payment. Your plan turns on by itself when it\'s done.'); }
     } catch (e) {
       const cancelled = e && (String(e.code) === '1' || (e.data && e.data.userCancelled));
       if (!cancelled) toast(`Purchase didn't go through: ${esc(e.message || 'try again')}`);
@@ -168,7 +251,8 @@ const Paywall = {
 function paywallHTML() {
   const cur = Plan.current(), f = payFeature && FEATURES[payFeature], an = payPeriod === 'annual';
   const saving = (m, y) => { const pm = Billing.pkg(m), py = Billing.pkg(y); if (!pm || !py) return m === 'basic_monthly' ? 44 : 42; return Math.round((1 - py.product.price / (pm.product.price * 12)) * 100); };
-  const perk = k => `<li>${icon('check', 'xs')} <span><b>${esc(FEATURES[k].name)}</b> ${esc(FEATURES[k].desc)}</span></li>`;
+  // A check means "you have it"; a plus means "this plan adds it"
+  const perk = (name, desc, have) => `<li class="${have ? 'have' : ''}">${icon(have ? 'check' : 'plus', 'xs')} <span><b>${esc(name)}</b> <span>${esc(desc)}</span></span></li>`;
   const buyBtn = (id, label, primary) => !Billing.canBuy()
     ? (Native.isApp ? `<p class="tiny muted mt-s center-t">${Billing.error ? `Google Play: ${esc(Billing.error)}` : Billing.native() ? 'Loading Google Play…' : 'Purchases open when Zelum launches on Google Play.'}</p>`
       : `<a class="btn ${primary ? 'primary' : 'soft'} wide mt-s" href="${APK_URL}" target="_blank" rel="noopener">${icon('download', 'sm')} Get it in the Android app</a>`)
@@ -180,23 +264,27 @@ function paywallHTML() {
       <div class="row between center"><div><h3>${title}</h3><p class="tiny muted">${sub}</p></div>
         <div class="plan-price"><b>${esc(Billing.price(id))}</b><span>/${an ? 'year' : 'month'}</span></div></div>
       ${an ? `<p class="tiny plan-save">Save ${saving(`${plan}_monthly`, id)}% vs monthly</p>` : ''}
-      <ul class="perks">${plan === 'pro' ? `<li class="tiny muted">Everything in Basic, plus:</li>` : ''}${PLAN_PERKS[plan].map(perk).join('')}</ul>
+      <ul class="perks"><li class="tiny muted">${plan === 'pro' ? 'Everything in Basic, plus:' : 'Everything in Free, plus:'}</li>${PLAN_PERKS[plan].map(k => perk(FEATURES[k].name, FEATURES[k].desc, can(k))).join('')}</ul>
       ${owned ? `<p class="small mt-s plan-owned">${icon('check', 'xs')} Your plan</p>` : PLAN_RANK[cur] > PLAN_RANK[plan] ? '' : buyBtn(id, trial ? `Start ${trial}-day free trial` : `Get ${PLAN_NAMES[plan]}`, plan === 'pro')}
       ${trial && !owned && PLAN_RANK[cur] < PLAN_RANK[plan] ? `<p class="tiny muted center-t mt-s">Then ${esc(Billing.price(id))}/${an ? 'year' : 'month'}. Cancel any time before the trial ends.</p>` : ''}
     </section>`;
   };
+  const freeCard = `<section class="plan-card free">
+      <div class="row between center"><div><h3>Free</h3><p class="tiny muted">No time limit and no card needed</p></div>${cur === 'free' ? `<p class="small plan-owned">${icon('check', 'xs')} Your plan</p>` : ''}</div>
+      <ul class="perks">${FREE_PERKS.map(([n, d]) => perk(n, d, true)).join('')}</ul></section>`;
   return `<div class="pay-head"><div class="pay-logo">${logoSVG({ size: 64 })}</div>
-      ${f ? `<p class="eyebrow gold mt">${PLAN_NAMES[f.need]} feature</p>` : ''}<h2>${f ? esc(f.name) : 'Zelum plans'}</h2>
-      <p class="small muted">${f ? esc(f.desc) + '.' : 'Free trains you. Basic and Pro coach you deeper.'} Free stays free: training, logging, habits, nutrition and your coach.</p></div>
+      ${f ? (can(payFeature) ? '<p class="eyebrow mt">Included in your plan</p>' : `<p class="mt"><span class="plan-tag ${f.need}">${icon('lock', 'xs')} Requires ${PLAN_NAMES[f.need]}</span></p>`) : ''}<h2>${f ? esc(f.name) : 'Zelum plans'}</h2>
+      <p class="small muted">${f ? esc(f.desc) + '.' : 'Free trains you. Basic adds your daily system. Pro shows you what works.'}</p></div>
     ${S.founder ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You're a <b>Founder</b>: Pro is yours for life, on us. Thank you for being here first.</span></div>` : ''}
     <div class="seg mt" role="tablist">${[['monthly', 'Monthly'], ['annual', 'Annual']].map(([v, l]) => `<button class="${payPeriod === v ? 'on' : ''}" data-act="payPeriod" data-v="${v}">${l}${v === 'annual' ? ' · save ~40%' : ''}</button>`).join('')}</div>
-    ${[['basic', 'Basic', 'Go deeper on habits, skills and style'], ['pro', 'Pro', 'The full coach: analysis, records, routines']]
+    ${[['basic', 'Basic', 'Habits, missions, nutrition, skills and style'], ['pro', 'Pro', 'See what works: analytics, coach and records']]
       .sort((x, y) => f && f.need === 'pro' ? (x[0] === 'pro' ? -1 : 1) : 0).map(c => planCard(...c)).join('')}
     <section class="plan-card lifetime">
       <div class="row between center"><div><h3>Lifetime</h3><p class="tiny muted">Everything in Pro, forever. Pay once.</p></div>
         <div class="plan-price"><b>${esc(Billing.price('lifetime'))}</b><span>once</span></div></div>
-      ${S.founder || (S.sub && S.sub.lifetime) ? `<p class="small mt-s plan-owned">${icon('check', 'xs')} You have it</p>` : buyBtn('lifetime', 'Buy Lifetime', false)}
+      ${S.founder || (cur === 'pro' && S.sub.lifetime) ? `<p class="small mt-s plan-owned">${icon('check', 'xs')} You have it</p>` : buyBtn('lifetime', 'Buy Lifetime', false)}
     </section>
+    ${freeCard}
     <div class="row gap mt wrap center-row">
       <button class="btn ghost sm" data-act="restorePlan">${icon('refresh', 'xs')} Restore purchases</button>
       ${S.sub && S.sub.source === 'play' && !S.sub.lifetime ? `<button class="btn ghost sm" data-act="managePlan">${icon('settings', 'xs')} Manage subscription</button>` : ''}
@@ -209,7 +297,7 @@ function planCardHTML() {
   return `${cardHead('Your plan', `<span class="plan-tag ${p}">${p === 'free' ? '' : icon('crown', 'xs')} ${esc(PLAN_NAMES[p])}</span>`, 'crown')}
     <h2>${esc(Plan.label())}</h2>
     <p class="small muted mt-s">${S.founder ? 'You were here before plans existed, so every Pro feature is yours for life.'
-      : p === 'free' ? 'Upgrade for coach analysis, records, custom routines, all skill trees, unlimited habits and every palette.'
+      : p === 'free' ? 'Basic adds nutrition, daily missions, skills, routines and unlimited habits. Pro adds training analytics, the Coach and Records.'
       : s && s.lifetime ? 'Paid once. Every Pro feature, forever.'
       : `${s && s.trial ? 'Free trial · ' : ''}${s && s.willRenew === false ? 'Ends' : 'Renews'} ${renew}${s && s.source === 'test' ? ' · test purchase' : ''}`}</p>
     <div class="row gap mt wrap">
@@ -221,10 +309,13 @@ function planCardHTML() {
 /* A locked tab or screen: what it does, and the way in */
 function lockedHTML(f) {
   const F = FEATURES[f];
-  return card(`<div class="locked"><span class="locked-ic">${icon(F.icon)}</span><h3>${esc(F.name)}</h3>
+  return card(`<div class="locked"><span class="locked-ic ${F.need}">${icon(F.icon)}</span><h3>${esc(F.name)}</h3>
     <p class="small muted">${esc(F.desc)}.</p>
     <button class="btn primary mt" data-act="openPlans" data-f="${f}">${icon('lock', 'sm')} Unlock with ${PLAN_NAMES[F.need]}</button></div>`, 'locked-card');
 }
+
+/* A whole screen or tab that belongs to a plan: the real thing, or the card that says which plan opens it */
+const planView = (f, view) => can(f) ? view() : lockedHTML(f);
 
 const PLAN_ACT = {
   openPlans: d => Paywall.open(d && d.f || null),

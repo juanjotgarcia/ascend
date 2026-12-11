@@ -32,7 +32,7 @@ const Music = {
   cfg() { return S && S.settings ? S.settings.music : null; },   // null before the state has loaded
   /* The source actually used: "This phone" only exists in the Android app, so the web falls back to Last.fm */
   src() { const s = (this.cfg() || {}).source; return s === 'phone' && !Native.isApp ? 'lastfm' : s; },
-  on() { return !!(this.cfg() && this.cfg().enabled); },
+  on() { return !!(this.cfg() && this.cfg().enabled && can('music')); },   // the switch stays as the person left it; the plan decides if it counts
   ready() {
     const c = this.cfg(), s = this.src();
     if (s === 'phone') return !!(this.phone.supported && this.phone.access);
@@ -267,8 +267,8 @@ function nowPlayingHTML() {
 }
 function renderNowPlaying() { document.querySelectorAll('[data-nowplaying]').forEach(el => el.innerHTML = nowPlayingHTML()); }
 function musicStatusText() {
-  const c = S.settings.music, s = Music.status, src = Music.src();
-  if (!c.enabled) return 'Off';
+  const s = Music.status, src = Music.src();
+  if (!Music.on()) return 'Off';
   if (s === 'setup') {
     if (src === 'phone') return Music.phone.supported === false ? 'This Zelum app is too old for this. Install the newest one (link above).'
       : Music.phone.supported === null ? 'Checking…' : 'Turn on notification access to start';
@@ -282,6 +282,7 @@ function musicStatusText() {
 
 /* Settings block (inside Appearance) */
 function musicSettingsHTML() {
+  if (!can('music')) return `<h4 class="mt">${icon('sun', 'sm')} Colors from my music</h4>${lockRow('music')}`;
   const c = S.settings.music, sp = Music.sp(), src = Music.src(), ph = Music.phone;
   // Spotify lets a solo developer's app serve only 5 allowlisted accounts, so it is offered only to people already using it
   const sources = [...(Native.isApp ? [['phone', 'Any app']] : []), ['lastfm', 'Last.fm'], ...(c.source === 'spotify' || sp ? [['spotify', 'Spotify']] : [])];
@@ -312,7 +313,7 @@ function musicSettingsHTML() {
 }
 
 const MUSIC_ACT = {
-  musicToggle: () => { if (!S.settings.music.enabled && !requirePlan('music')) return; S.settings.music.enabled = !S.settings.music.enabled; save(); Music.start(); rerenderAppearance(); render(); },
+  musicToggle: () => { S.settings.music.enabled = !S.settings.music.enabled; save(); Music.start(); rerenderAppearance(); render(); },
   musicSource: d => { S.settings.music.source = d.v; save(); Music.track = null; Music.lastId = ''; Music.clear(); Music.start(); rerenderAppearance(); },
   musicAccess: async () => {
     try { await Native.p.ledger.musicSettings({ open: 'access' }); } catch (e) { toast('Open Settings → Notifications → Notification access → Zelum'); }

@@ -476,6 +476,8 @@ function insDowHTML(M) {
 
 /* ---------- Insights screen ---------- */
 function viewInsights() {
+  if (!can('analytics')) return `<header class="page-head set-head"><button class="round-btn glass" data-go="today" aria-label="Back">${icon('right', 'flip')}</button>
+    <div class="grow"><p class="eyebrow">Your progress</p><h1>Insights</h1></div></header>${lockedHTML('analytics')}`;
   if (insAt > today()) insAt = today();
   const r = insRange(insKind, insAt), M = insCompute(r.start, r.end), C = insPrevFor(r), P = C.M, m = INS_META[r.kind];
   const live = r.end >= today(), nextOk = insNext(r).start <= today();
@@ -572,6 +574,7 @@ function insArchiveHTML() {
 
 /* ---------- Today ---------- */
 function insReadyCard() {
+  if (!can('analytics')) return '';
   const list = Insights.ready();
   if (!list.length) return '';
   const { r, M, P } = list[0], m = INS_META[r.kind], seen = !!((S.reviews || {})[r.id] || {}).seen;
@@ -586,6 +589,7 @@ function insReadyCard() {
   </section>`;
 }
 function insWeekCard() {
+  if (!can('analytics')) return '';
   const r = insRange('week'), M = insCompute(r.start, r.end), C = insPrevFor(r), d = M.score != null && C.M.score != null && M.days > 1 ? M.score - C.M.score : null;
   const bs = insBuckets(r, M), T = M.train, now = today();
   return card(`${cardHead('This week', `<button class="link" data-act="openInsights" data-k="week">Insights ${icon('right', 'xs')}</button>`, 'chart')}
@@ -681,8 +685,8 @@ const Insights = {
   /* On start-up (and back in the foreground): open the newest unseen review once, never over a workout or a sheet */
   maybeShow(delay = 1500) {
     if (!S.onboarded || S.active) return;
-    this.archive();
-    if (!revSet().auto) return;
+    this.archive();   // on every plan, so the reviews are there if the person moves to Pro later
+    if (!revSet().auto || !can('analytics')) return;
     const next = this.ready().find(x => !(S.reviews[x.r.id] || {}).seen);
     if (!next) return;
     let tries = 0;
@@ -695,6 +699,7 @@ const Insights = {
     this._t = setTimeout(attempt, delay);
   },
   open(r) {
+    if (!requirePlan('analytics')) return;
     const snap = insSnap(r); snap.seen = Date.now();
     S.reviews[r.id] = snap; this.prune(); save();
     const wrap = openSheet(reviewHTML(r), { cls: 'review', tc: INS_META[r.kind].tc, onClose: () => setTimeout(() => render(), 0) });

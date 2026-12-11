@@ -300,15 +300,17 @@ const TITLES = [
 ]
 
 /* ---------- Habits ---------- */
+/* A new person starts with training and sleep switched on (plus water and protein with Nutrition), so the Free plan has
+   room for habits of their own. `later`: waits in New habit → Archived, one tap away. */
 const DEFAULT_HABITS = [
   { id: 'pray',     name: 'Morning prayer',          icon: 'cross', cat: 'faith', faith: true },   // faith: only in Faith mode
   { id: 'word',     name: 'Read Scripture',          icon: 'book',  cat: 'faith', faith: true },
   { id: 'train',    name: 'Train or practice a skill', icon: 'bolt', auto: 'train', cat: 'body' },
   { id: 'water',    name: 'Drink water',             icon: 'drop',  auto: 'water', cat: 'fuel' },
   { id: 'protein',  name: 'Hit protein goal',        icon: 'flame', auto: 'protein', cat: 'fuel' },
-  { id: 'stretch',  name: 'Stretch / mobility 10 min', icon: 'leaf', cat: 'body' },
+  { id: 'stretch',  name: 'Stretch / mobility 10 min', icon: 'leaf', cat: 'body', later: true },
   { id: 'sleep',    name: 'Slept 7+ hours',          icon: 'moon',  cat: 'body' },
-  { id: 'grateful', name: 'Gratitude: 3 things',     icon: 'heart', cat: 'mind' },
+  { id: 'grateful', name: 'Gratitude: 3 things',     icon: 'heart', cat: 'mind', later: true },
 ];
 /* Habit categories → which theme color tints them */
 const HABIT_CATS = {
@@ -345,11 +347,8 @@ const THEMES = {
   rose:     { name: 'Rose',     colors: { accent: '#ff375f', accent2: '#bf5af2', glow1: '#7a1240', glow2: '#2e0a42', xp: '#ffd60a', streak: '#ff7a1a', success: '#30d158', water: '#64d2ff', kcal: '#ff9f0a', protein: '#ff375f', faith: '#da8fff', danger: '#ff453a', logo: '#ff6482', logoBg: '#000000' } },
   royal:    { name: 'Royal',    colors: { accent: '#bf5af2', accent2: '#5e5ce6', glow1: '#4a1a8a', glow2: '#3d2c05', xp: '#ffd60a', streak: '#ff9f0a', success: '#30d158', water: '#64d2ff', kcal: '#ff9f0a', protein: '#ff375f', faith: '#ffd60a', danger: '#ff453a', logo: '#ffd60a', logoBg: '#000000' } },
   mono:     { name: 'Graphite', colors: { accent: '#f2f2f7', accent2: '#8e8e93', glow1: '#3a3a3f', glow2: '#1a1a1c', xp: '#e5e5ea', streak: '#ff9f0a', success: '#30d158', water: '#c7c7cc', kcal: '#aeaeb2', protein: '#8e8e93', faith: '#d1d1d6', danger: '#ff453a', logo: '#ffffff', logoBg: '#000000' } },
-  /* Focus Mode (v1.18.0): Midnight's layout in black, white and silver. `mode` also changes the type, the glass,
-     the main button and the background light (html[data-mode] in styles.css). Quiet hides the extras on Today. */
-  focus:    { name: 'Focus', mode: 'focus', colors: { accent: '#f2f2f4', accent2: '#8e8e93', glow1: '#ffffff', glow2: '#000000', xp: '#ededef', streak: '#d8d8dc', success: '#ededef', water: '#c7c7cc', kcal: '#aeaeb2', protein: '#8e8e93', faith: '#d1d1d6', danger: '#ff453a', logo: '#ffffff', logoBg: '#000000' } },
-  quiet:    { name: 'Quiet', mode: 'quiet', colors: { accent: '#f2f2f4', accent2: '#8e8e93', glow1: '#ffffff', glow2: '#000000', xp: '#ededef', streak: '#d8d8dc', success: '#ededef', water: '#c7c7cc', kcal: '#aeaeb2', protein: '#8e8e93', faith: '#d1d1d6', danger: '#ff453a', logo: '#ffffff', logoBg: '#000000' } },
 };
+const THEME_DEFAULTS = { preset: 'midnight', colors: {}, glow: 0.55, blur: 26 };
 /* Live workout bar (v1.15.1–1.15.2): green while training, the palette's blend color while resting */
 for (const t of Object.values(THEMES)) { if (!t.colors.workout) t.colors.workout = t.colors.success; if (!t.colors.rest) t.colors.rest = t.colors.accent2; }
 

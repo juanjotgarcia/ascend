@@ -532,12 +532,14 @@ function rebuildPlan(split = planSplit()) {
   S.plan = { split, built: today(), days: days.map(r => r.id) };
   return S.plan;
 }
-function ensurePlan() { if (!S.plan || !(S.plan.days || []).length || !S.plan.days.every(id => routineById(id))) rebuildPlan(); return S.plan; }
 const routineById = id => (S.routines || []).find(r => r.id === id);
-function planRoutines() { ensurePlan(); return S.plan.days.map(routineById).filter(Boolean); }
+/* Routines the person built need the Custom routines plan; the days Zelum plans never do */
+const routineOpen = r => !!r && (!!r.plan || can('routines'));
+function ensurePlan() { if (!S.plan || !(S.plan.days || []).length || !S.plan.days.every(id => routineById(id)) || !S.plan.days.some(id => routineOpen(routineById(id)))) rebuildPlan(); return S.plan; }
+function planRoutines() { ensurePlan(); return S.plan.days.map(routineById).filter(routineOpen); }
 function nextRoutine() {
   const days = planRoutines(); if (!days.length) return null;
-  for (let i = S.workouts.length - 1; i >= 0; i--) { const j = S.plan.days.indexOf(S.workouts[i].routine); if (j >= 0) return days[(j + 1) % days.length]; }
+  for (let i = S.workouts.length - 1; i >= 0; i--) { const j = days.findIndex(r => r.id === S.workouts[i].routine); if (j >= 0) return days[(j + 1) % days.length]; }
   return days[0];
 }
 function routineMinutes(r) { return Math.round(6 + sum(r.items.map(it => { const ex = getEx(it.ex); return ex ? it.sets * ((it.rest || 90) + 40) / 60 + 1.5 : 0; }))); }

@@ -267,7 +267,7 @@ function remindersFor(k) {
     const T = tplInfo(nextTemplate());
     out.push({ key: 'workout', at: toMin(n.workout.time), title: `Time to train · ${T.name}`, body: `${T.desc}. Your targets are ready — beat last time.`, ic: 'bolt', tone: 'accent', to: 'train' });
   }
-  if (n.water.on) {
+  if (n.water.on && can('nutrition')) {
     const t = targets(k), from = toMin(n.water.from), to = toMin(n.water.to), step = Math.max(30, n.water.every * 60);
     for (let m = from + step; m <= to; m += step) {
       const due = t.water * (m - from) / Math.max(1, to - from), have = dayTotals(k).water;
@@ -305,7 +305,7 @@ function notifCardHTML() {
       <button class="switch ${n.enabled ? 'on' : ''}" data-act="notifToggle" data-k="enabled" role="switch" aria-checked="${n.enabled}" aria-label="Notifications"><i></i></button></div>
     ${n.enabled ? `<div class="nlist mt">
       ${row('Workout reminder', 'On training days, if you haven\'t trained yet', 'workout', n.workout.on, `<input class="inp time" type="time" value="${n.workout.time}" data-change="notifTime" data-k="workout">`)}
-      ${row('Water', `Every ${n.water.every} h between ${fmtHM(n.water.from)} and ${fmtHM(n.water.to)}, only if you're behind`, 'water', n.water.on, `<select class="inp time" data-change="notifEvery">${[1, 1.5, 2, 3].map(h => `<option value="${h}" ${n.water.every == h ? 'selected' : ''}>${h} h</option>`).join('')}</select>`)}
+      ${!can('nutrition') ? `<button class="nrow lock" data-act="openPlans" data-f="nutrition"><span class="grow"><b class="small">Water</b><span class="tiny muted">Reminders that only ring when you're behind</span></span>${lockTag('nutrition')}</button>` : row('Water', `Every ${n.water.every} h between ${fmtHM(n.water.from)} and ${fmtHM(n.water.to)}, only if you're behind`, 'water', n.water.on, `<select class="inp time" data-change="notifEvery">${[1, 1.5, 2, 3].map(h => `<option value="${h}" ${n.water.every == h ? 'selected' : ''}>${h} h</option>`).join('')}</select>`)}
       ${!faithOn() ? '' : row('Verse of the day', 'Morning Scripture', 'verse', n.verse.on, `<input class="inp time" type="time" value="${n.verse.time}" data-change="notifTime" data-k="verse">`)}
       ${row('Habit reminders', habitsWithTimes.length ? habitsWithTimes.map(h => `${esc(h.name)} ${fmtHM(h.remind)}`).join(' · ') : 'Set a time on any habit (edit habit → Reminder)', 'habits', n.habits)}
       ${Native.isApp && (Native.exact === 'granted' || Native.exact === 'denied') ? `<div class="nrow"><div class="grow"><b class="small">Exact times</b><span class="tiny muted">${Native.exact === 'granted' ? 'Reminders arrive at the exact minute' : 'Off: Android may hold reminders a few minutes to save battery. Turn on in Alarms &amp; reminders'}</span></div><button class="switch ${Native.exact === 'granted' ? 'on' : ''}" data-act="notifExact" role="switch" aria-checked="${Native.exact === 'granted'}" aria-label="Exact times"><i></i></button></div>` : ''}

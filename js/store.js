@@ -34,7 +34,7 @@ function defaultState() {
     bodyweight: [],        // { date, kg }
     food: {},              // date -> { water: ml, items: [{id, foodId, name, qty, kcal, p, meal}] }
     customFoods: [],
-    habits: DEFAULT_HABITS.filter(h => !h.faith).map(h => normHabit({ ...h, created: today() })),   // Faith mode adds the rest
+    habits: DEFAULT_HABITS.filter(h => !h.faith).map(({ later, ...h }) => normHabit({ ...h, created: today(), ...(later ? { archived: true } : {}) })),   // Faith mode adds the rest
     habitLog: {},          // date -> [habitId] (yes/no habits)
     habitVals: {},         // date -> {habitId: amount} (amount habits)
     xpLog: {},             // key -> [amount, timestamp, reason]
@@ -51,7 +51,7 @@ function defaultState() {
     founder: false,        // used the app before plans existed: Pro for life (plans.js)
     sub: null,             // subscription as Google Play / RevenueCat last reported it (plans.js)
     settings: { glassMl: 250, restSec: 90, sound: true, waterTarget: 0, kcalTarget: 0, proteinTarget: 0, faith: false,
-      theme: { preset: 'midnight', colors: {}, glow: 0.55, blur: 26 },
+      theme: { ...THEME_DEFAULTS, colors: {} },
       review: { day: 1, auto: true, week: true, month: true, quarter: true, year: true },   // weekly review day: 0 = Sunday
       music: { enabled: false, source: 'phone', lfUser: '', lfKey: '' },   // 'phone' = any player (Android app); the web uses Last.fm
       notif: { enabled: false, workout: { on: true, time: '17:00' }, water: { on: true, every: 2, from: '08:00', to: '20:00' }, verse: { on: true, time: '07:00' }, habits: true } },
@@ -111,6 +111,7 @@ function migrate(s) {
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   s.settings = { ...d.settings, ...s.settings };
   s.settings.theme = { ...d.settings.theme, ...(s.settings.theme || {}) };
+  if (!THEMES[s.settings.theme.preset]) s.settings.theme.preset = THEME_DEFAULTS.preset;   // a palette that no longer exists (Focus and Quiet, removed in v1.19)
   s.profile = { ...d.profile, ...s.profile };
   s.habitVals = s.habitVals || {};
   for (const h of s.habits) {

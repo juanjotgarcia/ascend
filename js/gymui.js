@@ -33,9 +33,10 @@ function trainHero() {
   </section>`;
 }
 function trainTabs() {
-  const gym = gymMode(), tabs = [['workouts', 'train', 'Workouts'], ...(gym ? [] : [['skills', 'star', 'Skills']]), ['coach', 'chat', 'Coach'], ['library', 'book', 'Library'], ['records', 'trophy', 'Records']];
+  const gym = gymMode(), paid = ['skills', 'coach', 'records'];   // tab id = feature id in FEATURES
+  const tabs = [['workouts', 'train', 'Workouts'], ...(gym ? [] : [['skills', 'star', 'Skills']]), ['coach', 'chat', 'Coach'], ['library', 'book', 'Library'], ['records', 'trophy', 'Records']];
   if (!tabs.some(t => t[0] === trainTab)) trainTab = 'workouts';
-  return `<div class="seg tabs scroll mt">${tabs.map(([id, ic, l]) => `<button class="${trainTab === id ? 'on' : ''}" data-act="trainTab" data-v="${id}">${icon(ic, 'sm')} ${l}${(id === 'coach' || id === 'records') && !can(id) ? ` ${icon('lock', 'xs')}` : ''}</button>`).join('')}</div>`;
+  return `<div class="seg tabs scroll mt">${tabs.map(([id, ic, l]) => `<button class="${trainTab === id ? 'on' : ''}" data-act="trainTab" data-v="${id}">${icon(ic, 'sm')} ${l}${paid.includes(id) && !can(id) ? planTag(id) : ''}</button>`).join('')}</div>`;
 }
 
 /* ---------- Gym workouts tab ---------- */
@@ -62,23 +63,24 @@ function trainWeekStrip() {
 }
 function routineRow(r, next) {
   const groups = [...new Set(r.items.flatMap(it => Object.entries(exGroups(it.ex)).filter(([, f]) => f === 1).map(([g]) => g)))].slice(0, 4);
+  const open = can('routines');   // plan days always start; editing one, or starting a routine of your own, needs the plan
   return `<li class="rt-row ${next ? 'next' : ''}">
     <span class="tpl-ic">${icon(r.icon || 'train')}</span>
     <div class="grow"><p class="h-title">${esc(r.name)} ${next ? '<span class="chip blue xs">Next</span>' : ''}</p>
       <p class="tiny muted">${r.items.length} exercises · ~${routineMinutes(r)} min</p>
       <div class="row gap-s wrap mt-xs">${groups.map(groupChip).join('')}</div></div>
-    <div class="col gap-s"><button class="btn ${next ? 'primary' : 'soft'} sm" data-act="start" data-tpl="r:${r.id}">${icon('play', 'xs')} Start</button>
-      <button class="btn ghost sm" data-act="editRoutine" data-id="${r.id}">${icon('edit', 'xs')} Edit</button></div></li>`;
+    <div class="col gap-s"><button class="btn ${next ? 'primary' : 'soft'} sm" data-act="start" data-tpl="r:${r.id}">${icon(open || r.plan ? 'play' : 'lock', 'xs')} Start</button>
+      <button class="btn ghost sm" data-act="editRoutine" data-id="${r.id}">${open ? icon('edit', 'xs') : ''} Edit ${open ? '' : planTag('routines')}</button></div></li>`;
 }
 function planCard() {
   const days = planRoutines(), nx = nextRoutine(), sp = S.plan.split;
-  return card(`${cardHead(`Your plan · ${esc(SPLITS[sp] ? SPLITS[sp].name : 'Custom')}`, `<button class="btn ghost xs" data-act="rebuildPlan">${icon('refresh', 'xs')} Rebuild</button>`, 'dumbbell')}
+  return card(`${cardHead(`Your plan · ${esc(SPLITS[sp] ? SPLITS[sp].name : 'Custom')}`, `<button class="btn ghost xs" data-act="rebuildPlan">${can('plan') ? icon('refresh', 'xs') : ''} Rebuild ${lockTag('plan')}</button>`, 'dumbbell')}
     <p class="tiny muted">${SPLITS[sp] ? esc(SPLITS[sp].blurb) : 'Your own rotation.'} ${S.profile.trainDays} days/week · ${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name} · ${esc(S.profile.experience)}.</p>
     <ul class="rt-list">${days.map(r => routineRow(r, nx && r.id === nx.id)).join('')}</ul>`, 'span2');
 }
 function routinesCard() {
   const mine = (S.routines || []).filter(r => !r.plan);
-  return card(`${cardHead('My routines', '', 'edit')}
+  return card(`${cardHead('My routines', lockTag('routines'), 'edit')}
     ${mine.length ? `<ul class="rt-list">${mine.map(r => routineRow(r, false)).join('')}</ul>` : '<p class="tiny muted">Build your own workout — pick exercises, sets, reps and rest. Gym and bodyweight moves can be mixed.</p>'}
     <div class="row gap mt-s wrap"><button class="btn soft" data-act="newRoutine">${icon('plus', 'sm')} New routine</button><button class="btn ghost" data-act="start" data-tpl="custom">${icon('play', 'sm')} Empty workout</button></div>`);
 }
@@ -94,7 +96,7 @@ function historyCard() {
 }
 function gymWorkoutsTab() {
   ensurePlan();
-  const top = coachFocus()[0];
+  const top = can('coach') ? coachFocus()[0] : null;
   return `<div class="grid mt">
     ${deloadBanner()}
     ${top ? card(`<div class="row center gap"><span class="m-ic ${top.kind}">${icon(top.icon)}</span><div class="grow"><p class="tiny muted">Coach Caleb</p><b class="small">${esc(top.title)}</b></div><button class="btn ghost sm" data-act="trainTab" data-v="coach">Why ${icon('right', 'xs')}</button></div>`, 'span2 coach-peek') : ''}
@@ -102,6 +104,7 @@ function gymWorkoutsTab() {
     ${planCard()}
     ${routinesCard()}
     ${weeklyCoachCard()}
+    ${lockedRows('weekly')}
     ${historyCard()}
   </div>`;
 }
@@ -177,7 +180,7 @@ function exGuideSheet(exId, grip, width, entry) {
   const key = keyOf(exId, grip, width), gym = isGym(ex), u = unitOf(ex);
   const it = !entry && gym ? planItemFor(exId) : null;
   const r = entry && entry.rec ? { text: entry.rec, status: entry.status, why: entry.why, kg: entry.sets[0] && entry.sets[0].kg } : recommend(key, it ? { lo: it.lo, hi: it.hi, sets: it.sets } : {});
-  const hist = sessionsOf(key, null, 6), best = bestEver(key), m = exMuscles(exId);
+  const hist = sessionsOf(key, null, 6), best = can('records') ? bestEver(key) : null, m = exMuscles(exId);   // best sets and the 1-rep max chart are Records
   const F = ex.fam ? FAMILIES[ex.fam] : null;
   const tips = ex.vary ? [ex.vary.includes('grip') ? `<li><b>${GRIPS[grip]} grip:</b> ${GRIP_TIPS[grip]}</li>` : '', `<li><b>${WIDTHS[width]} width:</b> ${WIDTH_TIPS[width]}</li>`].join('') : '';
   const rg = entry && entry.lo ? { lo: entry.lo, hi: entry.hi } : it ? { lo: it.lo, hi: it.hi } : gym ? gymRange(ex) : { lo: ex.lo, hi: ex.hi };
@@ -198,13 +201,13 @@ function exGuideSheet(exId, grip, width, entry) {
       <p class="tiny muted mt-s">For your goal (${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name.toLowerCase()}) and level.${ex.load && !gym ? ' Add weight with a backpack once the top of the range is easy.' : ''}</p>` : ''}
     ${r.text ? `<p class="rec ${r.status} mt">${icon(r.status === 'load' ? 'plus' : r.status === 'levelup' ? 'up' : r.status === 'deload' || r.status === 'stall' ? 'moon' : 'target', 'xs')} ${esc(r.text)}</p>` : ''}
     ${r.why && r.why.length ? `<details class="whyd mt-s"><summary class="tiny">Why this target?</summary><ul>${r.why.map(w => `<li class="tiny muted">${esc(w)}</li>`).join('')}</ul></details>` : ''}
-    ${series.length >= 2 ? `<h4 class="mt">Estimated 1-rep max</h4>${lineChart(series, { unit: ' kg', h: 120, color: 'var(--accent)' })}` : ''}
+    ${series.length < 2 ? '' : can('records') ? `<h4 class="mt">Estimated 1-rep max</h4>${lineChart(series, { unit: ' kg', h: 120, color: 'var(--accent)' })}` : `<div class="mt">${lockRow('records')}</div>`}
     ${hist.length ? `<h4 class="mt">Recent sessions${best ? ` <span class="tiny muted">· best ${gym && best.kg ? `${best.kg} kg × ${best.v}` : `${best.v}${u}${best.kg ? ` @ +${best.kg} kg` : ''}`}</span>` : ''}</h4>
       <ul class="h-sets">${hist.map(h => `<li><span>${relDay(h.date)}${h.effort ? ` <i class="tiny muted">· ${gym ? RIR[h.effort] : EFFORT[h.effort]}</i>` : ''}</span><span class="muted">${h.sets.map(s => setLabel(ex, s)).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="tiny muted mt">Not logged yet.</p>'}
     ${subs.length ? `<h4 class="mt">${icon('swap', 'xs')} Substitutes</h4><div class="chip-row mt-s">${subs.map(id => `<button class="chip-btn sm" data-act="exInfo" data-ex="${id}">${esc(getEx(id).name)}</button>`).join('')}</div>` : ''}
     ${ex.skill ? '' : `<div class="row gap mt wrap"><button class="btn ${isFav(exId) ? 'primary' : 'soft'} sm" data-act="exFav" data-ex="${exId}">${icon('star', 'xs')} ${isFav(exId) ? 'Favorite' : 'Add to favorites'}</button>
       <button class="btn ${isAvoid(exId) ? 'danger' : 'ghost'} sm" data-act="exAvoid" data-ex="${exId}">${icon('ban', 'xs')} ${isAvoid(exId) ? 'Avoided' : 'Avoid'}</button>
-      ${(S.routines || []).length ? `<label class="btn ghost sm add-to">${icon('plus', 'xs')} Add to routine<select data-change="exToRoutine" data-ex="${exId}"><option value="">Choose…</option>${S.routines.map(rt => `<option value="${rt.id}">${esc(rt.name)}${rt.plan ? ' (plan)' : ''}</option>`).join('')}</select></label>` : ''}</div>`}
+      ${(S.routines || []).length && !can('routines') ? `<button class="btn ghost sm" data-act="openPlans" data-f="routines">Add to routine ${lockTag('routines')}</button>` : (S.routines || []).length ? `<label class="btn ghost sm add-to">${icon('plus', 'xs')} Add to routine<select data-change="exToRoutine" data-ex="${exId}"><option value="">Choose…</option>${S.routines.map(rt => `<option value="${rt.id}">${esc(rt.name)}${rt.plan ? ' (plan)' : ''}</option>`).join('')}</select></label>` : ''}</div>`}
     <button class="btn ghost wide mt" data-act="closeSheet">Close</button></div>`;
 }
 
@@ -309,7 +312,7 @@ function exOptionsHTML(sel = '', forEntry = null) {
   if (forEntry) { const subs = substitutes(forEntry, 8); if (subs.length) o += `<optgroup label="Suggested substitutes">${subs.map(id => `<option value="${id}">${esc(getEx(id).name)}</option>`).join('')}</optgroup>`; }
   const gymOpts = () => Object.entries(GROUPS).map(([g, G]) => { const xs = Object.values(GX).filter(x => x.group === g); return xs.length ? `<optgroup label="Gym · ${esc(G.name)}">${xs.map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
   const calOpts = () => { let c = ''; for (const [, F] of Object.entries(FAMILIES)) c += `<optgroup label="${esc(F.name)}">${F.ladder.map(e => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</optgroup>`;
-    for (const [sk, K] of Object.entries(SKILLS)) c += `<optgroup label="Skill · ${esc(K.name)}">${K.steps.map((s, i) => `<option value="sk:${sk}:${i}" ${`sk:${sk}:${i}` === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</optgroup>`; return c; };
+    if (can('skills')) for (const [sk, K] of Object.entries(SKILLS)) c += `<optgroup label="Skill · ${esc(K.name)}">${K.steps.map((s, i) => `<option value="sk:${sk}:${i}" ${`sk:${sk}:${i}` === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</optgroup>`; return c; };
   return o + (gymMode() ? gymOpts() + calOpts() : calOpts() + gymOpts());
 }
 function warmupTip(e, ei) {
@@ -346,11 +349,11 @@ const TRAIN_ACT = {
     if (d.discipline === 'gym' && gymChanged && S.plan && planRoutines().some(r => r.edited)) askConfirm('Rebuild your plan?', 'You edited some plan days. Rebuilding with the new settings replaces them (your own routines stay).', 'Rebuild', apply, false);
     else apply();
   },
-  rebuildPlan: () => requirePlan('plan') && askConfirm('Rebuild your plan?', 'Zelum picks fresh exercises for every plan day from your settings, equipment and favorites. Your own routines and history stay.', 'Rebuild', () => { rebuildPlan(); refresh(); toast(`${icon('refresh', 'xs')} Plan rebuilt`); }, false),
+  rebuildPlan: () => askConfirm('Rebuild your plan?', 'Zelum picks fresh exercises for every plan day from your settings, equipment and favorites. Your own routines and history stay.', 'Rebuild', () => { rebuildPlan(); refresh(); toast(`${icon('refresh', 'xs')} Plan rebuilt`); }, false),
 
   /* Routines */
-  newRoutine: () => requirePlan('routines') && openRoutine(null),
-  editRoutine: d => requirePlan('routines') && openRoutine(routineById(d.id)),
+  newRoutine: () => openRoutine(null),
+  editRoutine: d => openRoutine(routineById(d.id)),
   rtSets: d => { const it = rtDraft.items[d.i]; it.sets = clamp(it.sets + +d.d, 1, 10); rerenderRt(); },
   rtMove: d => { const i = +d.i, j = i + +d.d, a = rtDraft.items; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; rerenderRt(); },
   rtDel: d => { rtDraft.items.splice(+d.i, 1); rerenderRt(); },

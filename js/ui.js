@@ -67,8 +67,14 @@ const col = c => COLORS[c] || c || 'var(--blue)';
 let svgIdPrefix = '';
 
 /* ---------- Theme ---------- */
+/* The look in use. Palettes, colors, glow and blur belong to a plan: without it Zelum wears its own look, and what the
+   person had chosen stays saved for when the plan is back. */
+function themeNow() {
+  const t = S.settings.theme || THEME_DEFAULTS;
+  return can('themes') ? t : { ...THEME_DEFAULTS, preset: FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset };
+}
 function themeColors() {
-  const t = S.settings.theme || {};
+  const t = themeNow();
   const music = typeof Music !== 'undefined' && Music.overlay && Music.on() ? Music.overlay : {};
   // Album colors repaint the live workout bar too, except a color the person picked themselves
   const m = { ...music }; for (const k of ['workout', 'rest']) if (t.colors && t.colors[k]) delete m[k];
@@ -79,31 +85,19 @@ function luminance(h) { return hexToRgb(h).map(v => { v /= 255; return v <= .039
 /* fade: true only for album-driven changes (music.js). Without it colors switch instantly, so start-up
    and dragging the Appearance sliders don't animate the styles of the whole page. */
 function applyTheme({ fade = false } = {}) {
-  const t = S.settings.theme || {}, c = themeColors(), root = document.documentElement.style, de = document.documentElement;
+  const t = themeNow(), c = themeColors(), root = document.documentElement.style, de = document.documentElement;
   if (fade) { de.classList.add('theme-fade'); clearTimeout(applyTheme._t); applyTheme._t = setTimeout(() => de.classList.remove('theme-fade'), 1400); }
   for (const [k, v] of Object.entries(c)) {
     root.setProperty(`--${k}`, v);
     root.setProperty(`--on-${k}`, luminance(v) > 0.42 ? '#0b0b0d' : '#ffffff');   // readable text on that color
   }
-  // Focus Mode: html[data-mode="focus" | "quiet"] restyles type, glass, buttons and the background light
-  const mode = themeMode();
-  if (mode) de.dataset.mode = mode; else delete de.dataset.mode;
   root.setProperty('--glow-o', String(t.glow ?? 0.55));
   root.setProperty('--blur-px', `${t.blur ?? 26}px`);
   // Browser tab / desktop icon follows the logo colors
   const fav = document.querySelector('link[rel=icon]');
   if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(logoSVG({ mark: c.logo, bg: c.logoBg, size: 64, xmlns: true }));
 }
-/* Focus Mode: '' (normal palettes), 'focus' or 'quiet' (Quiet also hides the extras on Today) */
-const themeMode = () => (THEMES[(S.settings.theme || {}).preset] || {}).mode || '';
-/* Four-point star with a soft glow: Focus Mode's mark (Today hero, Quiet screen, palette swatch).
-   Plain SVG gradients, no filters, so it costs nothing to draw. The ids repeat on purpose: every copy is identical. */
-function starSVG(size = 120, cls = '') {
-  return `<svg class="star ${cls}" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">`
-    + '<defs><radialGradient id="zstarG"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".22" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
-    + '<linearGradient id="zstarS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".25"/></linearGradient></defs>'
-    + '<circle cx="50" cy="50" r="46" fill="url(#zstarG)"/><path d="M50 4C52 40 60 48 96 50C60 52 52 60 50 96C48 60 40 52 4 50C40 48 48 40 50 4Z" fill="url(#zstarS)"/></svg>';
-}
+
 /* The Zelum mark: a split Z (two bars and a free-standing diagonal). Same geometry as icons/icon.svg
    and the icon generators in tools/ (512 x 512 units). */
 const LOGO_PATH = 'M136 132H376V180H136Z M136 332H376V380H136Z M293 198H376L219 314H136Z';
@@ -166,11 +160,11 @@ function fmtDate(k, opts = { weekday: 'short', month: 'short', day: 'numeric' })
   return s;
 }
 /* Wraps a function whose result only depends on the saved state (and today's date): repeated calls between two
-   saves return the remembered answer. save() stamps S.updatedAt, which starts a fresh memory. */
+   saves return the remembered answer. save() stamps S.updatedAt, which starts a fresh memory; so does a change of plan. */
 function memoState(fn) {
   let epoch = '', memo = new Map();
   return function (...args) {
-    const e = (S && S.updatedAt) + '|' + today();
+    const e = (S && S.updatedAt) + '|' + today() + '|' + Plan.current();
     if (e !== epoch) { epoch = e; memo = new Map(); }
     const key = args.join('|');
     if (memo.has(key)) return memo.get(key);

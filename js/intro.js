@@ -123,7 +123,8 @@ const Intro = {
   gym() { return this.a.style === 'gym'; },
   questId() {
     const g = this.a.goal, gym = this.gym();
-    return g === 'muscle' ? 'g_mass' : g === 'strong' ? (gym ? 'g_bench' : 'g_muscleup') : g === 'fat' ? 'g_pullups' : (gym ? 'g_pullups' : 'g_pushups');
+    // A skill quest needs the Skills plan, and new people start on Free: their strength quest is one they can climb today
+    return g === 'muscle' ? 'g_mass' : g === 'strong' ? (gym ? 'g_bench' : can('skills') ? 'g_muscleup' : 'g_pullups') : g === 'fat' ? 'g_pullups' : (gym ? 'g_pullups' : 'g_pushups');
   },
   ageRange() { const n = +this.a.age; return n < 18 ? 'u18' : n < 25 ? '18-24' : n < 35 ? '25-34' : n < 45 ? '35-44' : '45+'; },
   finish(account) {
@@ -161,7 +162,8 @@ const Z_IC = {
 /* ---------- Words that build sentences (the recap and the plan) ---------- */
 const Z_STRUGGLES = [['quit', 'I start strong, then quit after a few weeks'], ['plan', "I don't know what to train each day"], ['stuck', "I'm stuck. My numbers stopped going up"], ['food', "I don't know how much to eat"], ['motiv', 'My motivation comes and goes'], ['time', "I don't have much time"]];
 const Z_GOALS = [['muscle', 'Build muscle'], ['strong', 'Get strong & learn skills'], ['fat', 'Lose fat'], ['habits', 'Build discipline']];
-const Z_FIXES = { quit: 'Daily missions and streaks to keep you coming back', plan: "Today's workout, ready when you open the app", stuck: 'A progression ladder that tells you when to level up', food: 'Calorie and protein targets from your weight', motiv: 'XP, ranks and badges for every session', time: 'Short sessions that fit your day', none: 'A plan that adapts as you get stronger' };
+// What the first screen promises has to be in the Free plan (plans.js)
+const Z_FIXES = { quit: 'Habits and streaks to keep you coming back', plan: "Today's workout, ready when you open the app", stuck: 'Targets that tell you when to add reps or weight', food: 'Weigh-ins that show if you are eating enough', motiv: 'XP, ranks and badges for every session', time: 'Short sessions that fit your day', none: 'A plan that adapts as you get stronger' };
 
 /* The recap: paragraphs of [text, highlighted?] pieces, each translated on its own */
 function zRecap(a) {
@@ -240,7 +242,7 @@ const Z_SCREENS = [
 
   { id: 'body', html() {
       const a = this.a, f = (k, label, ph, unit) => `<label class="z-field"><span>${label}</span><div class="z-num"><input name="${k}" type="number" inputmode="decimal" value="${esc(a[k])}" placeholder="${ph}"><em>${unit}</em></div></label>`;
-      return `<div class="z-scroll"><h2 class="z-q">A few numbers about you</h2><p class="z-hint">They set your calories, protein and water. Not sure of your weight? A best guess is fine.</p>
+      return `<div class="z-scroll"><h2 class="z-q">A few numbers about you</h2><p class="z-hint">They set your starting point. Not sure of your weight? A best guess is fine.</p>
       <div class="z-form">${zSeg('sex', [['m', 'Male'], ['f', 'Female']], a.sex)}
         <div class="z-grid">${f('age', 'Age', '22', 'yrs')}${f('height', 'Height', '171', 'cm')}${f('weight', 'Weight', '61', 'kg')}</div></div></div>
       <div class="z-foot"><button class="z-btn white" data-z="next" disabled>Continue</button></div>`; },
@@ -272,7 +274,7 @@ const Z_SCREENS = [
 
   { id: 'how', html() {
       const [h, d] = [['Your plan builds itself', "From your level, your days and your equipment. Today's workout is ready when you open the app."],
-        ['Every rep counts', 'XP, ranks from Farmhand to King, daily missions and streaks.'],
+        ['Every rep counts', 'XP, ranks from Farmhand to King, habits and streaks.'],
         ['A coach that reads your log', 'Caleb tells you what to train today and when to add weight.']][this.how];
       return `<h2 class="z-q">How Zelum works</h2>
       <div class="z-how"><div class="z-visual">${zHowVisual.call(this, this.how)}</div><h3>${h}</h3><p class="z-desc">${d}</p></div>
@@ -401,7 +403,7 @@ function zHowVisual(i) {
   if (i === 1) return `<div class="z-card z-xp"><div class="z-row">${shieldSVG(0, 54)}
       <div><b>${RANKS[0].title}</b><small>Level 3 · 720 / 1,000 XP</small></div></div>
       <div class="z-xpbar"><i></i></div>
-      <div class="z-chips"><span class="gold" style="--i:0">+40 XP</span><span class="fire" style="--i:1">🔥 5-day streak</span><span style="--i:2">✓ Mission done</span></div></div>`;
+      <div class="z-chips"><span class="gold" style="--i:0">+40 XP</span><span class="fire" style="--i:1">🔥 5-day streak</span><span style="--i:2">✓ Habit done</span></div></div>`;
   return `<div class="z-chat"><div class="z-bub me" style="animation-delay:.15s">What should I train today?</div>
     <div class="z-bub ai" style="animation-delay:.9s">Pull day, ${this.nm()}. Last time: 3 × 8. Today, go for 3 × 9.</div></div>`;
 }
