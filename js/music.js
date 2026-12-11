@@ -13,7 +13,7 @@
 const SPOTIFY_SCOPES = 'user-read-currently-playing user-read-playback-state';
 const SPOTIFY_BLOCKED = 'Spotify refused this account. The Zelum owner must add its email in the Spotify Developer Dashboard → Ledger → User Management, then disconnect and connect Spotify here again.';
 const LASTFM_BLANK = '2a96cbd8b46e442fc41c2b86b821562f';   // Last.fm's placeholder star image
-const APK_URL = 'https://github.com/juanjotgarcia/ascend/releases/latest/download/ledger.apk';
+const APK_URL = 'https://github.com/juanjotgarcia/ascend/releases/latest/download/zelum.apk';
 const PLAYER_NAMES = {   // used when Android doesn't tell Zelum the player's name
   'com.spotify.music': 'Spotify', 'com.google.android.apps.youtube.music': 'YouTube Music', 'com.google.android.youtube': 'YouTube',
   'com.apple.android.music': 'Apple Music', 'deezer.android.app': 'Deezer', 'com.amazon.mp3': 'Amazon Music',
