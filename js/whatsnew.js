@@ -10,15 +10,26 @@
 
 const RELEASES = [
   {
+    v: '1.20.0', date: '2026-12-11',
+    title: 'See what each plan does',
+    intro: 'The plans screen now has a full comparison: every Basic and Pro feature on a small live screen you can touch, with example data.',
+    items: [
+      ['new', 'Full comparison', 'Me → See plans → View full comparison. Swipe through the features, tap inside the screens and finish with everything side by side.'],
+      ['improved', 'Five habits on Free', 'Free now holds 5 habits instead of 4. Basic and Pro still have no limit.'],
+      ['improved', 'Colors, sorted', 'The ready-made palettes are in Basic. Your own colors, the background glow, the glass blur and the colors from your music are in Pro.'],
+      ['fixed', 'Skill trees', 'The steps you haven\'t reached line up again, and the buttons of your current step fit on small phones.'],
+    ],
+  },
+  {
     v: '1.19.0', date: '2026-12-11',
     title: 'Clearer plans',
     intro: 'Each plan now has one job: Free trains you, Basic is your daily system and Pro shows you what works. Every feature says which plan it belongs to before you tap it.',
     items: [
       ['new', 'Habit analytics', 'Habits has a new card with your last 30 days, habit by habit. It comes with Basic.'],
       ['improved', 'A label on every feature', 'Palettes, tabs and locked features show Basic or Pro next to their name. Me → See plans lists what each plan includes, Free too.'],
-      ['improved', 'What\'s in Free', 'Workouts, training history, the exercise library, up to 4 habits, XP and ranks, and Coach Caleb\'s chat.'],
-      ['improved', 'What\'s in Basic', 'Nutrition, daily missions, unlimited habits, skills, progressions, custom routines, and every palette and color.'],
-      ['improved', 'What\'s in Pro', 'Training analytics for your day, week, month and year, the Coach, Weekly coach, Records and music colors.'],
+      ['improved', 'What\'s in Free', 'Workouts, training history, the exercise library, up to 5 habits, XP and ranks, and Coach Caleb\'s chat.'],
+      ['improved', 'What\'s in Basic', 'Nutrition, daily missions, unlimited habits, skills, progressions, custom routines and every palette.'],
+      ['improved', 'What\'s in Pro', 'Training analytics for your day, week, month and year, the Coach, Weekly coach, Records, your own colors and music colors.'],
       ['improved', 'Nothing you logged is lost', 'If something you used is now in another plan, its data stays saved and comes back with the plan.'],
       ['improved', 'Change your Main Quest', 'Today → Main Quest → Change quest.'],
       ['improved', 'The Focus and Quiet palettes', 'They are gone. If you used one, you are back on Midnight.'],
@@ -181,7 +192,7 @@ function whatsNewHTML(list) {
       <h2>${esc(top.title)}</h2>
       <p class="small muted wn-intro">Hey${name}! ${esc(top.intro)}</p>
     </div>
-    ${S.founder && list.some(r => ['1.13.1', '1.19.0'].includes(r.v)) ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You were here first, so you're a <b>Founder</b>: every Pro feature is yours for life, on us.</span></div>` : ''}
+    ${S.founder && list.some(r => ['1.13.1', '1.19.0', '1.20.0'].includes(r.v)) ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You were here first, so you're a <b>Founder</b>: every Pro feature is yours for life, on us.</span></div>` : ''}
     ${list.map(release).join('')}
     <button class="btn primary wide mt" data-act="closeSheet">Let's go</button>
     <p class="tiny muted center-t mt-s">See this again any time: Me → the version number.</p>`;

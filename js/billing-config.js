@@ -4,6 +4,7 @@
    Setup steps: PLAY-STORE.md → "Subscriptions". */
 const BILLING_CONFIG = {
   revenuecatAndroidKey: null,   // "goog_…" from RevenueCat → Project settings → API keys → Google Play
+  dailyPlans: false,            // true = people on Free see the plans window once a day (Promo in plans.js). Off until plans can be bought
   offering: 'default',          // RevenueCat offering that holds the five packages below
   // RevenueCat package identifiers (custom packages in the offering) → Google Play products
   packages: {

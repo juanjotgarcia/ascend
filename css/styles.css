@@ -7,6 +7,10 @@
   --kcal: #ff9f0a; --protein: #ff375f; --faith: #bf5af2; --danger: #ff453a; --logo: #fff; --logoBg: #000;
   --on-accent: #fff; --on-xp: #0b0b0d; --on-success: #0b0b0d; --on-water: #0b0b0d; --on-danger: #fff;
   --glow-o: .55; --blur-px: 26px;
+}
+/* Colors worked out from the roles. .skin repeats them for a part of the page that wears other roles (the previews in
+   showcase.js): a variable keeps the value it had where it was declared, so it has to be declared again there. */
+:root, .skin {
   /* Legacy aliases used by the JS */
   --blue: var(--accent); --gold: var(--xp); --teal: var(--water); --orange: var(--kcal);
   --pink: var(--protein); --green: var(--success); --purple: var(--faith); --red: var(--danger);
@@ -14,7 +18,8 @@
   --xp-hi: color-mix(in srgb, var(--xp) 55%, #fff);
   --xp-lo: color-mix(in srgb, var(--xp) 65%, var(--streak));
   --accent-hi: color-mix(in srgb, var(--accent) 60%, #fff);
-
+}
+:root {
   --bg: #000;
   --text: #f5f5f7;
   --text-2: rgba(235, 235, 245, .6);
@@ -293,7 +298,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .hrow .h-name { font-size: 16.5px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
 .hrow .h-name .str { display: inline-flex; align-items: center; gap: 1px; font-size: 13.5px; font-weight: 800; color: var(--streak); }
 .hrow .h-name .str .ic { width: 14px; height: 14px; }
-.hrow .h-sub { font-size: 12.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow .h-sub { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hrow .h-sub b { color: var(--text-2); font-weight: 650; }
 .hrow.done .h-name .t { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .45); color: var(--text-2); }
 .hring { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--text); transition: transform .15s; }
@@ -417,6 +422,8 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .step.done .s-dot { background: var(--success); color: var(--on-success); border-color: var(--success); }
 .step.cur .s-dot { background: linear-gradient(135deg, var(--xp-hi), var(--xp-lo)); color: var(--on-xp); border-color: transparent; box-shadow: 0 0 16px color-mix(in srgb, var(--xp) 70%, transparent); }
 .step.locked { opacity: .45; }
+.step .grow { min-width: 0; }
+.step .grow .row { flex-wrap: wrap; }   /* Seconds, Log attempt and Achieved don't fit in one line on a phone */
 .s-name { font-weight: 650; }
 .step.cur { background: color-mix(in srgb, var(--xp) 5%, transparent); margin: 0 -10px; padding: 12px 10px; border-radius: 18px; }
 .tip { margin-top: 6px; color: var(--text-2); }
@@ -1297,6 +1304,7 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 3px; 
 .card > .srow, .card div > .srow { padding-left: 4px; padding-right: 4px; }
 .cdots { flex: none; display: grid; grid-template-columns: repeat(3, 11px); gap: 4px; width: 41px; }
 .cdots i { width: 11px; height: 11px; border-radius: 50%; }
+.card-head:has(> .seg) { flex-wrap: wrap; }   /* a switch that doesn't fit next to the title goes under it */
 .rt-row .chip { max-width: 100%; white-space: normal; }   /* long muscle names wrap instead of sliding under the buttons */
 .rt-row .chip .gdot { flex: none; }
 .rt-row .col .btn { padding-left: 11px; padding-right: 11px; }
@@ -1326,15 +1334,30 @@ button.nrow.lock { width: 100%; text-align: left; }
 .perks li .ic { color: var(--text-3); margin-top: 2px; }   /* plus: this plan adds it */
 .perks li.have .ic { color: var(--success); }              /* check: you have it */
 .perks li b { color: var(--text); font-weight: 700; }
+.perks li .grow { min-width: 0; }
+.perks button { display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left; line-height: inherit; }
+.perks button:active { opacity: .7; }
+.perks li .ic.go { color: var(--text-3); opacity: .7; }
+/* Close button that stays in reach while the plans scroll */
+.pay-x { position: sticky; top: 0; z-index: 2; margin: 0 0 -44px auto; background: rgba(40, 40, 46, .92); }
+.pay-compare { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 16px; padding: 14px; border-radius: 22px; text-align: left; transition: transform .2s; }
+.pay-compare:active { transform: scale(.98); }
+.pay-compare .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pay-compare b { font-size: 16px; font-weight: 700; }
+.pay-compare .grow span { font-size: 12.5px; color: var(--text-2); }
+.pc-art { flex: none; display: flex; }
+.pc-art i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--stroke-hi); background: linear-gradient(160deg, #2b2b31, #151518); color: var(--accent-hi); }
+.pc-art i + i { margin-left: -14px; }
+.pc-art i:last-child { color: var(--xp); }
 .plan-owned { color: var(--success); font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .center-row { justify-content: center; }
 .pay-legal { line-height: 1.45; text-align: center; }
-.locked { text-align: center; padding: 10px 6px; }
+.locked-card .locked { text-align: center; padding: 10px 6px; }   /* not plain .locked: skill steps and shields use that word too */
 .locked-ic { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; margin-bottom: 10px; color: var(--xp); background: color-mix(in srgb, var(--xp) 14%, transparent); }
 .locked-ic .ic { width: 28px; height: 28px; }
 .locked-ic.basic { color: var(--accent-hi); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .tabs + .locked-card { margin-top: 12px; }
-.locked h3 { font-size: 18px; margin-bottom: 4px; }
+.locked-card h3 { font-size: 18px; margin-bottom: 4px; }
 .btn[aria-busy="true"] { opacity: .7; }
 
 /* ---------- What's new (v1.13) ---------- */
@@ -1579,3 +1602,84 @@ button.nrow.lock { width: 100%; text-align: left; }
 .rv-focus { border-color: color-mix(in srgb, var(--tc) 40%, var(--stroke)); }
 .rv-end { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .ia-bar i, .ia-mini i, .rv-sec { transition: none; animation: none !important; } .rv-sec { opacity: 1; transform: none; } }
+
+/* ---------- Full plan comparison (v1.20.0, js/showcase.js) ----------
+   One feature per page: a headline and a small phone running the app's own screen. Moving between pages is the
+   browser's scroll snapping; everything else that moves is transform or opacity. */
+.sheet-wrap .sheet.showcase { max-width: none; height: 100dvh; max-height: 100dvh; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #050507; }
+.sheet.showcase > .grabber, .sheet.showcase::before { display: none; }
+.sc { position: relative; display: flex; flex-direction: column; height: 100%; padding: calc(10px + var(--safe-t)) 0 calc(12px + var(--safe-b)); isolation: isolate; }
+/* Light behind the phone: blue for Basic, gold for Pro. Both are always there; only their opacity changes. */
+.sc-glow { position: absolute; z-index: -1; inset: 4% -30% 22%; border-radius: 50%; opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+.sc-glow.a { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), transparent); }
+.sc-glow.b { background: radial-gradient(closest-side, color-mix(in srgb, var(--xp) 20%, transparent), transparent); }
+.sc[data-plan=basic] .sc-glow.a, .sc[data-plan=pro] .sc-glow.b { opacity: 1; }
+.sc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
+.sc-seg { width: 190px; }
+.sc[data-plan=basic] .sc-seg .on { color: var(--accent-hi); }
+.sc[data-plan=pro] .sc-seg .on { color: var(--xp); }
+.sc-rail { position: relative; flex: none; display: flex; gap: 6px; margin-top: 12px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.sc-rail::-webkit-scrollbar, .sc-pager::-webkit-scrollbar, .sc-screen::-webkit-scrollbar { display: none; }
+.sc-rail::before, .sc-rail::after { content: ""; margin: auto; }   /* centered when it all fits */
+.sc-rail button { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 13px; color: var(--text-3); transition: color .25s, background-color .25s, transform .25s; }
+.sc-rail button.on { color: var(--accent-hi); background: color-mix(in srgb, var(--accent) 20%, transparent); transform: scale(1.06); }
+.sc-rail button.pro.on { color: var(--xp); background: color-mix(in srgb, var(--xp) 18%, transparent); }
+.sc-pager { flex: 1; min-height: 0; display: flex; margin-top: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
+.sc-page { position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; align-items: center; padding: 0 20px; }
+.sc-text { width: 100%; max-width: 440px; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .4s ease, transform .5s cubic-bezier(.2, .9, .25, 1); }
+.sc-kick { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 650; color: var(--text-2); }
+.sc-text h2 { margin: 6px 0 4px; font-size: clamp(22px, 6.6vw, 30px); line-height: 1.12; font-weight: 750; letter-spacing: -.03em; text-wrap: balance; }
+.sc-desc { line-height: 1.4; text-wrap: balance; }
+.sc-ctrl { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; width: 100%; max-width: 400px; margin-top: 12px; min-height: 2px; }
+.sc-ctrl:empty { margin-top: 2px; }
+.sc-phone { position: relative; flex: 0 1 660px; min-height: 0; width: min(100%, 350px); margin-top: 12px; padding: 6px; border-radius: 38px; background: linear-gradient(160deg, #3a3a40, #141417 30%, #0c0c0e 70%, #2c2c31); border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 34px 60px -34px #000, inset 0 1px 0 rgba(255, 255, 255, .18); opacity: .4; transform: scale(.93); transition: opacity .45s ease, transform .55s cubic-bezier(.2, .9, .25, 1); }
+.sc-page.on .sc-phone, .sc-page.on .sc-text { opacity: 1; transform: none; }
+.sc-phone::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 6px; height: 44px; border-radius: 0 0 32px 32px; background: linear-gradient(transparent, rgba(0, 0, 0, .8)); pointer-events: none; }
+.sc-screen { height: 100%; border-radius: 32px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior-y: contain;
+  background: radial-gradient(130% 46% at 20% 0%, color-mix(in srgb, var(--glow1) calc(var(--glow-o) * 100%), transparent), transparent), radial-gradient(120% 40% at 90% 100%, color-mix(in srgb, var(--glow2) calc(var(--glow-o) * 70%), transparent), transparent), #000; color: var(--text); }
+/* The app's own parts, a little smaller, always in their phone layout */
+.demo { zoom: .86; min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 18px 14px 34px; }
+.demo > * { flex: none; }
+.demo .grid { grid-template-columns: minmax(0, 1fr); }
+.demo .span2 { grid-column: auto; }
+.demo .hd-grid { grid-template-columns: repeat(2, 1fr); }
+.demo input, .demo select, .demo .ex-swap { pointer-events: none; }
+.demo button:disabled { cursor: default; }
+.sc-page:not(.on) .demo * { animation-play-state: paused !important; }
+.sc-hint { flex: none; margin-top: 10px; text-align: center; color: var(--text-2); }
+.sc-hint span { color: var(--text-3); }
+.sc-limit { display: flex; align-items: center; gap: 10px; margin: 4px 2px; font-size: 12px; font-weight: 700; color: var(--accent-hi); }
+.sc-limit::before, .sc-limit::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* Where the preview taps by itself */
+.sc-tap { position: absolute; z-index: 3; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(255, 255, 255, .26); border: 1.5px solid rgba(255, 255, 255, .6); pointer-events: none; animation: scTap .6s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes scTap { 0% { opacity: 0; transform: scale(1.5); } 38% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.25); } }
+.sc-dot { width: 38px; height: 38px; border-radius: 50%; padding: 3px; border: 2px solid transparent; transition: border-color .2s, transform .2s; }
+.sc-dot.on { border-color: #fff; transform: scale(1.06); }
+.sc-dot i { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.sc-color { padding: 0; border: 0; }
+.sc-glowr { flex: 0 1 130px; min-width: 90px; }
+.sc-cover { width: 52px; height: 52px; border-radius: 14px; overflow: hidden; border: 2px solid transparent; transition: border-color .2s, transform .2s; }
+.sc-cover.on { border-color: #fff; transform: scale(1.06); }
+.sc-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sc-foot { flex: none; width: 100%; max-width: 440px; min-height: 48px; margin: 10px auto 0; padding: 0 20px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+.sc-foot .btn.basic { color: var(--on-accent); background: var(--accent); }
+.sc-foot .btn.pro { color: var(--on-xp); background: var(--xp); }
+.sc-arrow { display: none; position: absolute; top: 56%; }
+.sc-arrow.l { left: 24px; } .sc-arrow.r { right: 24px; }
+@media (hover: hover) and (min-width: 760px) { .sc-arrow { display: grid; } }
+/* Side by side */
+.sc-sum .sc-table { flex: 0 1 auto; min-height: 0; width: 100%; max-width: 460px; margin-top: 12px; overflow-y: auto; scrollbar-width: none; overscroll-behavior-y: contain; border-radius: 26px; background: rgba(20, 20, 24, .86); border: 1px solid var(--stroke); opacity: .4; transition: opacity .45s ease; }
+.sc-sum.on .sc-table { opacity: 1; }
+.sc-table table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
+.sc-table td, .sc-table thead th { width: 17%; padding: 11px 4px; text-align: center; }
+.sc-table thead :first-child, .sc-table tbody th { width: 49%; padding-left: 16px; text-align: left; font-weight: 600; }
+.sc-table thead th { position: sticky; top: 0; background: #17171b; font-weight: 750; }
+.sc-table thead th:nth-child(3) { color: var(--accent-hi); } .sc-table thead th:nth-child(4) { color: var(--xp); }
+.sc-table tbody tr + tr > * { border-top: 1px solid rgba(255, 255, 255, .06); }
+.sc-table .y { color: var(--success); } .sc-table .n { color: var(--text-3); }
+.sc-table td .ic { margin: auto; }
+.sc-table td b { display: block; font-size: 12px; line-height: 1.2; }
+/* Short phones: the headline gives way, the screen keeps its size */
+@media (max-height: 700px) { .sc-desc { display: none; } .sc-rail button { height: 34px; } .sc-pager, .sc-rail { margin-top: 10px; } .sc-hint { margin-top: 7px; } .sc-foot { margin-top: 7px; } }
+@media (prefers-reduced-motion: reduce) { .sc-text, .sc-phone, .sc-glow, .sc-table { transition: none !important; } .sc-tap { display: none; } }

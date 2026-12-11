@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -252,18 +252,18 @@ function missionsCard() {
 /* Appearance: palettes (each with its plan under the name), glow, glass blur, every color role and music colors.
    Without the plan the controls show what they do and their label, and a tap explains the plan. */
 function appearanceHTML() {
-  const t = themeNow(), c = themeColors(), open = can('themes'), custom = Object.keys(t.colors || {}).length > 0;
-  const slider = (title, id, text, value, max, input) => `<div class="slider-row${open ? '' : ' off'}" ${open ? '' : 'data-act="openPlans" data-f="themes"'}><label><span>${title} ${lockTag('themes')}</span><span id="${id}">${text}</span></label>
+  const t = themeNow(), c = themeColors(), open = can('colors'), custom = Object.keys(t.colors || {}).length > 0;
+  const slider = (title, id, text, value, max, input) => `<div class="slider-row${open ? '' : ' off'}" ${open ? '' : 'data-act="openPlans" data-f="colors"'}><label><span>${title} ${lockTag('colors')}</span><span id="${id}">${text}</span></label>
       <input type="range" min="0" max="${max}" value="${value}" ${open ? `data-input="${input}"` : 'disabled'} aria-label="${title}"></div>`;
   const glow = Math.round((t.glow ?? .55) * 100), blur = t.blur ?? 26;
   return `<div class="swatches">${Object.entries(THEMES).map(([id, T]) => `<button class="swatch ${t.preset === id && !custom ? 'on' : ''}" data-act="themePreset" data-v="${id}">
-      <span class="sw" style="background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})"></span>${T.name}${FREE_THEMES.includes(id) ? '<span class="plan-tag mini">Free</span>' : planTag('themes')}</button>`).join('')}</div>
+      <span class="sw" style="background:${swatchBG(T)}"></span>${T.name}${FREE_THEMES.includes(id) ? '<span class="plan-tag mini">Free</span>' : planTag('themes')}</button>`).join('')}</div>
     ${custom ? `<p class="tiny muted mt-s">Custom colors on top of ${esc(THEMES[t.preset].name)}. <button class="btn ghost xs" data-act="themeReset">Reset colors</button></p>` : ''}
     ${slider('Background glow', 'glowVal', `${glow}%`, glow, 100, 'themeGlow')}
     ${slider('Glass blur', 'blurVal', `${blur}px`, blur, 50, 'themeBlur')}
     <h4 class="mt">${icon('palette', 'sm')} Colors</h4>
-    ${!open ? `<button class="srow" data-act="openPlans" data-f="themes"><span class="cdots">${['accent', 'xp', 'streak', 'success', 'water', 'protein'].map(k => `<i style="background:${c[k]}"></i>`).join('')}</span>
-      <span class="grow"><b>Your own colors</b><span>A color picker for every part of the app</span></span>${lockTag('themes')}</button>` : `<div class="colors mt-s">${THEME_ROLES.filter(([k]) => k !== 'faith' || faithOn()).map(([k, name, desc]) => `<label class="color-row">
+    ${!open ? `<button class="srow" data-act="openPlans" data-f="colors"><span class="cdots">${['accent', 'xp', 'streak', 'success', 'water', 'protein'].map(k => `<i style="background:${c[k]}"></i>`).join('')}</span>
+      <span class="grow"><b>Your own colors</b><span>A color picker for every part of the app</span></span>${lockTag('colors')}</button>` : `<div class="colors mt-s">${THEME_ROLES.filter(([k]) => k !== 'faith' || faithOn()).map(([k, name, desc]) => `<label class="color-row">
       <input type="color" value="${c[k]}" data-input="themeColor" data-change="themeColorDone" data-k="${k}" aria-label="${name}">
       <span class="grow"><b class="small">${name}</b><br><span class="tiny muted">${desc}</span></span><span class="hex" id="hex-${k}">${c[k].toUpperCase()}</span></label>`).join('')}</div>`}
     ${musicSettingsHTML()}`;
@@ -442,7 +442,7 @@ function skillSheet(id) {
         <span class="s-dot">${i < d ? icon('check', 'xs') : i + 1}</span>
         <span class="fig-tile xs">${figureSVG(`sk:${id}:${i}`, 40)}</span>
         <div class="grow"><p class="s-name">${esc(s.name)}</p><p class="tiny muted">Target ${s.target}${u}${best ? ` · best ${best}${u}` : ''}</p>
-        ${state === 'cur' ? `<p class="small tip">💡 ${esc(s.tip)}</p>
+        ${state === 'cur' ? `<p class="small tip">💡 <span>${esc(s.tip)}</span></p>
           <div class="row gap-s mt-s center"><input class="inp sm" type="number" inputmode="numeric" min="0" placeholder="${s.kind === 'hold' ? 'Seconds' : 'Reps'}" id="skillVal" data-enter="logSkill" data-skill="${id}" data-noautofocus>
           <button class="btn soft sm" data-act="logSkill" data-skill="${id}">Log attempt</button>
           <button class="btn ${best >= s.target ? 'primary' : 'ghost'} sm" data-act="achieveSkill" data-skill="${id}">${icon('check', 'xs')} Achieved</button></div>` : ''}
@@ -472,7 +472,7 @@ function viewFuel() {
   ${MEALS.map(m => {
     const items = fd.items.filter(i => i.meal === m);
     return card(`${cardHead(m, `<span class="tiny muted">${fmtN(sum(items.map(i => i.kcal)))} kcal · ${Math.round(sum(items.map(i => i.p)))} g</span>`)}
-      ${items.length ? `<ul class="food-list">${items.map(i => `<li><div class="grow"><p>${esc(i.name)}</p><p class="tiny muted">${i.qty} × ${esc(i.unit || 'serving')}</p></div><span class="small">${Math.round(i.kcal)} kcal · ${Math.round(i.p)} g</span><button class="icon-btn" data-act="delFood" data-id="${i.id}" aria-label="Remove">${icon('x', 'xs')}</button></li>`).join('')}</ul>` : '<p class="tiny muted">Nothing logged.</p>'}
+      ${items.length ? `<ul class="food-list">${items.map(i => `<li><div class="grow"><p>${esc(i.name)}</p><p class="tiny muted">${i.qty} × <span>${esc(i.unit || 'serving')}</span></p></div><span class="small">${Math.round(i.kcal)} kcal · ${Math.round(i.p)} g</span><button class="icon-btn" data-act="delFood" data-id="${i.id}" aria-label="Remove">${icon('x', 'xs')}</button></li>`).join('')}</ul>` : '<p class="tiny muted">Nothing logged.</p>'}
       <button class="btn ghost sm mt-s" data-act="addFood" data-meal="${m}">${icon('plus', 'xs')} Add food</button>`);
   }).join('')}
   </div>
@@ -627,6 +627,7 @@ function finishOnboarding(d) {
   if (gym) { S.flags.gymSetup = true; rebuildPlan(); }
   setGoalFrom(d);
   S.onboarded = true;
+  Promo.mark();   // the first day is for getting started: the plans window can wait until tomorrow
   addXP('onboard', 100, 'Answered the call');
   saveNow(); route = 'today'; render(true); flushLevelUp();
   setTimeout(() => burst(innerWidth / 2, 180, 40), 500);
@@ -798,7 +799,7 @@ const Updater = {
   },
   tryApply() { if (this.pending && !document.hidden && this.calm()) this.apply(false); },
   apply(silent) {
-    const v = this.pending; this.pending = null;
+    const v = this.pending; this.pending = null; this.going = true;
     try { saveNow(false); } catch (e) { }
     if (silent) return location.reload();
     toast(`${icon('refresh', 'xs')} Updating Zelum to v${esc(v)}…`);
@@ -844,7 +845,7 @@ const ACT = {
   /* Appearance */
   appearance: () => openSheet(`<div class="row between center"><h3 class="sheet-title">Appearance</h3><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button></div>
     <p class="small muted">Pick a palette, then fine-tune any color. Changes apply instantly.</p><div class="mt" id="appearanceBody">${appearanceHTML()}</div>`, { cls: 'tall' }),
-  themePreset: d => { if (!THEMES[d.v] || (!FREE_THEMES.includes(d.v) && !requirePlan('themes'))) return; S.settings.theme.preset = d.v; S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
+  themePreset: d => { if (!THEMES[d.v] || (!FREE_THEMES.includes(d.v) && !requirePlan('themes'))) return; S.settings.theme.preset = d.v; if (can('colors')) S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
   themeReset: () => { S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); },
   start: d => startWorkout(d.tpl),
   startSkill: d => startWorkout('skill', d.skill),
@@ -1041,7 +1042,7 @@ const ACT = {
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 };
 
-Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, { manageHabits: () => go('habits') });
+Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, SHOWCASE_ACT, { manageHabits: () => go('habits') });
 guardActions(ACT, PLAN_GATES.act);   // paid actions check the plan first (plans.js)
 
 function addFoodItem(f, qty) {
@@ -1136,7 +1137,7 @@ window.addEventListener('hashchange', () => {
   go(location.hash.slice(1), true);
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (route === 'me' || route === 'settings') render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { if (fuelDay > today()) fuelDay = today(); render(); Insights.maybeShow(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { if (fuelDay > today()) fuelDay = today(); render(); Insights.maybeShow(); Promo.opened(); } });
 
 /* Boot */
 load();
@@ -1163,6 +1164,7 @@ if (loadFailed) {   // store.js kept the unreadable save in RESCUE_KEY instead o
 setInterval(tick, 250);
 WhatsNew.maybeShow();   // once per update
 Insights.maybeShow(2200);   // a finished week, month, quarter or year: its review, once (insights.js)
+Promo.opened();   // people on Free: the plans window, once a day (plans.js)
 if (Cloud.enabled() && Cloud.meta().uid) Cloud.load();
 Music.handleRedirect().finally(() => Music.start());   // restore the signed-in session quietly
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

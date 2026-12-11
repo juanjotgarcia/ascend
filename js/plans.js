@@ -1,9 +1,9 @@
 /* ZELUM — plans: Free, Basic, Pro (monthly or annual) and Lifetime (one payment, Pro forever).
 
    Free trains you: both disciplines, the overload engine, workout logging and history, the exercise library, the rest
-   timer and live notification, up to 4 habits, XP and ranks, Coach Caleb's chat, reminders, widgets, cloud backup and
+   timer and live notification, up to 5 habits, XP and ranks, Coach Caleb's chat, reminders, widgets, cloud backup and
    Faith mode. Basic adds the daily system (habits without limits, missions, nutrition, skills, progressions, routines,
-   looks). Pro adds the analysis (training analytics, Coach, Records) and music colors.
+   palettes). Pro adds the analysis (training analytics, Coach, Records) and colors of your own, picked or from music.
 
    How access works: one table, and no screen decides a plan by itself.
    1. FEATURES says which plan each feature needs, and can(feature) is the only question the app asks. A higher plan
@@ -23,7 +23,7 @@
 
 const PLAN_RANK = { free: 0, basic: 1, pro: 2 };
 const PLAN_NAMES = { free: 'Free', basic: 'Basic', pro: 'Pro' };
-const FREE_HABITS = 4;                                       // active habits on the Free plan (2 come switched on, see DEFAULT_HABITS)
+const FREE_HABITS = 5;                                       // active habits on the Free plan (2 come switched on, see DEFAULT_HABITS)
 const FREE_THEMES = ['midnight'];                            // palettes on the Free plan
 
 const FEATURES = {
@@ -36,23 +36,24 @@ const FEATURES = {
   progressions: { need: 'basic', name: 'Progressions',      desc: 'The ladder of every movement, your step on it and when to level up', icon: 'mountain' },
   routines:     { need: 'basic', name: 'Custom routines',   desc: 'Build and edit your own routines: sets, rep ranges, rest, order', icon: 'edit' },
   plan:         { need: 'basic', name: 'Plan rebuilds',     desc: 'Rebuild your gym plan from your split, equipment and favorites any time', icon: 'refresh' },
-  themes:       { need: 'basic', name: 'Palettes & colors', desc: 'Every palette, your own colors, background glow and glass blur', icon: 'palette' },
+  themes:       { need: 'basic', name: 'Palettes',          desc: 'Every ready-made look: Ember, Ocean, Forest, Rose, Royal and Graphite', icon: 'palette' },
   analytics:    { need: 'pro',   name: 'Training analytics', desc: 'Your day, week, month and year: scores, charts, comparisons and reviews', icon: 'chart' },
   coach:        { need: 'pro',   name: 'Coach analysis',    desc: 'Stalls, weekly sets per muscle, balance, fatigue and deload timing', icon: 'chat' },
   weekly:       { need: 'pro',   name: 'Weekly coach',      desc: 'This week against the last one and the next move for each exercise', icon: 'calendar' },
   records:      { need: 'pro',   name: 'Records & strength charts', desc: 'Best sets, estimated 1-rep max and its chart for every exercise', icon: 'trophy' },
+  colors:       { need: 'pro',   name: 'Your own colors',   desc: 'Pick any color for any part of the app, and set the background glow and glass blur', icon: 'sun' },
   music:        { need: 'pro',   name: 'Music colors',      desc: 'The app recolors itself with the album you are playing', icon: 'play' },
 };
 // What the plan cards list (in order)
 const PLAN_PERKS = {
   basic: ['habits', 'habitStats', 'quit', 'missions', 'nutrition', 'skills', 'progressions', 'routines', 'plan', 'themes'],
-  pro: ['analytics', 'coach', 'weekly', 'records', 'music'],
+  pro: ['analytics', 'coach', 'weekly', 'records', 'colors', 'music'],
 };
 const FREE_PERKS = [
   ['Workouts', 'Your plan, targets that grow with you, rest timer and live workout bar'],
   ['Training history', 'Every session you log, and your week at a glance'],
   ['Exercise library', 'How to do every exercise, with figures and substitutes'],
-  [`Up to ${FREE_HABITS} habits`, 'Streaks, reminders and 12 weeks of consistency'],
+  [`Up to ${FREE_HABITS} habits`, 'Streaks, reminders and 12 weeks of consistency', 'limit'],   // 'limit': the comparison table has its own row for it
   ['Coach Caleb', 'Ask him about your training from the chat button'],
   ['XP, ranks and badges', 'Plus your Main Quest, bodyweight log and cloud backup'],
 ];
@@ -70,8 +71,8 @@ const PLAN_GATES = {
     records: ['recFilter'],
     music: ['musicToggle', 'musicSource', 'musicAccess', 'spotifyOn', 'lastfmSave'],
   },
-  change: { routines: ['exToRoutine'], analytics: ['reviewDay'], themes: ['themeColorDone'] },
-  input: { themes: ['themeColor', 'themeGlow', 'themeBlur'] },
+  change: { routines: ['exToRoutine'], analytics: ['reviewDay'], colors: ['themeColorDone'] },
+  input: { colors: ['themeColor', 'themeGlow', 'themeBlur'] },
 };
 // Shown only until Google Play's real, local prices load (or on the website)
 const PRICE_HINT = { basic_monthly: 'US$2.99', basic_annual: 'US$19.99', pro_monthly: 'US$4.99', pro_annual: 'US$34.99', lifetime: 'US$69.99' };
@@ -155,7 +156,7 @@ function lockedRows(...fs) {
 /* ---------- Google Play Billing (RevenueCat Capacitor plugin, called through the native bridge) ---------- */
 const PREVIEW_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const Billing = {
-  p: null, ready: false, offering: null, busy: false, error: '',
+  p: null, ready: false, checked: false, offering: null, busy: false, error: '',   // checked: Google Play has answered once since start-up
   /* Test purchases: buying just switches the plan. On a local preview always; on the real site with ?billing=test, but
      only until plans are on sale (revenuecatAndroidKey set). From then on test plans stop counting there, also the
      ones already saved or synced (testOk), or anyone could open Pro with a link. */
@@ -176,10 +177,10 @@ const Billing = {
       const uid = (Cloud.user && Cloud.user.uid) || Cloud.meta().uid;
       await this.p.configure({ apiKey: BILLING_CONFIG.revenuecatAndroidKey, ...(uid ? { appUserID: uid } : {}) });
       this.ready = true;
-      await this.refresh();
+      await this.refresh(); this.checked = true;
       this.loadOffering();
       Native.p.app.addListener('resume', () => this.refresh());
-    } catch (e) { this.error = e.message || String(e); console.warn('billing', e); }
+    } catch (e) { this.error = e.message || String(e); this.checked = true; console.warn('billing', e); }
   },
   async refresh() {
     if (!this.ready) return;
@@ -243,16 +244,23 @@ const Billing = {
 };
 
 /* ---------- Plans screen (paywall) ---------- */
-let payPeriod = 'annual', payFeature = null;
+let payPeriod = 'annual', payFeature = null, payDaily = false;
 const Paywall = {
-  open(feature = null) { payFeature = feature; payPeriod = 'annual'; openSheet(paywallHTML(), { cls: 'tall paywall' }); if (Billing.ready && !Billing.offering) Billing.loadOffering(); },
+  /* feature: what the person tapped. daily: opened by itself (Promo). at: scroll to that plan's card. */
+  open(feature = null, { daily = false, at = '' } = {}) {
+    payFeature = feature; payDaily = daily; payPeriod = 'annual';
+    const wrap = openSheet(paywallHTML(), { cls: 'tall paywall' }), cardEl = at && wrap.querySelector('.plan-card.' + at);
+    if (cardEl) wrap.querySelector('.sheet').scrollTop = cardEl.offsetTop - 16;
+    if (Billing.ready && !Billing.offering) Billing.loadOffering();
+  },
   rerender() { const s = sheetEl(); if (s && s.classList.contains('paywall')) morphHTML(s, '<div class="grabber"></div>' + paywallHTML()); },
 };
 function paywallHTML() {
   const cur = Plan.current(), f = payFeature && FEATURES[payFeature], an = payPeriod === 'annual';
   const saving = (m, y) => { const pm = Billing.pkg(m), py = Billing.pkg(y); if (!pm || !py) return m === 'basic_monthly' ? 44 : 42; return Math.round((1 - py.product.price / (pm.product.price * 12)) * 100); };
   // A check means "you have it"; a plus means "this plan adds it"
-  const perk = (name, desc, have) => `<li class="${have ? 'have' : ''}">${icon(have ? 'check' : 'plus', 'xs')} <span><b>${esc(name)}</b> <span>${esc(desc)}</span></span></li>`;
+  const perk = (name, desc, have, f = '') => { const inner = `${icon(have ? 'check' : 'plus', 'xs')} <span class="grow"><b>${esc(name)}</b> <span>${esc(desc)}</span></span>`;
+    return `<li class="${have ? 'have' : ''}">${f && Showcase.has(f) ? `<button data-act="showcase" data-f="${f}">${inner}${icon('right', 'xs go')}</button>` : inner}</li>`; };
   const buyBtn = (id, label, primary) => !Billing.canBuy()
     ? (Native.isApp ? `<p class="tiny muted mt-s center-t">${Billing.error ? `Google Play: ${esc(Billing.error)}` : Billing.native() ? 'Loading Google Play…' : 'Purchases open when Zelum launches on Google Play.'}</p>`
       : `<a class="btn ${primary ? 'primary' : 'soft'} wide mt-s" href="${APK_URL}" target="_blank" rel="noopener">${icon('download', 'sm')} Get it in the Android app</a>`)
@@ -264,7 +272,7 @@ function paywallHTML() {
       <div class="row between center"><div><h3>${title}</h3><p class="tiny muted">${sub}</p></div>
         <div class="plan-price"><b>${esc(Billing.price(id))}</b><span>/${an ? 'year' : 'month'}</span></div></div>
       ${an ? `<p class="tiny plan-save">Save ${saving(`${plan}_monthly`, id)}% vs monthly</p>` : ''}
-      <ul class="perks"><li class="tiny muted">${plan === 'pro' ? 'Everything in Basic, plus:' : 'Everything in Free, plus:'}</li>${PLAN_PERKS[plan].map(k => perk(FEATURES[k].name, FEATURES[k].desc, can(k))).join('')}</ul>
+      <ul class="perks"><li class="tiny muted">${plan === 'pro' ? 'Everything in Basic, plus:' : 'Everything in Free, plus:'}</li>${PLAN_PERKS[plan].map(k => perk(FEATURES[k].name, FEATURES[k].desc, can(k), k)).join('')}</ul>
       ${owned ? `<p class="small mt-s plan-owned">${icon('check', 'xs')} Your plan</p>` : PLAN_RANK[cur] > PLAN_RANK[plan] ? '' : buyBtn(id, trial ? `Start ${trial}-day free trial` : `Get ${PLAN_NAMES[plan]}`, plan === 'pro')}
       ${trial && !owned && PLAN_RANK[cur] < PLAN_RANK[plan] ? `<p class="tiny muted center-t mt-s">Then ${esc(Billing.price(id))}/${an ? 'year' : 'month'}. Cancel any time before the trial ends.</p>` : ''}
     </section>`;
@@ -272,13 +280,19 @@ function paywallHTML() {
   const freeCard = `<section class="plan-card free">
       <div class="row between center"><div><h3>Free</h3><p class="tiny muted">No time limit and no card needed</p></div>${cur === 'free' ? `<p class="small plan-owned">${icon('check', 'xs')} Your plan</p>` : ''}</div>
       <ul class="perks">${FREE_PERKS.map(([n, d]) => perk(n, d, true)).join('')}</ul></section>`;
-  return `<div class="pay-head"><div class="pay-logo">${logoSVG({ size: 64 })}</div>
-      ${f ? (can(payFeature) ? '<p class="eyebrow mt">Included in your plan</p>' : `<p class="mt"><span class="plan-tag ${f.need}">${icon('lock', 'xs')} Requires ${PLAN_NAMES[f.need]}</span></p>`) : ''}<h2>${f ? esc(f.name) : 'Zelum plans'}</h2>
+  const name = S.profile.name ? `, ${esc(S.profile.name)}` : '';
+  const later = payDaily ? '<button class="btn ghost wide mt" data-act="closeSheet">Keep using Free</button>' : '';
+  return `<button class="round-btn glass pay-x" data-act="closeSheet" aria-label="Close">${icon('x')}</button>
+    <div class="pay-head"><div class="pay-logo">${logoSVG({ size: 64 })}</div>
+      ${f ? (can(payFeature) ? '<p class="eyebrow mt">Included in your plan</p>' : `<p class="mt"><span class="plan-tag ${f.need}">${icon('lock', 'xs')} Requires ${PLAN_NAMES[f.need]}</span></p>`) : ''}<h2>${f ? esc(f.name) : payDaily ? `Go further${name}` : 'Zelum plans'}</h2>
       <p class="small muted">${f ? esc(f.desc) + '.' : 'Free trains you. Basic adds your daily system. Pro shows you what works.'}</p></div>
+    <button class="pay-compare glass" data-act="showcase" data-f="${f && Showcase.has(payFeature) ? payFeature : ''}"><span class="pc-art">${['fuel', 'star', 'chart'].map(i => `<i>${icon(i, 'sm')}</i>`).join('')}</span>
+      <span class="grow"><b>View full comparison</b><span>See every feature working before you choose</span></span>${icon('right', 'sm')}</button>
     ${S.founder ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You're a <b>Founder</b>: Pro is yours for life, on us. Thank you for being here first.</span></div>` : ''}
     <div class="seg mt" role="tablist">${[['monthly', 'Monthly'], ['annual', 'Annual']].map(([v, l]) => `<button class="${payPeriod === v ? 'on' : ''}" data-act="payPeriod" data-v="${v}">${l}${v === 'annual' ? ' · save ~40%' : ''}</button>`).join('')}</div>
-    ${[['basic', 'Basic', 'Habits, missions, nutrition, skills and style'], ['pro', 'Pro', 'See what works: analytics, coach and records']]
+    ${[['basic', 'Basic', 'Habits, missions, nutrition, skills and palettes'], ['pro', 'Pro', 'See what works: analytics, coach and records']]
       .sort((x, y) => f && f.need === 'pro' ? (x[0] === 'pro' ? -1 : 1) : 0).map(c => planCard(...c)).join('')}
+    ${later}
     <section class="plan-card lifetime">
       <div class="row between center"><div><h3>Lifetime</h3><p class="tiny muted">Everything in Pro, forever. Pay once.</p></div>
         <div class="plan-price"><b>${esc(Billing.price('lifetime'))}</b><span>once</span></div></div>
@@ -291,6 +305,51 @@ function paywallHTML() {
     </div>
     <p class="tiny muted mt pay-legal">Payment is charged to your Google Play account. Subscriptions renew automatically at the price shown until you cancel in Google Play → Payments &amp; subscriptions; cancel at least 24 hours before the period ends to avoid the next charge. Free trials convert to a paid plan when they end unless cancelled. Lifetime is a single payment.${Billing.test && !Billing.native() ? ' <b>Test mode:</b> purchases here only switch the plan on this device.' : ''}</p>`;
 }
+/* ---------- The plans window, once a day (people on Free) ----------
+   When someone on Free opens the app for the first time on a new day, the plans window opens once. The day is written
+   down before it shows, in this device's storage (PROMO_KEY), so closing the app, a restart or an update can't repeat it.
+   It isn't part of the synced save on purpose: a save every morning would make the phone and the computer disagree
+   about which progress is newest.
+   Days are the person's local calendar days. Flying west can repeat a date: a day already written down, or the next
+   one, never shows again. A day further ahead than that means the clock was wrong, so it starts over.
+   It never gets in the way: not on the first day, not over a workout, a sheet, typing, a sign-in or a first sync, not
+   right after an update (What's new has that turn), and only in the first seconds after opening. */
+const PROMO_KEY = 'ledger.promoDay';
+const Promo = {
+  t: 0,
+  due() {
+    if (!BILLING_CONFIG.dailyPlans || !S.onboarded || Plan.current() !== 'free') return false;
+    let seen; try { seen = localStorage.getItem(PROMO_KEY) || ''; } catch (e) { return false; }   // nowhere to remember it: don't risk repeating it
+    const now = today();
+    return !/^\d{4}-\d\d-\d\d$/.test(seen) || seen < now || daysBetween(now, seen) > 1;
+  },
+  mark() { try { localStorage.setItem(PROMO_KEY, today()); return localStorage.getItem(PROMO_KEY) === today(); } catch (e) { return false; } },
+  /* The plan could still change in a moment: a sync or Google Play hasn't answered yet, or a sign-in is under way */
+  settled() {
+    if (Billing.native() && !Billing.checked) return false;
+    if (Cloud.enabled() && Cloud.meta().uid && !['synced', 'pending', 'offline', 'error'].includes(Cloud.status)) return false;
+    let auth = {}; try { auth = JSON.parse(localStorage.getItem('ledger.authState') || '{}') || {}; } catch (e) { }
+    return Cloud.status !== 'syncing' && !(auth.at && Date.now() - auth.at < 15 * 60000);
+  },
+  calm() {
+    const a = document.activeElement;
+    return !document.hidden && !S.active && !rest && !Updater.pending && !Updater.going && !document.querySelector('.sheet-wrap, .handback')
+      && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && Date.now() - (lastPointer.t || 0) > 1200;
+  },
+  /* Called when the app starts and each time it comes back to the front */
+  opened() {
+    clearTimeout(this.t);
+    if (!this.due() || loadFailed || WhatsNew.unseen().length) return;
+    const until = Date.now() + 14000;
+    const look = () => {
+      if (Date.now() > until || !this.due()) return;   // too late for today's opening: the next one tries again
+      if (this.settled() && this.calm()) { if (this.mark()) Paywall.open(null, { daily: true }); return; }
+      this.t = setTimeout(look, 600);
+    };
+    this.t = setTimeout(look, 1800);
+  },
+};
+
 /* Me → Plan card */
 function planCardHTML() {
   const p = Plan.current(), s = S.sub, renew = s && s.expires && !s.lifetime ? new Date(s.expires).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' }) : '';

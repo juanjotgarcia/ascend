@@ -67,11 +67,11 @@ const col = c => COLORS[c] || c || 'var(--blue)';
 let svgIdPrefix = '';
 
 /* ---------- Theme ---------- */
-/* The look in use. Palettes, colors, glow and blur belong to a plan: without it Zelum wears its own look, and what the
-   person had chosen stays saved for when the plan is back. */
+/* The look in use. Palettes belong to one plan; colors of your own, glow and blur to another. Without the plan Zelum
+   wears its standard look, and what the person had chosen stays saved for when the plan is back. */
 function themeNow() {
-  const t = S.settings.theme || THEME_DEFAULTS;
-  return can('themes') ? t : { ...THEME_DEFAULTS, preset: FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset };
+  const t = S.settings.theme || THEME_DEFAULTS, preset = can('themes') || FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset;
+  return can('colors') ? { ...t, preset } : { ...THEME_DEFAULTS, preset };
 }
 function themeColors() {
   const t = themeNow();
@@ -82,15 +82,16 @@ function themeColors() {
 }
 function hexToRgb(h) { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function luminance(h) { return hexToRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); }
+/* A palette as CSS variables: every role, plus --on-… for text that stays readable on top of it */
+const themeVars = c => Object.entries(c).flatMap(([k, v]) => [[`--${k}`, v], [`--on-${k}`, luminance(v) > 0.42 ? '#0b0b0d' : '#ffffff']]);
+/* The round sample of a palette */
+const swatchBG = T => `radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})`;
 /* fade: true only for album-driven changes (music.js). Without it colors switch instantly, so start-up
    and dragging the Appearance sliders don't animate the styles of the whole page. */
 function applyTheme({ fade = false } = {}) {
   const t = themeNow(), c = themeColors(), root = document.documentElement.style, de = document.documentElement;
   if (fade) { de.classList.add('theme-fade'); clearTimeout(applyTheme._t); applyTheme._t = setTimeout(() => de.classList.remove('theme-fade'), 1400); }
-  for (const [k, v] of Object.entries(c)) {
-    root.setProperty(`--${k}`, v);
-    root.setProperty(`--on-${k}`, luminance(v) > 0.42 ? '#0b0b0d' : '#ffffff');   // readable text on that color
-  }
+  for (const [k, v] of themeVars(c)) root.setProperty(k, v);
   root.setProperty('--glow-o', String(t.glow ?? 0.55));
   root.setProperty('--blur-px', `${t.blur ?? 26}px`);
   // Browser tab / desktop icon follows the logo colors
@@ -368,7 +369,7 @@ function askConfirm(title, body, yesLabel, cb, danger = true) {
 function haptic(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
 /* Floating "+XP" that rises from where you tapped */
 let lastPointer = { x: innerWidth / 2, y: innerHeight / 2 };
-document.addEventListener('pointerdown', e => { lastPointer = { x: e.clientX, y: e.clientY }; if (typeof SFX !== 'undefined') SFX.unlock(); }, { passive: true, capture: true });
+document.addEventListener('pointerdown', e => { lastPointer = { x: e.clientX, y: e.clientY, t: Date.now() }; if (typeof SFX !== 'undefined') SFX.unlock(); }, { passive: true, capture: true });
 function xpFloat(amt) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const el = document.createElement('div');

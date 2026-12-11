@@ -195,10 +195,10 @@ function exGuideSheet(exId, grip, width, entry) {
     <div class="musc mt-s"><p class="tiny"><b>Primary:</b> ${m.prim.map(x => esc(MUSCLES[x] ? MUSCLES[x][0] : x)).join(', ') || '—'}</p>${m.sec.length ? `<p class="tiny muted"><b>Secondary:</b> ${m.sec.map(x => esc(MUSCLES[x] ? MUSCLES[x][0] : x)).join(', ')}</p>` : ''}
       ${(ex.needs || []).length ? `<p class="tiny muted"><b>Equipment:</b> ${ex.needs.map(n => EQUIP[n]).join(', ')}${hasKit(ex) ? '' : ' <span class="red-t">· not in your equipment</span>'}</p>` : ''}</div>
     ${steps.length ? `<h4 class="mt">How to do it</h4><ol class="how">${steps.map(s => `<li class="small">${esc(s)}</li>`).join('')}</ol>` : ''}
-    ${ex.how && ex.cue ? `<p class="small cue mt-s">💡 ${esc(ex.cue)}</p>` : ''}
+    ${ex.how && ex.cue ? `<p class="small cue mt-s">💡 <span>${esc(ex.cue)}</span></p>` : ''}
     ${tips ? `<ul class="guide-tips mt-s">${tips}</ul>` : ''}
     ${rg.lo ? `<div class="presc mt"><div><b>${sets}</b><span class="tiny muted">sets</span></div><div><b>${rg.lo}–${rg.hi}</b><span class="tiny muted">${ex.kind === 'hold' ? 'seconds' : 'reps'}</span></div><div><b>${rest >= 60 ? `${Math.floor(rest / 60)}:${pad(rest % 60)}` : rest + 's'}</b><span class="tiny muted">rest</span></div><div><b>${r.kg ? kgLabel(ex, r.kg) : gym ? '—' : 'BW'}</b><span class="tiny muted">${gym ? 'weight' : 'load'}</span></div></div>
-      <p class="tiny muted mt-s">For your goal (${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name.toLowerCase()}) and level.${ex.load && !gym ? ' Add weight with a backpack once the top of the range is easy.' : ''}</p>` : ''}
+      <p class="tiny muted mt-s">For your goal (${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name}) and level.${ex.load && !gym ? ' Add weight with a backpack once the top of the range is easy.' : ''}</p>` : ''}
     ${r.text ? `<p class="rec ${r.status} mt">${icon(r.status === 'load' ? 'plus' : r.status === 'levelup' ? 'up' : r.status === 'deload' || r.status === 'stall' ? 'moon' : 'target', 'xs')} ${esc(r.text)}</p>` : ''}
     ${r.why && r.why.length ? `<details class="whyd mt-s"><summary class="tiny">Why this target?</summary><ul>${r.why.map(w => `<li class="tiny muted">${esc(w)}</li>`).join('')}</ul></details>` : ''}
     ${series.length < 2 ? '' : can('records') ? `<h4 class="mt">Estimated 1-rep max</h4>${lineChart(series, { unit: ' kg', h: 120, color: 'var(--accent)' })}` : `<div class="mt">${lockRow('records')}</div>`}

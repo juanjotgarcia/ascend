@@ -289,7 +289,7 @@ function viewHabits() {
   ${quits.length ? `<h4 class="sec-h">${icon('shield', 'sm')} Breaking free</h4><div class="hlist">${quits.map(h => quitCard(h, i++)).join('')}</div>` : ''}
   ${rest.length ? `<details class="rest-list"><summary class="sec-h">${icon('moon', 'sm')} Not scheduled ${isToday ? 'today' : 'this day'} · ${rest.length}</summary><div class="hlist">${rest.map(h => habitRow(h, k, i++)).join('')}</div></details>` : ''}
   <button class="btn primary wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>
-  ${can('habits') ? '' : `<p class="tiny muted center-t mt-s">${habitRoom() ? `${activeHabits().length} of ${FREE_HABITS} habits on the Free plan` : `You're using your ${FREE_HABITS} Free habits. Basic has no limit; archiving one also makes room.`}</p>`}
+  ${can('habits') ? '' : `<p class="tiny muted center-t mt-s">${habitRoom() ? `${activeHabits().length} of ${FREE_HABITS} habits on the Free plan` : `You're using your ${FREE_HABITS} Free habits. ${PLAN_NAMES[FEATURES.habits.need]} has no limit; archiving one also makes room.`}</p>`}
   <div class="grid mt">
     ${card(`${cardHead('Consistency', '<span class="tiny muted">12 weeks</span>', 'calendar')}${heatmap(12, kk => dayCompletion(kk))}
       <p class="tiny muted mt-s">Each dot is a day — brighter means more habits done.</p>`, 'span2')}
