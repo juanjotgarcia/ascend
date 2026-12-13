@@ -1683,3 +1683,33 @@ button.nrow.lock { width: 100%; text-align: left; }
 /* Short phones: the headline gives way, the screen keeps its size */
 @media (max-height: 700px) { .sc-desc { display: none; } .sc-rail button { height: 34px; } .sc-pager, .sc-rail { margin-top: 10px; } .sc-hint { margin-top: 7px; } .sc-foot { margin-top: 7px; } }
 @media (prefers-reduced-motion: reduce) { .sc-text, .sc-phone, .sc-glow, .sc-table { transition: none !important; } .sc-tap { display: none; } }
+
+/* ---------- The opening (v1.21, js/entry.js): the Z, then light and content, then the menu, then Coach ----------
+   Only opacity and transform move, each element once. The Z is cut out of a plain box, so the light that crosses it is
+   one moving layer and nothing is redrawn. The Z is gone at 0.6 s; the screen comes in from 0.52 s (--entry-d). */
+@keyframes entryFade { from { opacity: 0; } }
+@keyframes entryRise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+@keyframes entryCoach { from { opacity: 0; transform: scale(.9); } }
+@keyframes entryRescue { to { opacity: 1; } }
+@keyframes entryGate { from, to { pointer-events: auto; } }
+@keyframes entryMark {
+  0% { opacity: 0; transform: scale(.97); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  33%, 72% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes entryHalo { 0%, 100% { opacity: 0; } 50%, 72% { opacity: 1; } }
+@keyframes entrySheen { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+/* Taps wait while the Z covers the screen, so nobody presses something they can't see */
+.entry-mark { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; animation: entryGate .52s; }
+.entry-mark > * { grid-area: 1 / 1; opacity: 0; }
+.entry-mark i { width: 200px; height: 200px; animation: entryHalo .6s ease-out; background: radial-gradient(closest-side, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02) 42%, transparent); }
+.entry-mark b { position: relative; width: 60px; height: 62px; background: rgba(255, 255, 255, .74); animation: entryMark .6s;
+  clip-path: path("M0 0H60V12H0Z M0 50H60V62H0Z M39.25 16.5H60L20.75 45.5H0Z"); }
+.entry-mark b::after { content: ""; position: absolute; inset: 0 -40px; transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(110deg, transparent 32%, #fff 50%, transparent 68%); animation: entrySheen .36s ease-in-out .12s; }
+.entry .bg { animation: entryFade .5s ease-out .4s backwards; }
+/* Nothing to show yet: no empty menu and no lone Coach button. If the scripts never start, all of it shows after 5 s. */
+.entry-wait #view, .entry-wait #nav, .entry-wait #fab { opacity: 0; pointer-events: none; animation: entryRescue .3s 5s forwards; }
+.entry-in #view { animation: entryFade .26s cubic-bezier(.2, .8, .2, 1) var(--entry-d, .52s) backwards; }
+.entry-in #nav { animation: entryRise .38s cubic-bezier(.2, .8, .2, 1) calc(var(--entry-d, .52s) + .07s) backwards; }
+.entry-in #fab { animation: entryCoach .34s cubic-bezier(.2, .8, .2, 1) calc(var(--entry-d, .52s) + .16s) backwards; }

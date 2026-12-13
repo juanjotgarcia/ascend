@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.21.0', date: '2026-12-13',
+    title: 'A calmer start',
+    intro: 'Opening Zelum now feels like one smooth movement: the Z for a moment, and then your day.',
+    items: [
+      ['new', 'A new opening', 'The Z appears, a soft light crosses it and your screen takes its place, all in about a second.'],
+      ['improved', 'Today is there sooner', 'When you come back during the day, Zelum shows your Today screen right away while the rest finishes loading.'],
+      ['improved', 'Your colors from the start', 'The background opens in your own palette instead of changing color halfway.'],
+      ['fixed', 'Nothing appears out of place', 'The Coach button and an empty menu no longer show up before your screen.'],
+    ],
+  },
+  {
     v: '1.20.0', date: '2026-12-11',
     title: 'See what each plan does',
     intro: 'The plans screen now has a full comparison: every Basic and Pro feature on a small live screen you can touch, with example data.',

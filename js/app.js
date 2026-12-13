@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -1009,7 +1009,7 @@ const ACT = {
   crashRetry: () => location.reload(),
   resetAll: () => askConfirm('Reset this device?', `All workouts, XP, habits and settings on this device will be erased.${Cloud.user ? ' You\'ll be signed out first, so your Google backup stays safe.' : ' Export a backup first if you want to keep them.'}`, 'Erase all', async () => {
     if (Cloud.user) await Cloud.signOut();
-    localStorage.removeItem(STORE_KEY); S = defaultState(); applyTheme(); Intro.reset(); route = 'today'; render(true);
+    localStorage.removeItem(STORE_KEY); S = defaultState(); applyTheme(); Intro.reset(); route = 'today'; render(true); Entry.save();
     Billing.refresh();   // a plan paid on Google Play isn't progress: it comes back by itself
   }),
 
@@ -1140,23 +1140,24 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { if (fuelDay > today()) fuelDay = today(); render(); Insights.maybeShow(); Promo.opened(); } });
 
 /* Boot */
+/* Safety net: never leave a blank screen — if nothing rendered, offer a reload.
+   First, so it also covers a failure in the lines below (the opening's note would look like a working screen: entry.js) */
+window.addEventListener('error', e => { window.__ledgerErr = String(e.message || e.error || 'error'); });
+setTimeout(() => {
+  const v = document.getElementById('view');
+  if (v && (!v.innerHTML.trim() || !Entry.ready) && !document.getElementById('intro')) Entry.release(), v.innerHTML = `<div class="handback-card glass" style="margin:30vh auto 0"><h2>Zelum couldn't start</h2><p class="muted small">${esc(window.__ledgerErr || 'Unknown error')}</p><button class="btn primary wide mt" onclick="location.reload()">Reload</button></div>`;
+}, 4000);
 load();
 applyTheme();
 try { Native.init(); } catch (e) { console.error("Native bridge failed — the app keeps working without it", e); }
 Billing.init();   // Google Play subscriptions (Android app with a RevenueCat key only)
-/* Safety net: never leave a blank screen — if nothing rendered, offer a reload */
-window.addEventListener('error', e => { window.__ledgerErr = String(e.message || e.error || 'error'); });
-setTimeout(() => {
-  const v = document.getElementById('view');
-  if (v && !v.innerHTML.trim() && !document.getElementById('intro')) v.innerHTML = `<div class="handback-card glass" style="margin:30vh auto 0"><h2>Zelum couldn't start</h2><p class="muted small">${esc(window.__ledgerErr || 'Unknown error')}</p><button class="btn primary wide mt" onclick="location.reload()">Reload</button></div>`;
-}, 4000);
 // Pieces that only depend on the saved state are remembered between renders (memoState in ui.js)
 Gfx.init();
 Motion.init();
 dayCompletion = memoState(dayCompletion);
 weeklyReview = memoState(weeklyReview);
 [route, settingsSec] = parseRoute((location.hash || '#today').slice(1));
-render(true);
+Entry.takeOver();   // the first render
 if (loadFailed) {   // store.js kept the unreadable save in RESCUE_KEY instead of starting over on top of it
   ErrLog.add(loadFailed, 'load');
   setTimeout(() => askConfirm('Your saved progress couldn\'t be opened', 'Nothing is lost: Zelum kept a copy on this device. Download it and keep it safe, then import it from Me → Settings → Your data. If you use Google sign-in, signing in restores your cloud backup.', 'Download the copy', () => ACT.exportSafety(), false), 800);

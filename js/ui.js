@@ -73,9 +73,10 @@ function themeNow() {
   const t = S.settings.theme || THEME_DEFAULTS, preset = can('themes') || FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset;
   return can('colors') ? { ...t, preset } : { ...THEME_DEFAULTS, preset };
 }
-function themeColors() {
+/* album: false leaves out the colors taken from the song that is playing */
+function themeColors(album = true) {
   const t = themeNow();
-  const music = typeof Music !== 'undefined' && Music.overlay && Music.on() ? Music.overlay : {};
+  const music = album && typeof Music !== 'undefined' && Music.overlay && Music.on() ? Music.overlay : {};
   // Album colors repaint the live workout bar too, except a color the person picked themselves
   const m = { ...music }; for (const k of ['workout', 'rest']) if (t.colors && t.colors[k]) delete m[k];
   return { ...THEMES.midnight.colors, ...(THEMES[t.preset] || {}).colors, ...(t.colors || {}), ...m };

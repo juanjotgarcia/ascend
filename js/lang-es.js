@@ -3343,4 +3343,16 @@ Object.assign(LANG_ES, {
   "The ready-made palettes are in Basic. Your own colors, the background glow, the glass blur and the colors from your music are in Pro.": "Las paletas listas están en Basic. Tus propios colores, el brillo del fondo, el desenfoque del vidrio y los colores de tu música están en Pro.",
   "Skill trees": "Árboles de habilidad",
   "The steps you haven't reached line up again, and the buttons of your current step fit on small phones.": "Los pasos que aún no alcanzas vuelven a estar alineados y los botones de tu paso actual caben en teléfonos pequeños.",
+
+/* ---------- The opening (v1.21.0) ---------- */
+  "A calmer start": "Un inicio más sereno",
+  "Opening Zelum now feels like one smooth movement: the Z for a moment, and then your day.": "Abrir Zelum ahora se siente como un solo movimiento suave: la Z por un instante y luego tu día.",
+  "A new opening": "Una nueva apertura",
+  "The Z appears, a soft light crosses it and your screen takes its place, all in about a second.": "La Z aparece, una luz suave la cruza y tu pantalla toma su lugar, todo en cerca de un segundo.",
+  "Today is there sooner": "Hoy aparece antes",
+  "When you come back during the day, Zelum shows your Today screen right away while the rest finishes loading.": "Cuando vuelves durante el día, Zelum te muestra tu pantalla Hoy enseguida mientras termina de cargar lo demás.",
+  "Your colors from the start": "Tus colores desde el inicio",
+  "The background opens in your own palette instead of changing color halfway.": "El fondo abre con tu propia paleta en vez de cambiar de color a mitad de camino.",
+  "Nothing appears out of place": "Nada aparece fuera de lugar",
+  "The Coach button and an empty menu no longer show up before your screen.": "El botón del Coach y un menú vacío ya no aparecen antes que tu pantalla.",
 });
