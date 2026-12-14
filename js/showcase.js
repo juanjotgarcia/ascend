@@ -283,10 +283,10 @@ const Showcase = {
 
   /* ---------- Drawing a screen with the example person ---------- */
   run(p, fn) {
-    const real = S, vars = demoVars(), ids = [shieldSeq, figSeq, svgIdPrefix], track = Music.track;
-    S = p.state; demoVars(p.g); shieldSeq = figSeq = 0; svgIdPrefix = 'd' + this.pages.indexOf(p) + '_'; Music.track = p.s.track ? p.s.track(p.v) : null;
+    const real = S, vars = demoVars(), ids = [figSeq, svgIdPrefix], track = Music.track;
+    S = p.state; demoVars(p.g); figSeq = 0; svgIdPrefix = 'd' + this.pages.indexOf(p) + '_'; Music.track = p.s.track ? p.s.track(p.v) : null;
     try { return fn(p.state); }
-    finally { p.g = demoVars(); S = real; demoVars(vars); [shieldSeq, figSeq, svgIdPrefix] = ids; Music.track = track; Insights._rk = null; }
+    finally { p.g = demoVars(); S = real; demoVars(vars); [figSeq, svgIdPrefix] = ids; Music.track = track; Insights._rk = null; }
   },
   fill(p) {
     if (!p || !p.s || p.up) return;

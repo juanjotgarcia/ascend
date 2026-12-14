@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.24.0';
+const VERSION = '1.27.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -21,7 +21,7 @@ let trainTab = 'workouts';
 
 /* ---------- XP hook (called by addXP) ---------- */
 function onXP(amt, why, newLevel) {
-  if (amt > 0) { xpToast(amt, why); xpFloat(amt); }
+  if (amt > 0) { xpToast(amt, why); xpFloat(amt); fx('.lvl', 'gain'); Helm.cheer(); }
   if (amt > 0 && /^Badge/.test(why)) setTimeout(() => SFX.play('badge'), 350);
   if (newLevel) pendingLevelUp = Math.max(pendingLevelUp, newLevel);
 }
@@ -32,14 +32,14 @@ function flushLevelUp() {
 }
 function showLevelUp(lvl) {
   const v = dailyLine('lvl' + lvl);
-  const ri = rankIndex(lvl), newRank = RANKS[ri].lvl === lvl;
+  const r = RANKS[rankIndex(lvl)], hi = helmIndex(lvl), h = HELMETS[hi], newRank = r.lvl === lvl, newHelm = h.lvl === lvl;
   openSheet(`<div class="levelup">
-    <p class="eyebrow gold">${newRank ? 'New rank unlocked' : 'Level up'}</p>
-    ${newRank ? `<div class="lu-shield">${shieldSVG(ri, 150)}</div><h2>${esc(RANKS[ri].title)}</h2><p class="gold small" style="margin:-8px 0 12px">${esc(RANKS[ri].shield)} · Level ${lvl}</p>`
+    <p class="eyebrow gold">${newRank ? 'New rank unlocked' : newHelm ? 'New helmet' : 'Level up'}</p>
+    ${newHelm ? `${placePic(hi, Helm.stage(hi, 'new', h.name))}<h2>${esc(newRank ? r.title : h.name)}</h2><p class="gold small" style="margin:-8px 0 12px">${newRank ? `${esc(h.name)} · ` : ''}Level ${lvl}</p>`
       : `<div class="lu-num">${lvl}</div><h2>${esc(titleFor(lvl))}</h2>`}
     ${lineHTML(v)}
     <button class="btn primary wide mt" data-act="closeSheet">Keep climbing</button></div>`, { cls: 'center' });
-  burst(innerWidth / 2, innerHeight / 2, 40); SFX.play('levelUp'); haptic([30, 40, 60]);
+  Helm.sync(); burst(innerWidth / 2, innerHeight / 2, 40); SFX.play('levelUp'); haptic([30, 40, 60]);
 }
 
 /* ---------- Navigation ---------- */
@@ -79,11 +79,11 @@ function paintView(v, key, html, fresh) {
   if (fresh || v.dataset.route !== key) { v.innerHTML = html; v.__html = html; } else morphHTML(v, html);
   if (v.dataset.route !== key) v.dataset.route = key;
 }
-/* The screen's SVG gradient ids restart from zero on every render, so an unchanged shield or figure keeps
+/* The screen's SVG gradient ids restart from zero on every render, so an unchanged figure keeps
    the same markup and the in-place update skips it. Sheets keep their own ids (no prefix), so no clashes. */
 function stableIds(fn) {
-  const saved = [shieldSeq, figSeq]; shieldSeq = figSeq = 0; svgIdPrefix = 'v';
-  try { return fn(); } finally { [shieldSeq, figSeq] = saved; svgIdPrefix = ''; }
+  const saved = figSeq; figSeq = 0; svgIdPrefix = 'v';
+  try { return fn(); } finally { figSeq = saved; svgIdPrefix = ''; }
 }
 /* A screen that throws shows a friendly card instead of freezing or going blank; the tab bar keeps working
    and the error is kept in ErrLog (ui.js). */
@@ -95,18 +95,20 @@ function crashHTML(e) {
 }
 function render(scrollTop = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
-  if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); return; }   // js/intro.js
+  if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); Helm.sync(); return; }   // js/intro.js
   app.classList.remove('onboarding'); Intro.hide();
   let html, key = route;
   try { html = stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]); }
   catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
   paintView(v, key, html, scrollTop);
+  Helm.sync();   // the moving helmet, on the screens that have a place for it (ranks.js, helm.js)
   renderNav();
   if (scrollTop) {
     window.scrollTo({ top: 0 });
+    PathView.sync(true);   // Path to King opens where you are
     v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
     clearTimeout(render._t); render._t = setTimeout(() => v.classList.remove('enter'), 1200);
-  }
+  } else PathView.sync();
   for (const [sel, cls] of fxQueue) document.querySelectorAll(sel).forEach(n => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); });
   fxQueue = [];
   countUps(scrollTop);
@@ -139,14 +141,13 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up'
    TODAY
    ===================================================================== */
 function viewToday() {
-  const li = levelInfo(), st = streak(), k = today();
-  const v = verseOfDay(), faithDone = !!S.claimed[`done:m:${k}:faith`];
+  const k = today(), v = verseOfDay(), faithDone = !!S.claimed[`done:m:${k}:faith`];
   return `
   <header class="page-head today-top">
     <div class="grow"><p class="eyebrow">${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1></div>
-    ${st > 1 ? `<span class="streak hot" aria-label="${st}-day streak">${flame()}<b>${st}</b></span>` : ''}
-    <button class="rank-btn" data-go="path" aria-label="Level ${li.lvl}, view path">${shieldSVG(rankIndex(li.lvl), 40)}</button>
+    ${fireButton()}${lookButton()}
   </header>
+  ${levelCard()}
   ${dayCard()}
   <div data-nowplaying>${nowPlayingHTML()}</div>
   ${insReadyCard()}
@@ -162,7 +163,6 @@ function viewToday() {
       ${faithDone ? '' : `<button class="btn soft wide mt" data-act="amen">${icon('heart', 'sm')} I've read & prayed — Amen</button>`}`, 'verse-card') : ''}
     ${insWeekCard()}
     ${missionsCard()}
-    ${rankCard()}
     ${lockedRows('missions', 'analytics')}
   </div>`;
 }
@@ -189,8 +189,8 @@ function questCard() {
     <div class="row gap mt wrap">${action}${gp.pct >= 1 ? `<button class="btn primary" data-act="completeGoal">${icon('trophy', 'sm')} Complete quest</button>` : '<button class="btn ghost" data-act="pickGoal">Change quest</button>'}</div>`, 'quest-card');
 }
 
-/* The day in one number (today's habits, plus the workout when no habit counts it), what that number means in one
-   sentence, and the one thing to do next. */
+/* How the day is going (today's habits, plus the workout when no habit counts it), said in one sentence, and the one
+   thing to do next. */
 function dayState() {
   const k = today(), due = buildDue(k), done = workoutsOn(k), train = isTrainingDay(k);
   const marks = due.map(h => habitDone(h, k));
@@ -201,7 +201,7 @@ function dayState() {
 function daySay(D, tpl) {
   if (S.active) return 'You\'re in the middle of a workout.';
   if (D.pct === 100) return 'Everything is done. Enjoy the rest of your day.';
-  if (D.done) return D.left === 1 ? 'You trained. One habit left for a perfect day.' : `You trained. ${D.left} habits left for a perfect day.`;
+  if (D.done) return '';   // the card already says it, with its numbers
   if (!D.train) return 'Rest day. Your muscles are catching up.';
   if (!S.workouts.length) return 'Your first workout. Go easy and log every set.';
   const last = S.workouts.findLast(w => w.tpl === tpl || (w.routine && 'r:' + w.routine === tpl));
@@ -226,24 +226,8 @@ function dayCard() {
       <ul class="day-ex">${ex.map(e => `<li>${esc(entryName(e))}</li>`).join('')}${w.entries.length > ex.length ? `<li>+${w.entries.length - ex.length}</li>` : ''}</ul>
       <button class="btn ${D.train ? 'primary' : 'soft'} wide mt" data-act="start" data-tpl="${tpl}">${icon('play', 'sm')} ${D.train ? `Start ${esc(T.name)}` : 'Train anyway'}</button></div>`;
   }
-  return `<section class="day glass">
-    <div class="day-top">
-      ${ring({ pct: D.pct / 100, size: 124, sw: 10, color: D.pct === 100 ? 'var(--success)' : 'var(--accent)', inner: `<b class="day-num"><span data-count="${D.pct}" data-ck="day">${D.pct}</span><small>%</small></b>` })}
-      <p class="day-say grow">${daySay(D, tpl)}</p>
-    </div>
-    ${next}
-  </section>`;
+  const say = daySay(D, tpl); return `<section class="day glass">${say ? `<p class="day-say">${say}</p>` : ''}${next}</section>`;
 }
-function rankCard() {
-  const li = levelInfo();
-  return card(`<div class="row center gap">
-      <button class="hero-shield" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 56)}</button>
-      <div class="grow"><p class="small muted">Level ${li.lvl} · ${esc(li.title)}</p><p class="xp-num"><b data-count="${li.into}" data-ck="xpinto">${fmtN(li.into)}</b> / ${fmtN(li.need)} XP</p></div>
-      <button class="link" data-go="path">Path to King ${icon('right', 'xs')}</button>
-    </div>
-    ${bar(li.pct, 'var(--xp)', 'xp-bar')}`);
-}
-
 /* What a finished workout means: the first one, a record, more than last time, or simply one more */
 function winSay(w, vol) {
   const n = S.workouts.length, prev = S.workouts.slice(0, -1).findLast(x => x.tpl === w.tpl && x.name === w.name);
@@ -288,13 +272,12 @@ function missionsCard() {
 /* Appearance: palettes (each with its plan under the name), glow, glass blur, every color role and music colors.
    Without the plan the controls show what they do and their label, and a tap explains the plan. */
 function appearanceHTML() {
-  const t = themeNow(), c = themeColors(), open = can('colors'), custom = Object.keys(t.colors || {}).length > 0;
+  const t = themeNow(), c = themeColors(), open = can('colors');
   const slider = (title, id, text, value, max, input) => `<div class="slider-row${open ? '' : ' off'}" ${open ? '' : 'data-act="openPlans" data-f="colors"'}><label><span>${title} ${lockTag('colors')}</span><span id="${id}">${text}</span></label>
       <input type="range" min="0" max="${max}" value="${value}" ${open ? `data-input="${input}"` : 'disabled'} aria-label="${title}"></div>`;
   const glow = Math.round((t.glow ?? .55) * 100), blur = t.blur ?? 26;
-  return `<div class="swatches">${Object.entries(THEMES).map(([id, T]) => `<button class="swatch ${t.preset === id && !custom ? 'on' : ''}" data-act="themePreset" data-v="${id}">
-      <span class="sw" style="background:${swatchBG(T)}"></span>${T.name}${FREE_THEMES.includes(id) ? '<span class="plan-tag mini">Free</span>' : planTag('themes')}</button>`).join('')}</div>
-    ${custom ? `<p class="tiny muted mt-s">Custom colors on top of ${esc(THEMES[t.preset].name)}. <button class="btn ghost xs" data-act="themeReset">Reset colors</button></p>` : ''}
+  return `${can('themes') ? '' : `<p class="tiny muted pal-note">${THEMES.midnight.name} is free. ${planTag('themes')} opens the rest.</p>`}<div class="pals wrap">${paletteCards()}</div>
+    ${hueRow()}
     ${slider('Background glow', 'glowVal', `${glow}%`, glow, 100, 'themeGlow')}
     ${slider('Glass blur', 'blurVal', `${blur}px`, blur, 50, 'themeBlur')}
     <h4 class="mt">${icon('palette', 'sm')} Colors</h4>
@@ -557,12 +540,12 @@ function viewMe() {
   return `${head('Me', 'Profile & progress', `<button class="round-btn glass" data-go="settings" aria-label="Settings">${icon('settings')}</button>`)}
   <section class="hero me-hero glass">
     <div class="row center gap">
-    <button class="hero-shield big" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 78)}</button>
+    <button class="me-pic" data-go="path" aria-label="View the path to King">${Helm.img(helmIndex(li.lvl), 96)}</button>
     <div class="grow"><h2>${esc(p.name || 'Athlete')}</h2><p class="gold small">Level ${li.lvl} · ${esc(li.title)}</p>
       <p class="tiny muted">${p.heightCm} cm · ${w ? w + ' kg' : 'weight not logged'} · ${p.discipline === 'gym' ? 'Gym' : 'Calisthenics'} · ${p.trainDays} days/week · ${{ gain: 'Lean gain', maintain: 'Maintain', cut: 'Fat loss' }[p.bodyGoal]}</p></div>
     <button class="icon-btn" data-act="editProfile" aria-label="Edit profile">${icon('edit', 'sm')}</button>
     </div>
-    <button class="btn soft wide mt" data-go="path">${icon('crown', 'sm')} Path to King · ${esc(RANKS[Math.min(RANKS.length - 1, rankIndex(li.lvl) + 1)].title)} next</button>
+    <button class="btn soft wide mt" data-go="path">${icon('crown', 'sm')} Path to King · ${esc(HELMETS[Math.min(HELMETS.length - 1, helmIndex(li.lvl) + 1)].name)} next</button>
   </section>
   ${card(planCardHTML(), 'plan-card-me')}
   ${accountCard()}
@@ -620,6 +603,7 @@ function settingsSection(id) {
         <label class="field"><span>Sound effects</span><select data-change="setting" data-k="sound"><option value="1" ${S.settings.sound ? 'selected' : ''}>On</option><option value="0" ${S.settings.sound ? '' : 'selected'}>Off</option></select></label>
         <label class="field"><span>Volume <em id="volVal">${Math.round((S.settings.volume ?? 0.7) * 100)}%</em></span><input type="range" min="0" max="100" value="${Math.round((S.settings.volume ?? 0.7) * 100)}" data-input="volume" data-change="volumeDone" aria-label="Volume"></label>
         <label class="field"><span>Graphics</span><select data-change="gfx">${[['auto', 'Auto'], ['full', 'Full glass'], ['smooth', 'Smooth (less blur)']].map(([v, l]) => `<option value="${v}" ${Gfx.pref() === v ? 'selected' : ''}>${l}${v === 'auto' ? ` · now ${Gfx.lite() ? 'Smooth' : 'Full'}` : ''}</option>`).join('')}</select></label>
+        <label class="field"><span>Helmet</span><select data-change="helmMode">${[['live', 'Moving'], ['still', 'Still picture (saves battery)']].map(([v, l]) => `<option value="${v}" ${Helm.mode() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${Native.isApp && Native.renderMode ? `<label class="field"><span>Drawing mode <em>(Android)</em></span><select data-change="rendering">${RENDER_MODES.map(([v, l]) => `<option value="${v}" ${Native.renderMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       </div>
       ${can('nutrition') ? '' : `<div class="mt-s">${lockRow('nutrition')}</div>`}
@@ -819,6 +803,7 @@ function startRest(sec) {
 function tick() {
   Plan.watch();
   quitTick();
+  Helm.tick();
   if (S.active) {
     const el = (Date.now() - S.active.start) / 1000;
     document.querySelectorAll('[data-elapsed]').forEach(n => setText(n, `${Math.floor(el / 60)}:${pad(Math.floor(el % 60))}`));
@@ -888,7 +873,7 @@ const ACT = {
 
   /* Habits */
   /* Appearance */
-  appearance: () => openSheet(`<div class="row between center"><h3 class="sheet-title">Appearance</h3><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button></div>
+  appearance: () => openSheet(`<div class="row between center"><h3 class="sheet-title">Appearance & music colors</h3><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button></div>
     <p class="small muted">Pick a palette, then fine-tune any color. Changes apply instantly.</p><div class="mt" id="appearanceBody">${appearanceHTML()}</div>`, { cls: 'tall' }),
   themePreset: d => { if (!THEMES[d.v] || (!FREE_THEMES.includes(d.v) && !requirePlan('themes'))) return; S.settings.theme.preset = d.v; if (can('colors')) S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
   themeReset: () => { S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); },
@@ -987,7 +972,7 @@ const ACT = {
     const ups = w.entries.filter(e => getEx(e.ex)?.fam).map(e => ({ e, r: recommend(entryKey(e)) })).filter(x => x.r.next && (x.r.status === 'levelup' || x.r.status === 'load'));
     const loads = w.entries.filter(e => isGym(getEx(e.ex))).map(e => ({ e, r: recommendGym(entryKey(e), { lo: e.lo, hi: e.hi, sets: e.sets.length }) })).filter(x => x.r.status === 'load');
     const big = vol.kg || vol.reps || vol.secs, ask = askReminders();
-    openSheet(`<div class="summary"><div class="win-shield">${shieldSVG(rankIndex(levelInfo().lvl), 72)}</div>
+    openSheet(`<div class="summary"><div class="win-pic">${Helm.img(helmIndex(levelInfo().lvl), 132)}</div>
       <div class="win-num" data-count="${big}" data-ck="win">${fmtN(big)}</div><p class="muted">${vol.kg ? 'kg lifted' : vol.reps ? 'reps' : 'seconds held'}</p>
       <h2 class="win-say">${winSay(w, vol)}</h2>
       <p class="win-meta"><span>${w.mins} min</span><span>${sets} sets</span><span class="gold">+${w.xp} XP</span></p>
@@ -997,7 +982,7 @@ const ACT = {
       ${skillHits.length ? `<h4 class="mt">${icon('star', 'sm gold')} Skill target hit</h4>${skillHits.map(h => `<div class="row center between up-row"><span class="small">${esc(SKILLS[h.skill].steps[h.step].name)}</span><button class="btn claim sm" data-act="openSkill" data-skill="${h.skill}">Unlock</button></div>`).join('')}` : ''}
       ${faithOn() ? lineHTML(v, 'mt') : ''}${ask}
       <button class="btn primary wide mt" data-act="closeSheet">${faithOn() ? 'Amen' : 'Done'}</button></div>`, { cls: 'center', onClose: flushLevelUp });
-    countMemo.win = 0; countUps();
+    countMemo.win = 0; countUps(); Helm.sync();
     burst(innerWidth / 2, innerHeight / 3, 30); SFX.play('complete'); if (w.prs.length) setTimeout(() => SFX.play('pr'), 700); haptic([30, 50, 30]);
   },
   famLevel: (d, el) => {
@@ -1100,11 +1085,15 @@ function addFoodItem(f, qty) {
   addXP(`meal:${fuelDay}:${foodMeal}`, 10, `${foodMeal} logged`);
   syncDailyXP(fuelDay); checkAchievements(); save(); render(); flushLevelUp();
 }
-function rerenderAppearance() { document.querySelectorAll('#appearanceBody').forEach(b => morphHTML(b, appearanceHTML())); }
+function rerenderAppearance() {
+  document.querySelectorAll('#appearanceBody').forEach(b => morphHTML(b, appearanceHTML()));
+  document.querySelectorAll('#musicBody').forEach(b => morphHTML(b, musicSettingsHTML(true)));
+}
 /* ---------- Change / input handlers ---------- */
 /* How Android draws the app's WebView (native side: MainActivity.applyRendering) */
 const RENDER_MODES = [['standard', 'Standard (default)'], ['layer', 'Layered'], ['software', 'Software (slowest, safest)']];
 const CHG = {
+  helmMode: el => { Helm.setMode(el.value); render(); toast(el.value === 'still' ? 'Helmet: still picture' : 'Helmet: moving'); },
   gfx: el => { Gfx.set(el.value); render(); toast(`Graphics: ${el.value === 'auto' ? 'Auto' : el.value === 'smooth' ? 'Smooth' : 'Full glass'}`); },
   rendering: el => Native.p.ledger.rendering({ mode: el.value }).then(r => { Native.renderMode = r.mode; toast(`Drawing mode: ${RENDER_MODES.find(m => m[0] === r.mode)?.[1] || r.mode}`); }).catch(() => toast('Update the Zelum app to change this')),
   setVal: el => { const s = S.active.entries[el.dataset.e].sets[el.dataset.s]; s[el.dataset.f] = Math.max(0, parseFloat(el.value) || 0); save(); },
@@ -1147,6 +1136,7 @@ const CHG = {
 const INP = {
   ...HABIT_INP,
   ...TRAIN_INP,
+  ...PALETTE_INP,
   goalForm: el => { ACT._goalDraft[el.name] = el.value; },
   foodSearch: el => {
     foodQuery = el.value;

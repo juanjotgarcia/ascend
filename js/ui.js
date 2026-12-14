@@ -63,7 +63,7 @@ const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="
 
 const COLORS = { blue: 'var(--blue)', teal: 'var(--teal)', orange: 'var(--orange)', pink: 'var(--pink)', purple: 'var(--purple)', green: 'var(--green)', yellow: 'var(--gold)', gold: 'var(--gold)', red: 'var(--red)' };
 const col = c => COLORS[c] || c || 'var(--blue)';
-/* Prefix for gradient ids inside generated SVGs (shields, exercise figures); see stableIds() in app.js */
+/* Prefix for gradient ids inside generated SVGs (exercise figures); see stableIds() in app.js */
 let svgIdPrefix = '';
 
 /* ---------- Theme ---------- */
@@ -85,7 +85,7 @@ function hexToRgb(h) { const n = parseInt(h.replace('#', ''), 16); return [(n >>
 function luminance(h) { return hexToRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); }
 /* A palette as CSS variables: every role, plus --on-… for text that stays readable on top of it */
 const themeVars = c => Object.entries(c).flatMap(([k, v]) => [[`--${k}`, v], [`--on-${k}`, luminance(v) > 0.42 ? '#0b0b0d' : '#ffffff']]);
-/* The round sample of a palette */
+/* The round sample of a palette (the plan comparison) */
 const swatchBG = T => `radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})`;
 /* fade: true only for album-driven changes (music.js). Without it colors switch instantly, so start-up
    and dragging the Appearance sliders don't animate the styles of the whole page. */
@@ -97,6 +97,7 @@ function applyTheme({ fade = false } = {}) {
   root.setProperty('--blur-px', `${t.blur ?? 26}px`);
   // Browser tab / desktop icon follows the logo colors
   const fav = document.querySelector('link[rel=icon]');
+  if (typeof Helm !== 'undefined') Helm.theme(c.accent);   // plumes, ribbons and cords
   if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(logoSVG({ mark: c.logo, bg: c.logoBg, size: 64, xmlns: true }));
 }
 
@@ -335,6 +336,7 @@ function morphChildren(from, to) {
 }
 function morphNode(a, b) {
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.hasAttribute('data-live') && b.hasAttribute('data-live')) return;   // a script draws in there (the helmet, the fire): not ours to patch
   delete a.__html;   // its contents change here, so its own skip-cache (morphHTML) no longer applies
   for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   for (let i = a.attributes.length - 1; i >= 0; i--) { const n = a.attributes[i].name; if (!b.hasAttribute(n)) a.removeAttribute(n); }

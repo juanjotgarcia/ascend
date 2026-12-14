@@ -146,7 +146,7 @@ const Motion = {
     // The tap target is either a glass row/card itself or a wide button filling most of one (habit rows).
     // Small buttons keep their own press (scale) and never light up the card around them.
     const hit = e.target.closest && e.target.closest('[data-act],[data-go]');
-    if (!hit || hit.matches('.btn,.icon-btn,.round-btn,.chip-btn,.switch,.swatch,.lvl-pill,#fab,select,input') || hit.offsetWidth < innerWidth * 0.45) return;
+    if (!hit || hit.matches('.btn,.icon-btn,.round-btn,.chip-btn,.switch,.pal,#fab,select,input') || hit.offsetWidth < innerWidth * 0.45) return;
     const el = hit.classList.contains('glass') || hit.classList.contains('srow') ? hit : hit.closest('.glass');
     if (!el || el.closest('#nav') || el.offsetHeight > innerHeight * 0.4 || hit.offsetWidth < el.offsetWidth * 0.5) return;
     this.pel = el;

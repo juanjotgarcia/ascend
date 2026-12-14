@@ -67,6 +67,8 @@ const Entry = {
       t.innerHTML = document.getElementById('view').innerHTML;
       const song = t.content.querySelector('[data-nowplaying]');
       if (song) song.textContent = '';   // the song will be another one, or none
+      t.content.querySelectorAll('.helm-stage canvas, .fire canvas').forEach(n => n.remove());   // what moves can't be saved: its picture stays
+      t.content.querySelectorAll('.helm-stage, .fire').forEach(n => n.classList.remove('live'));
       localStorage.setItem(this.KEY, JSON.stringify({ day: this.day(), lang: this.lang, lite: root.classList.contains('gfx-lite'),
         vars: [...themeVars(themeColors(false)), ...['--glow-o', '--blur-px'].map(k => [k, root.style.getPropertyValue(k)])],
         view: t.innerHTML, nav: nav.innerHTML, navStyle: nav.style.cssText }));

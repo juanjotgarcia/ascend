@@ -10,6 +10,20 @@
 
 const RELEASES = [
   {
+    v: '1.27.0', date: '2026-12-14',
+    title: 'Thirty helmets to earn',
+    intro: 'The shields are gone. Your level is now a 3D helmet that moves, from a straw hat to a diamond helmet that flies.',
+    items: [
+      ['new', 'Your helmet on Today', 'Tap it and it spins, drag it to turn it. Your level and the way to the next one are right under it. Your XP and levels stay as they were.'],
+      ['new', 'A real Path to King', 'A road you climb from the bottom. Thirty helmets, each in its own place: a castle, a volcano, a Viking ship, the moon. Tap any of them to see it move, also the ones you still have to earn.'],
+      ['new', 'A fire for your streak', 'It starts small and yellow, and grows and changes color every day you show up. After a year it has every color. Tap it to see what comes next.'],
+      ['new', 'Three new palettes', 'Aurora, Glacier and Dune. The round button at the top of Today opens every palette and the colors from your music.'],
+      ['new', 'One color, a whole palette', 'Slide to a color you like and Zelum builds a palette around it that stays easy to read. In Pro.'],
+      ['improved', 'Colors from any music app', 'Spotify, YouTube Music, Apple Music, Deezer: in the Android app Zelum takes the colors of whatever is playing.'],
+      ['improved', 'Light on every phone', 'Only the helmet you are looking at moves, and it adapts to your phone by itself. Settings → Training & app → Helmet makes it a still picture.'],
+    ],
+  },
+  {
     v: '1.24.0', date: '2026-12-14',
     title: 'Glass where you touch',
     intro: 'The menu, the workout bar and some buttons are now panes of dark glass: what is behind them shows through, softly blurred.',

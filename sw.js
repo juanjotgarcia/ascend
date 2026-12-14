@@ -1,10 +1,11 @@
 /* Zelum service worker — caches the app shell so it works fully offline. Bump CACHE when files change
    (updates also arrive without a bump: see refreshShell). */
-const CACHE = 'ledger-v1.24.0';
+const CACHE = 'ledger-v1.27.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
-  './js/entry.js', './js/i18n.js', './js/lang-es.js', './js/data.js', './js/gym.js', './js/store.js', './js/engine.js', './js/coach.js', './js/ui.js', './js/sfx.js', './js/firebase-config.js', './js/cloud.js', './js/habits.js', './js/habitviz.js', './js/ranks.js', './js/spotify-config.js', './js/music.js', './js/notify.js', './js/native.js', './js/billing-config.js', './js/plans.js', './js/whatsnew.js', './js/figures.js', './js/gymui.js', './js/insights.js', './js/showcase.js', './js/motion.js', './js/intro.js', './js/app.js', './auth.html',
+  './js/entry.js', './js/i18n.js', './js/lang-es.js', './js/data.js', './js/gym.js', './js/store.js', './js/engine.js', './js/coach.js', './js/ui.js', './js/sfx.js', './js/firebase-config.js', './js/cloud.js', './js/habits.js', './js/habitviz.js', './js/helm3d.js', './js/helmets.js', './js/helm.js', './js/ranks.js', './js/palettes.js', './js/spotify-config.js', './js/music.js', './js/notify.js', './js/native.js', './js/billing-config.js', './js/plans.js', './js/whatsnew.js', './js/figures.js', './js/gymui.js', './js/insights.js', './js/showcase.js', './js/motion.js', './js/intro.js', './js/app.js', './auth.html',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/badge-96.png',
+  './icons/helmets/0.webp', './icons/helmets/1.webp', './icons/helmets/2.webp', './icons/helmets/3.webp', './icons/helmets/4.webp', './icons/helmets/5.webp', './icons/helmets/6.webp', './icons/helmets/7.webp', './icons/helmets/8.webp', './icons/helmets/9.webp', './icons/helmets/10.webp', './icons/helmets/11.webp', './icons/helmets/12.webp', './icons/helmets/13.webp', './icons/helmets/14.webp', './icons/helmets/15.webp', './icons/helmets/16.webp', './icons/helmets/17.webp', './icons/helmets/18.webp', './icons/helmets/19.webp', './icons/helmets/20.webp', './icons/helmets/21.webp', './icons/helmets/22.webp', './icons/helmets/23.webp', './icons/helmets/24.webp', './icons/helmets/25.webp', './icons/helmets/26.webp', './icons/helmets/27.webp', './icons/helmets/28.webp', './icons/helmets/29.webp',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

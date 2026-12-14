@@ -400,8 +400,8 @@ function zHowVisual(i) {
     const names = Array.from({ length: 7 }, (_, k) => { const d = new Date(mon); d.setDate(1 + k); return d.toLocaleDateString(LOCALE, { weekday: 'narrow' }).toUpperCase(); });
     return `<div class="z-card z-week">${names.map((d, k) => `<div style="--i:${k}"><small>${d}</small><span class="${pat[k] ? 't' : ''}">${pat[k] ? '●' : '–'}</span></div>`).join('')}</div>`;
   }
-  if (i === 1) return `<div class="z-card z-xp"><div class="z-row">${shieldSVG(0, 54)}
-      <div><b>${RANKS[0].title}</b><small>Level 3 · 720 / 1,000 XP</small></div></div>
+  if (i === 1) return `<div class="z-card z-xp"><div class="z-row">${Helm.img(2, 84)}
+      <div><b>${RANKS[1].title}</b><small>Level 3 · 720 / 1,000 XP</small></div></div>
       <div class="z-xpbar"><i></i></div>
       <div class="z-chips"><span class="gold" style="--i:0">+40 XP</span><span class="fire" style="--i:1">🔥 5-day streak</span><span style="--i:2">✓ Habit done</span></div></div>`;
   return `<div class="z-chat"><div class="z-bub me" style="animation-delay:.15s">What should I train today?</div>

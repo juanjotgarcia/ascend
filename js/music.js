@@ -30,8 +30,14 @@ const Music = {
   phone: { supported: null, access: false, art: {} },   // supported: null = not checked yet, false = web or an older APK
 
   cfg() { return S && S.settings ? S.settings.music : null; },   // null before the state has loaded
-  /* The source actually used: "This phone" only exists in the Android app, so the web falls back to Last.fm */
-  src() { const s = (this.cfg() || {}).source; return s === 'phone' && !Native.isApp ? 'lastfm' : s; },
+  /* The source actually used. The Android app follows any player, also for people who once chose Spotify (its own connection
+     is only for an APK too old to hear the phone). A browser can't see other apps, so the web goes through Last.fm, or
+     through Spotify for the few who connected it. */
+  src() {
+    const s = (this.cfg() || {}).source, sp = s === 'spotify' && !!this.sp();
+    if (Native.isApp) return s === 'lastfm' ? s : sp && this.phone.supported === false ? 'spotify' : 'phone';
+    return sp ? 'spotify' : 'lastfm';
+  },
   on() { return !!(this.cfg() && this.cfg().enabled && can('music')); },   // the switch stays as the person left it; the plan decides if it counts
   ready() {
     const c = this.cfg(), s = this.src();
@@ -66,6 +72,7 @@ const Music = {
         const changed = t.id !== this.lastId || (t.artSmall || '') !== this.lastArt;   // a cover can arrive after its title
         this.track = t; this.lastId = t.id; this.lastArt = t.artSmall || ''; this.setStatus('playing');
         if (changed) await this.recolor(t);
+        else if (!t.artSmall) this.clear();   // this player gives no cover: your own colors, not the last song's
         renderNowPlaying();
       } else if (++this.misses >= 2) {           // nothing playing for a little while: fade back
         this.track = null; this.lastId = ''; this.lastArt = ''; this.setStatus('idle'); this.clear(); renderNowPlaying();
@@ -284,8 +291,8 @@ function musicStatusText() {
 function musicSettingsHTML() {
   if (!can('music')) return `<h4 class="mt">${icon('sun', 'sm')} Colors from my music</h4>${lockRow('music')}`;
   const c = S.settings.music, sp = Music.sp(), src = Music.src(), ph = Music.phone;
-  // Spotify lets a solo developer's app serve only 5 allowlisted accounts, so it is offered only to people already using it
-  const sources = [...(Native.isApp ? [['phone', 'Any app']] : []), ['lastfm', 'Last.fm'], ...(c.source === 'spotify' || sp ? [['spotify', 'Spotify']] : [])];
+  // Spotify lets a solo developer's app serve only 5 allowlisted accounts, so it only shows for people already connected
+  const sources = [...(Native.isApp ? [['phone', 'Any app']] : []), ['lastfm', 'Last.fm'], ...(sp && (!Native.isApp || ph.supported === false) ? [['spotify', 'Spotify']] : [])];
   const phoneHTML = () => {
     if (ph.supported === false) return Native.store ? `<p class="tiny muted mt-s">Update Zelum from Google Play to use this.</p>` : `<p class="tiny muted mt-s">This works in the newest Zelum app. Install it over this one; your progress stays.</p>
       <a class="btn soft wide mt-s" href="${APK_URL}" target="_blank" rel="noopener">${icon('download', 'sm')} Get the newest Zelum app</a>`;
@@ -304,7 +311,7 @@ function musicSettingsHTML() {
     ${src === 'phone' ? phoneHTML() : src === 'spotify' ? (SPOTIFY_CLIENT_ID
       ? `<p class="tiny muted mt-s">Zelum doesn't play music: it follows what's playing in the Spotify app. Spotify only allows accounts the Zelum owner has added (Spotify Developer Dashboard → User Management, up to 5 people), and the owner needs Premium.${Native.isApp ? ' “Any app” has no such limit.' : ''}</p>${sp ? `<button class="btn ghost wide mt-s" data-act="spotifyOff">Disconnect Spotify</button>` : `<button class="btn spotify wide mt-s" data-act="spotifyOn">${icon('play', 'sm')} Connect Spotify</button>`}`
       : `<p class="tiny muted mt-s">Spotify needs a one-time developer setup (and Premium). Ask Claude to finish it, or use Last.fm for free.</p>`)
-      : `<p class="tiny muted mt-s">Connect Spotify to Last.fm once (last.fm → Settings → Applications → Spotify). On Android, a free scrobbler app adds YouTube Music, Apple Music and others.</p>
+      : `${Native.isApp ? '' : '<p class="tiny muted mt-s">In the Zelum app for Android this works with any music app, no account needed. A browser can\'t see other apps, so here it goes through Last.fm.</p>'}<p class="tiny muted mt-s">Connect Spotify to Last.fm once (last.fm → Settings → Applications → Spotify). On Android, a free scrobbler app adds YouTube Music, Apple Music and others.</p>
       <div class="form-grid mt-s">
         <label class="field"><span>Last.fm username</span><input class="inp" id="lfUser" value="${esc(c.lfUser)}" autocomplete="off" autocapitalize="off"></label>
         <label class="field"><span>API key</span><input class="inp" id="lfKey" value="${esc(c.lfKey)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>

@@ -36,7 +36,7 @@ const FEATURES = {
   progressions: { need: 'basic', name: 'Progressions',      desc: 'The ladder of every movement, your step on it and when to level up', icon: 'mountain' },
   routines:     { need: 'basic', name: 'Custom routines',   desc: 'Build and edit your own routines: sets, rep ranges, rest, order', icon: 'edit' },
   plan:         { need: 'basic', name: 'Plan rebuilds',     desc: 'Rebuild your gym plan from your split, equipment and favorites any time', icon: 'refresh' },
-  themes:       { need: 'basic', name: 'Palettes',          desc: 'Every ready-made look: Ember, Ocean, Forest, Rose, Royal and Graphite', icon: 'palette' },
+  themes:       { need: 'basic', name: 'Palettes',          desc: 'Ten ready-made looks, from Ember and Aurora to Graphite', icon: 'palette' },
   analytics:    { need: 'pro',   name: 'Training analytics', desc: 'Your day, week, month and year: scores, charts, comparisons and reviews', icon: 'chart' },
   coach:        { need: 'pro',   name: 'Coach analysis',    desc: 'Stalls, weekly sets per muscle, balance, fatigue and deload timing', icon: 'chat' },
   weekly:       { need: 'pro',   name: 'Weekly coach',      desc: 'This week against the last one and the next move for each exercise', icon: 'calendar' },
@@ -72,7 +72,7 @@ const PLAN_GATES = {
     music: ['musicToggle', 'musicSource', 'musicAccess', 'spotifyOn', 'lastfmSave'],
   },
   change: { routines: ['exToRoutine'], analytics: ['reviewDay'], colors: ['themeColorDone'] },
-  input: { colors: ['themeColor', 'themeGlow', 'themeBlur'] },
+  input: { colors: ['themeColor', 'themeHue', 'themeGlow', 'themeBlur'] },
 };
 // Shown only until Google Play's real, local prices load (or on the website)
 const PRICE_HINT = { basic_monthly: 'US$2.99', basic_annual: 'US$19.99', pro_monthly: 'US$4.99', pro_annual: 'US$34.99', lifetime: 'US$69.99' };
