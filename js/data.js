@@ -322,10 +322,9 @@ const HABIT_CATS = {
 
 /* ---------- Themes (every role is user-editable in Me → Appearance) ---------- */
 const THEME_ROLES = [
-  ['accent',  'Accent',            'Buttons, tabs, highlights'],
-  ['accent2', 'Accent blend',      'Second color in gradients'],
+  ['accent',  'Accent',            'Rings, tabs, links'],
+  ['accent2', 'Accent blend',      'Shading of the exercise figures'],
   ['glow1',   'Background glow',   'Light at the top of the screen'],
-  ['glow2',   'Second glow',       'Light at the bottom'],
   ['xp',      'XP & rewards',      'Levels, missions, Main Quest'],
   ['streak',  'Streak flames',     'Fire and streak counters'],
   ['success', 'Completed',         'Checks, done habits, PRs'],

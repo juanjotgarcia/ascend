@@ -86,9 +86,9 @@ function shieldSVG(tier, size = 64, locked = false) {
   }
   if (t.emblem) {
     const s = 0.15, tx = 60 - 256 * s, ty = 68 - 256 * s, fill = t.emblem === 'white' ? '#ffffff' : f(t.emblem);
-    g += `<g transform="translate(${tx} ${ty}) scale(${s})">`
-      + `<g fill="#000" opacity=".28" transform="translate(14 18)"><rect x="204" y="80" width="44" height="352"/><rect x="134" y="150" width="184" height="44"/><rect x="204" y="388" width="174" height="44"/></g>`
-      + `<g fill="${fill}"><rect x="204" y="80" width="44" height="352"/><rect x="134" y="150" width="184" height="44"/><rect x="204" y="388" width="174" height="44"/></g></g>`;
+    // The Z; in Faith mode the original mark, a cross
+    const mark = faithOn() ? 'M204 80H248V432H204Z M134 150H318V194H134Z M204 388H378V432H204Z' : LOGO_PATH, sc = faithOn() ? '' : 'translate(-64 -64) scale(1.25)';
+    g += `<g transform="translate(${tx} ${ty}) scale(${s})"><path transform="translate(14 18) ${sc}" fill="#000" opacity=".28" d="${mark}"/><path transform="${sc}" fill="${fill}" d="${mark}"/></g>`;
   }
   if (t.gems) {
     const spots = [[34, 34], [86, 34], [60, 112]];

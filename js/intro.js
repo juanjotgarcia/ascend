@@ -192,7 +192,7 @@ const Z_SCREENS = [
       return `<div class="z-lang" role="group" aria-label="Language">${[['en', 'EN'], ['es', 'ES']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" data-z="lang" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="z-welcome">${logoSVG({ size: 108, cls: 'z-logo' })}<div class="z-kicker">WELCOME TO</div><h1 class="z-brand">ZELUM</h1><p class="z-tag">Train smarter. Every rep counts.</p></div>
       <div class="z-foot">
-        <div class="z-slider idle"><div class="z-signs z-minus"></div><div class="z-fill"><div class="z-signs"></div></div><div class="z-label">Slide to begin</div><div class="z-pct">0%</div>
+        <div class="z-slider idle"><div class="z-fill"></div><div class="z-label">Slide to begin</div><div class="z-pct">0%</div>
           <button class="z-thumb" aria-label="Slide to begin"><span class="z-go">${Z_IC.chevrons}</span><span class="z-ok">${Z_IC.check}</span></button></div>
         ${Cloud.enabled() ? `<button class="z-restore" data-z="restore">Already use Zelum? <b>Restore with Google</b></button>` : ''}
       </div>`; }, mount: zSlider },
@@ -283,7 +283,7 @@ const Z_SCREENS = [
 
   { id: 'building', bar: false, auto: true, html() {
       return `<div class="z-building">
-      <div class="z-ring"><svg viewBox="0 0 100 100"><defs><linearGradient id="zrg"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent2)"/></linearGradient></defs>
+      <div class="z-ring"><svg viewBox="0 0 100 100"><defs><linearGradient id="zrg"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
         <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="7"/>
         <circle class="z-arc" cx="50" cy="50" r="44" fill="none" stroke="url(#zrg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg><div class="z-pctbig">0%</div></div>
       <h2>Building your plan, ${this.nm()}…</h2>
@@ -381,7 +381,7 @@ function zChart(gym) {
   });
   const lx = x0 + 5 * (bw + gap) + 4, ld = .35 + 5 * .22;
   return `<svg class="z-chart" viewBox="0 0 ${W} ${H + 10}" role="img" aria-label="Progressive overload">
-    <defs><linearGradient id="zcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent-hi)"/><stop offset="1" stop-color="var(--accent2)" stop-opacity=".55"/></linearGradient></defs>
+    <defs><linearGradient id="zcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>
     <text x="${x0}" y="14" font-size="12" font-weight="700" fill="rgba(235,235,245,.6)">${ex}</text>
     <line x1="${x0}" y1="${base}" x2="${W - 4}" y2="${base}" stroke="rgba(255,255,255,.12)"/>${bars}
     <g class="z-lbl" style="animation-delay:${ld}s">

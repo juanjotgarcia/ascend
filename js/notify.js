@@ -264,22 +264,38 @@ function remindersFor(k) {
     const v = verseOfDay(k); out.push({ key: 'verse', at: toMin(n.verse.time), title: `Verse of the day · ${v.ref}`, body: v.text.length > 110 ? v.text.slice(0, 108) + '…' : v.text, ic: 'cross', tone: 'faith', to: 'today' });
   }
   if (n.workout.on && isTrainingDay(k) && !workoutsOn(k).length && !(isToday && S.active)) {
-    const T = tplInfo(nextTemplate());
-    out.push({ key: 'workout', at: toMin(n.workout.time), title: `Time to train · ${T.name}`, body: `${T.desc}. Your targets are ready — beat last time.`, ic: 'bolt', tone: 'accent', to: 'train' });
+    const tpl = nextTemplate();
+    out.push({ key: 'workout', at: toMin(n.workout.time), title: `Today: ${tplInfo(tpl).name}`, body: trainNudge(tpl), ic: 'bolt', tone: 'accent', to: 'train' });
   }
   if (n.water.on && can('nutrition')) {
     const t = targets(k), from = toMin(n.water.from), to = toMin(n.water.to), step = Math.max(30, n.water.every * 60);
     for (let m = from + step; m <= to; m += step) {
       const due = t.water * (m - from) / Math.max(1, to - from), have = dayTotals(k).water;
-      if (!isToday || have < due * 0.85) out.push({ key: `water${m}`, at: m, title: 'Time for water', body: `${fmtL(have)} of ${fmtL(t.water)} so far. One glass now keeps you on track.`, ic: 'drop', tone: 'water', to: 'habits' });
+      if (!isToday || have < due * 0.85) out.push({ key: `water${m}`, at: m, title: 'A glass of water?', body: `${fmtL(have)} of ${fmtL(t.water)} so far. One glass now keeps you on track.`, ic: 'drop', tone: 'water', to: 'habits' });
     }
   }
   if (n.habits) for (const h of activeHabits()) {
     if (!h.remind || !isDue(h, k) || h.type === 'quit' || habitDone(h, k)) continue;
-    const st = habitStreak(h);
-    out.push({ key: `h:${h.id}`, at: toMin(h.remind), title: h.name, body: st ? `Keep your ${st}-${streakUnit(h)} streak alive.` : (h.why || 'A small step today.'), ic: h.icon || 'check', tone: habitColor(h), to: 'habits' });
+    const st = isToday && streakUnit(h) === 'day' ? habitStreak(h) : 0;   // a streak is only known today
+    out.push({ key: `h:${h.id}`, at: toMin(h.remind), title: h.name, body: st > 1 ? `${st} days in a row. Make it ${st + 1}.` : (h.why || 'Two minutes is enough to start.'), ic: h.icon || 'check', tone: habitColor(h), to: 'habits' });
   }
   return out;
+}
+/* One exercise, what it was last time and what to aim for: a number to beat says more than "time to train" */
+function trainNudge(tpl) {
+  for (const e of buildWorkout(tpl).entries) {
+    const last = lastPerformance(entryKey(e)), ex = getEx(e.ex), s = e.sets[0]; if (!last || !s) continue;
+    const top = last.sets.reduce((a, b) => ((b.kg || 0) - (a.kg || 0) || b.v - a.v) > 0 ? b : a);   // heaviest, then most reps
+    const say = x => `${x.v}${unitOf(ex) || ' reps'}${x.kg ? ` · ${kgLabel(ex, x.kg)}` : ''}`;
+    return `${entryName(e)}: ${say(top)} last time. Today's target: ${say({ v: s.t, kg: s.kg })}.`;
+  }
+  return 'Your first one. Go easy and log every set.';
+}
+/* The only message after days away. The Android app plans it 4 days ahead and moves it every time Zelum opens. */
+function comebackReminder() {
+  const n = S.settings.notif;
+  if (!n || !n.enabled || !n.workout.on || S.active) return null;
+  return { key: 'back', at: toMin(n.workout.time), title: 'It\'s been a few days', body: `${tplInfo(nextTemplate()).name} is still here when you are. One set counts.`, to: 'train' };
 }
 function firedToday() { try { const f = JSON.parse(localStorage.getItem('ledger.fired') || '{}'); return f.day === today() ? f : { day: today(), keys: [] }; } catch (e) { return { day: today(), keys: [] }; } }
 let lastReminderCheck = 0;
@@ -330,6 +346,13 @@ const NOTIF_ACT = {
     else if (d.k === 'habits') n.habits = !n.habits;
     else n[d.k].on = !n[d.k].on;
     save(); render(); SFX.play('tap');
+  },
+  /* From the finished-workout screen: training days only. Water and the rest stay off until someone turns them on. */
+  remindMe: async (d, el) => {
+    if (!(await askNotifPermission())) return toast('Allow notifications for Zelum in your phone settings');
+    const n = S.settings.notif; n.enabled = true; n.workout.on = true; n.water.on = false; n.verse.on = false;
+    save(); SFX.play('toggleOn');
+    const box = el.closest('.win-ask'); if (box) box.innerHTML = `<p class="small">${icon('check', 'sm')} <span>Done. See you on your next training day.</span></p>`;
   },
   notifExact: () => { SFX.play('tap'); return Native.allowExact(); },
   notifTest: async () => {

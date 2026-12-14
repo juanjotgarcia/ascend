@@ -19,7 +19,6 @@ function trainHero() {
   const gym = gymMode(), rec = nextTemplate(), T = tplInfo(rec);
   const wk = weekKey(), weekN = S.workouts.filter(w => w.date >= wk).length, doneToday = workoutsOn(today()).length;
   return `<section class="hero train-hero glass">
-    <div class="hero-art">${icon(gym ? 'dumbbell' : 'train')}</div>
     <div class="row between center wrap gap-s"><p class="eyebrow">${isDeload() ? 'Deload week' : isTrainingDay() ? 'Training day' : 'Rest day — optional'}</p>
       <div class="seg sm disc-seg" role="tablist" aria-label="Training discipline">
         <button class="${gym ? '' : 'on'}" data-act="setDisc" data-v="cal">${icon('train', 'xs')} Calisthenics</button>
@@ -28,7 +27,7 @@ function trainHero() {
       ${ring({ pct: weekN / S.profile.trainDays, size: 96, sw: 9, color: 'var(--accent)', inner: `<b class="big">${weekN}<small>/${S.profile.trainDays}</small></b><span class="tiny muted">this week</span>` })}
       <div class="grow"><h1 class="hero-title">${doneToday ? 'Trained today' : esc(T.name)}</h1><p class="muted small">${doneToday ? (gym ? 'Recover well — protein, water, sleep.' : 'Recover well — or add a skill session.') : esc(T.desc) + ' · next in your rotation'}</p>
         <div class="row gap-s mt-s wrap">${doneToday ? '' : `<button class="btn primary" data-act="start" data-tpl="${rec}">${icon('play', 'sm')} Start</button>`}
-        <button class="btn soft" data-act="trainSetup">${icon('settings', 'sm')} Setup</button></div></div>
+        <button class="btn soft icon" data-act="trainSetup" aria-label="Training setup">${icon('settings', 'sm')}</button></div></div>
     </div>
   </section>`;
 }

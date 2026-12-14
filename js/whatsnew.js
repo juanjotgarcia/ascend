@@ -10,6 +10,40 @@
 
 const RELEASES = [
   {
+    v: '1.24.0', date: '2026-12-14',
+    title: 'Glass where you touch',
+    intro: 'The menu, the workout bar and some buttons are now panes of dark glass: what is behind them shows through, softly blurred.',
+    items: [
+      ['new', 'A glass menu', 'The color of your screen comes through it, and a light in your palette marks where you are.'],
+      ['new', 'A glass workout bar', 'It glows green while you train and changes color while you rest.'],
+      ['improved', 'Easy to read, also on slower phones', 'The glass darkens what is behind your text. On slower phones Zelum keeps the look without the blur.'],
+    ],
+  },
+  {
+    v: '1.23.0', date: '2026-12-14',
+    title: 'See every habit',
+    intro: 'Each habit now opens with a map of your year, its trend and the days you do it best, with the numbers explained in one sentence.',
+    items: [
+      ['new', 'A map of your year', 'One square per day: the stronger the color, the more you did. Tap any day, or switch to Month.'],
+      ['new', 'Trend and weekly rhythm', 'Touch the line to read any week or month, and see which day is your best and which is the hardest. In Basic.'],
+      ['new', 'Habit by habit, at a glance', 'The Habits screen shows the last five weeks of each habit side by side. Tap one to open it.'],
+      ['improved', 'Jump between habits', 'The icons at the top of a habit take you to the next one without closing it.'],
+    ],
+  },
+  {
+    v: '1.22.0', date: '2026-12-14',
+    title: 'One number, one next step',
+    intro: 'Zelum is calmer: mostly black and white, with color only where it tells you something. Each screen starts with the number that matters and what it means.',
+    items: [
+      ['new', 'Today starts with today', 'Your day in one number, what it means, and your workout with its Start button right below.'],
+      ['improved', 'A quieter look', 'Flat cards, white buttons and one accent. Your palette is still yours: it colors your rings, tabs and links.'],
+      ['improved', 'Coach Caleb never in the way', 'The Coach button now sits next to the menu, so it no longer covers your habits.'],
+      ['improved', 'Reminders with your numbers', 'They tell you what you did last time and what to aim for today. Zelum offers to turn them on after a workout.'],
+      ['fixed', 'The right next workout', 'If you swap the day Zelum suggests, the one you skipped comes next instead of repeating the one you just did.'],
+      ['fixed', 'Small things', 'Coach Caleb no longer suggests a question he can\'t answer, and the calorie mission counts calories, not liters.'],
+    ],
+  },
+  {
     v: '1.21.0', date: '2026-12-13',
     title: 'A calmer start',
     intro: 'Opening Zelum now feels like one smooth movement: the Z for a moment, and then your day.',

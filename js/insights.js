@@ -75,6 +75,7 @@ function insScore(p) {
 }
 const insGrade = s => s == null ? 'No data yet' : s >= 85 ? 'Outstanding' : s >= 70 ? 'Strong' : s >= 50 ? 'Steady' : s >= 30 ? 'Building' : 'A reset';
 const insScoreColor = s => s == null ? 'var(--text-3)' : s >= 70 ? 'var(--success)' : s >= 40 ? 'var(--xp)' : 'var(--danger)';
+const insBarColor = b => b.a === today() ? 'var(--accent)' : insScoreColor(b.s);   // today isn't over: no red or green yet
 const insPct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
 const insLogged = k => !!(S.food[k] && S.food[k].items && S.food[k].items.length);
 
@@ -251,9 +252,10 @@ function insHeadline(r, M, P) {
   if (d != null) return `About the same as ${insLast(r)}. Steady wins.`;
   return M.score >= 70 ? 'A strong start. Keep stacking days like these.' : 'Every day you log makes this review smarter.';
 }
+/* A change of 3 points or less is a normal week: shown in grey, so red and green keep meaning something */
 function insDelta(d, { unit = '%', good = 1 } = {}) {
   if (d == null || !isFinite(d)) return '';
-  const cls = d === 0 ? 'flat' : (d > 0) === (good > 0) ? 'up' : 'down';
+  const cls = Math.abs(d) <= (unit === ' pts' ? 3 : 0) ? 'flat' : (d > 0) === (good > 0) ? 'up' : 'down';
   return `<span class="ia-delta ${cls}">${d === 0 ? '' : icon(d > 0 ? 'up' : 'down', 'xs')}${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}${unit}</span>`;
 }
 /* "today" / "yesterday" only fit when the day shown is today */
@@ -374,7 +376,7 @@ function insHero(r, M, P, big = false) {
   return `<section class="ia-hero${big ? ' big' : ''}" style="--tc:${m.tc}">
     <div class="ia-ring">${ring({ pct: (M.score || 0) / 100, size: big ? 168 : 124, sw: big ? 12 : 9, color: 'var(--tc)', inner: `<b class="ia-score" ${M.score == null ? '' : big ? `data-to="${M.score}"` : `data-count="${M.score}" data-ck="ia-${r.kind}"`}>${M.score ?? '–'}</b><span class="tiny muted">Score</span>` })}</div>
     <div class="ia-hero-t">
-      <p class="eyebrow" style="color:${insScoreColor(M.score)}">${insGrade(M.score)}</p>
+      <p class="eyebrow" style="color:${fresh || r.kind === 'day' && r.start === today() ? 'var(--text-2)' : insScoreColor(M.score)}">${fresh ? 'So far' : insGrade(M.score)}</p>
       <h2>${esc(insHeadline(r, M, P))}</h2>
       ${d != null ? `<p class="ia-vs">${insDelta(d, { unit: ' pts' })}<span class="tiny muted">vs ${insLast(r)}</span></p>` : ''}
     </div>
@@ -443,7 +445,7 @@ function scoreItems(r, M, P, prevR) {
       if (b.hu) parts.push(`${b.hd} of ${b.hu} habits`);
       if (b.wn && b.w) parts.push(b.one ? `${fmtL(b.w)} water` : `${fmtL(b.w)} water a day`);
     }
-    return { v: b.s == null ? null : b.s / 100, c: insScoreColor(b.s), pv, label: b.label, future: b.future, tip: parts.join(' · ') };
+    return { v: b.s == null ? null : b.s / 100, c: insBarColor(b), pv, label: b.label, future: b.future, tip: parts.join(' · ') };
   });
 }
 function insNutritionHTML(r, M) {
@@ -584,7 +586,7 @@ function insReadyCard() {
       ${ring({ pct: (M.score || 0) / 100, size: 66, sw: 6, color: 'var(--tc)', inner: `<b>${M.score ?? '–'}</b>` })}
       <div class="grow"><p class="eyebrow">${m.review}${seen ? '' : ' · <span class="ia-new">New</span>'}</p><h3 class="ia-ready-t">${esc(insGrade(M.score))} ${insDelta(d, { unit: ' pts' })}</h3><p class="tiny muted">${esc(insLabel(r))}</p></div>
     </div>
-    <button class="btn primary wide mt" data-act="openReview" data-id="${r.id}">${icon('play', 'sm')} ${seen ? 'See your review' : 'Open your review'}</button>
+    <button class="btn soft wide mt" data-act="openReview" data-id="${r.id}">${icon('play', 'sm')} ${seen ? 'See your review' : 'Open your review'}</button>
     ${list.length > 1 ? `<p class="tiny muted mt-s center-t">Also ready: ${list.slice(1).map(x => `<button class="link" data-act="openReview" data-id="${x.r.id}">${INS_META[x.r.kind].review}</button>`).join(' · ')}</p>` : ''}
   </section>`;
 }
@@ -601,7 +603,7 @@ function insWeekCard() {
         <div><b>${M.water.days ? fmtL(M.water.avg) : '–'}</b><span>water a day</span></div>
       </div>
     </div>
-    <div class="ia-mini">${bs.map(b => `<div class="${b.a === now ? 'now' : ''}"><i style="--v:${b.s == null ? .04 : Math.max(.06, b.s / 100)};background:${b.future ? 'var(--fill-2)' : insScoreColor(b.s)}"></i><span>${esc(fmtDate(b.a, { weekday: 'narrow' }))}</span></div>`).join('')}</div>
+    <div class="ia-mini">${bs.map(b => `<div class="${b.a === now ? 'now' : ''}"><i style="--v:${b.s == null ? .04 : Math.max(.06, b.s / 100)};background:${b.future ? 'var(--fill-2)' : insBarColor(b)}"></i><span>${esc(fmtDate(b.a, { weekday: 'narrow' }))}</span></div>`).join('')}</div>
     <p class="tiny muted mt-s">${d == null ? 'Your score so far this week.' : `${(d >= 0 ? '+' : '−') + Math.abs(d)} points vs the same days last week.`}</p>
     <button class="btn soft wide mt-s" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Open Insights</button>`, 'ia-week');
 }

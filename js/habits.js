@@ -46,7 +46,7 @@ function normHabit(h) {
   if (h.type === 'quit') { h.quitStart = h.quitStart || Date.now(); h.slips = h.slips || []; h.urges = h.urges || {}; }
   return h;
 }
-const habitColor = h => h.color || (HABIT_CATS[h.cat] || {}).color || 'var(--accent)';
+const habitColor = h => h.color || 'var(--accent)';   // one accent, unless the person picked a color for this habit
 /* Water and protein fill in by themselves from Fuel, so without the Nutrition plan they step aside (nothing is deleted) */
 const habitAway = h => (h.auto === 'water' || h.auto === 'protein') && !can('nutrition');
 const activeHabits = () => S.habits.filter(h => !h.archived && !habitAway(h));
@@ -241,7 +241,7 @@ function quitCard(h, i = 0) {
       ${icon('right', 'sm muted')}
     </button>
     <div class="q-clock"><b>${days}</b><span>day${days === 1 ? '' : 's'} free</span><em data-quit-clock="${h.id}">${clockText(Date.now() - quitRunStart(h))}</em></div>
-    <div class="q-next">${bar(pct, 'linear-gradient(90deg, var(--tc), color-mix(in srgb, var(--tc) 50%, #fff))', 'thin')}<span class="tiny muted nowrap">${next ? `${next - days} day${next - days === 1 ? '' : 's'} to ${next}-day badge` : 'Every milestone earned 🏆'}</span></div>
+    <div class="q-next">${bar(pct, 'var(--tc)', 'thin')}<span class="tiny muted nowrap">${next ? `${next - days} day${next - days === 1 ? '' : 's'} to ${next}-day badge` : 'Every milestone earned 🏆'}</span></div>
     <div class="row gap-s mt-s"><button class="chip-btn" data-act="urge" data-id="${h.id}">${icon('shield', 'xs')} Resisted an urge${urgesToday ? ` <span class="n">${urgesToday}</span>` : ''}</button></div>
   </div>`;
 }
@@ -266,7 +266,6 @@ function viewHabits() {
   let i = 0;
   return `
   <section class="hero habits-hero glass">
-    <div class="hero-art">${icon('check')}</div>
     <p class="eyebrow">${isToday ? 'Today' : relDay(k)} · Habits</p>
     <div class="row center gap">
       ${ring({ pct: due.length ? done / due.length : 0, size: 112, sw: 10, color: done === due.length && due.length ? 'var(--success)' : 'var(--accent)', inner: `<b class="big">${done}<small>/${due.length}</small></b><span class="tiny muted">done</span>` })}
@@ -291,36 +290,11 @@ function viewHabits() {
   <button class="btn primary wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>
   ${can('habits') ? '' : `<p class="tiny muted center-t mt-s">${habitRoom() ? `${activeHabits().length} of ${FREE_HABITS} habits on the Free plan` : `You're using your ${FREE_HABITS} Free habits. ${PLAN_NAMES[FEATURES.habits.need]} has no limit; archiving one also makes room.`}</p>`}
   <div class="grid mt">
-    ${card(`${cardHead('Consistency', '<span class="tiny muted">12 weeks</span>', 'calendar')}${heatmap(12, kk => dayCompletion(kk))}
-      <p class="tiny muted mt-s">Each dot is a day — brighter means more habits done.</p>`, 'span2')}
-    ${habitAnalyticsCard()}
+    ${hzAllMap()}
+    ${hzHabitsCards()}
     ${lockedRows('habitStats')}
   </div>`;
 }
-/* Habit analytics (Basic): the last 30 days, habit by habit. Today counts only what's already done. */
-function habitAnalyticsCard() {
-  if (!can('habitStats')) return '';
-  const now = today(), per = new Map();
-  let due = 0, done = 0, perfect = 0;
-  for (let i = 0; i < 30; i++) {
-    const k = addDays(now, -i), list = buildDue(k);
-    if (k < S.created) break;
-    let n = 0;
-    for (const h of list) {
-      const ok = habitDone(h, k); if (ok) n++; else if (k === now) continue;
-      const p = per.get(h) || [0, 0]; per.set(h, [p[0] + (ok ? 1 : 0), p[1] + 1]);
-      due++; if (ok) done++;
-    }
-    if (list.length && n === list.length) perfect++;
-  }
-  const rows = [...per].map(([h, [d, u]]) => ({ name: h.name, color: habitColor(h), icon: h.icon || 'check', done: d, due: u, rate: d / u })).sort((a, b) => b.rate - a.rate || b.due - a.due);
-  return card(`${cardHead('Habit analytics', '<span class="tiny muted">30 days</span>', 'chart')}
-    ${insTiles([[due ? Math.round(done / due * 100) + '%' : '–', 'completed'], [perfect, 'perfect days'], [done, 'check-ins'],
-      [Math.max(0, ...activeHabits().filter(h => h.type !== 'quit' && streakUnit(h) === 'day').map(habitStreak)), 'best current streak']])}
-    ${rows.length ? insHabitList({ habits: { per: rows } }) : '<p class="small muted mt-s">Check off a habit and its numbers start here.</p>'}
-    <p class="tiny muted mt-s">Tap a habit to see its streaks, chart and calendar.</p>`, 'span2');
-}
-
 /* Compact list for the Today screen */
 function todayHabits() {
   const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)), doneL = due.filter(h => habitDone(h, k));
@@ -338,43 +312,12 @@ function habitSheet(id) {
   const h = S.habits.find(x => x.id === id); if (!h) return '';
   return h.type === 'quit' ? quitSheet(h) : buildSheet(h);
 }
-function calendarHTML(h, id) {
-  const k = today(), [y, m] = habitMonth.split('-').map(Number);
-  const first = new Date(y, m - 1, 1), daysIn = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
-  let cells = '';
-  for (let i = 0; i < lead; i++) cells += '<i class="out"></i>';
-  for (let d = 1; d <= daysIn; d++) {
-    const dk = `${y}-${pad(m)}-${pad(d)}`;
-    let cls = '';
-    if (dk > k) cls = 'future';
-    else if (h.type === 'quit') cls = dk < dayOf(h.quitStart) ? 'out-range' : h.slips.some(s => dayOf(s.t) === dk) ? 'slip' : 'fire';
-    else if (!isDue(h, dk)) cls = 'rest';
-    else if (habitDone(h, dk)) cls = (habitDone(h, addDays(dk, -1)) || (dk < k && habitDone(h, addDays(dk, 1)))) ? 'fire' : 'done';
-    else if (dk < k && dk >= (h.created || k)) cls = 'miss';
-    if (dk === k) cls += ' today';
-    cells += `<i class="${cls}">${d}</i>`;
-  }
-  const canNext = `${y}-${pad(m)}` < k.slice(0, 7);
-  return `<div class="cal-head"><h3>${icon('calendar', 'sm')} ${first.toLocaleDateString(LOCALE, { month: 'long', year: y !== parseDay(k).getFullYear() ? 'numeric' : undefined })}</h3>
-      <div class="row gap-s"><button class="icon-btn" data-act="habitMonth" data-id="${id}" data-d="-1" aria-label="Previous month">${icon('left', 'sm')}</button><button class="icon-btn" data-act="habitMonth" data-id="${id}" data-d="1" ${canNext ? '' : 'disabled'} aria-label="Next month">${icon('right', 'sm')}</button></div></div>
-    <div class="cal-dow">${(LANG === 'es' ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S']).map(x => `<span>${x}</span>`).join('')}</div>
-    <div class="cal">${cells}</div>`;
-}
-function sheetTop(h) {
-  return `<div class="row between center"><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button>
-    <span class="chip">${esc((HABIT_CATS[h.cat] || {}).name || '')} · ${HABIT_KINDS[h.type].name}</span>
-    <button class="round-btn glass" data-act="editHabit" data-id="${h.id}" aria-label="Edit habit">${icon('edit')}</button></div>`;
-}
+const habitHead = (h, meta) => `<div class="hz-head"><span class="hz-ic">${icon(h.icon || 'check')}</span><div class="grow"><h2>${esc(h.name)}</h2><p class="small muted">${meta}</p></div>
+    <button class="icon-btn" data-act="editHabit" data-id="${h.id}" aria-label="Edit habit">${icon('edit', 'sm')}</button></div>${h.why ? `<p class="hz-why">“${esc(h.why)}”</p>` : ''}`;
 function buildSheet(h) {
   const k = habitDay, st = habitStats(h), done = habitDone(h, k), u = streakUnit(h);
   const isCount = h.type === 'count' || h.auto === 'water' || h.auto === 'protein';
   const v = habitValue(h, k), t = habitTarget(h, k), unit = h.auto === 'water' ? 'glasses' : h.auto === 'protein' ? 'g' : h.unit;
-  let chart = '';
-  if (isCount && can('habitStats')) {
-    const vals = [], labels = [];
-    for (let i = 13; i >= 0; i--) { const kk = addDays(today(), -i); vals.push(Math.round(habitValue(h, kk))); labels.push(i % 2 ? '' : String(parseDay(kk).getDate())); }
-    chart = `<h4 class="mt">${icon('chart', 'sm')} Last 14 days</h4>${barChart(vals, labels, { h: 110, color: habitColor(h), goal: t })}`;
-  }
   const control = !isDue(h, k) ? `<p class="small muted mt center-t">Not scheduled ${k === today() ? 'today' : 'this day'} (${schedLabel(h)}).</p>`
     : h.auto === 'water' ? `<div class="amount mt"><b>${fmtV(v)}<small> / ${fmtV(t)} ${unit}</small></b>${bar(v / t, habitColor(h))}</div><button class="btn teal wide mt" data-act="habitWater" data-id="${h.id}" data-sheet="1">${icon('drop', 'sm')} Add a glass (${S.settings.glassMl} ml)</button>`
     : h.auto === 'protein' ? `<div class="amount mt"><b>${fmtV(v)}<small> / ${fmtV(t)} g</small></b>${bar(v / t, habitColor(h))}</div><button class="btn soft wide mt" data-go="fuel">${icon('fuel', 'sm')} Log food in Fuel</button>`
@@ -388,41 +331,24 @@ function buildSheet(h) {
         <div class="side">${flame()}<span>${st.current} ${u}${st.current === 1 ? '' : 's'}</span></div>
         <button class="hd-check ${done ? '' : 'off'}" data-act="habitCheck" data-id="${h.id}" aria-label="${done ? 'Completed' : 'Complete'}">${icon('check')}</button>
         <button class="side" data-act="habitCheck" data-id="${h.id}" data-undo="1" ${done ? '' : 'disabled'}>${icon('undo')}<span>Undo</span></button></div>`;
-  return `<div class="hd" style="--tc:${habitColor(h)}">
-    ${sheetTop(h)}
-    <p class="hd-streak mt">${st.current ? flame() : icon('flame', 'sm')} ${st.current}-${u} streak</p>
-    <h2 class="hd-title">${icon(h.icon || 'check')}${esc(h.name)}</h2>
-    <p class="hd-meta">${schedLabel(h)} · ${TODS[h.tod]}${h.auto ? ' · <span class="chip blue">Automatic</span>' : ''}${k !== today() ? ` · <span class="chip gold">${relDay(k)}</span>` : ''}</p>
-    ${h.why ? `<p class="why center-t">“${esc(h.why)}”</p>` : ''}
+  return `<div class="hd" data-hab="${h.id}" style="${hzStyle(h)}">
+    ${hzRail(h)}
+    ${habitHead(h, `${schedLabel(h)} · ${TODS[h.tod]}${h.auto ? ' · <span class="chip blue">Automatic</span>' : ''}${k !== today() ? ` · <span class="chip gold">${relDay(k)}</span>` : ''}`)}
     ${control}
-    ${!can('habitStats') ? `<div class="mt">${lockedRows('habitStats')}</div>` : `<div class="hd-grid">
-      <div><b>${st.current}</b><span>Current ${u}s</span></div>
-      <div><b>${icon('laurel', 'sm')}${st.best}</b><span>Best streak</span></div>
-      <div><b>${Math.round(st.rate * 100)}%</b><span>Last 30 days</span></div>
-      <div><b>${isCount && h.type === 'count' ? fmtN(st.sum) : st.total}</b><span>${isCount && h.type === 'count' ? `Total ${esc(unit)}` : 'Days done'}</span></div>
-    </div>
-    ${chart}
-    ${calendarHTML(h, h.id)}`}
+    ${can('habitStats') ? hzHabitStats(h, st) : `<div class="mt">${lockedRows('habitStats')}</div>`}
   </div>`;
 }
 function quitSheet(h) {
   const st = habitStats(h), days = st.current, slips = [...h.slips].sort((a, b) => b.t - a.t).slice(0, 8);
-  return `<div class="hd" style="--tc:${habitColor(h)}">
-    ${sheetTop(h)}
-    <h2 class="hd-title mt">${icon(h.icon || 'ban')}${esc(h.name)}</h2>
-    ${h.why ? `<p class="why center-t">“${esc(h.why)}”</p>` : ''}
+  return `<div class="hd" data-hab="${h.id}" style="${hzStyle(h)}">
+    ${hzRail(h)}
+    ${habitHead(h, `Since ${fmtDate(dayOf(h.quitStart), { month: 'short', day: 'numeric', year: 'numeric' })}`)}
     <div class="q-big"><span class="tiny muted">Free for</span><b data-quit-clock="${h.id}">${clockText(Date.now() - quitRunStart(h))}</b><span class="small muted">since ${new Date(quitRunStart(h)).toLocaleString(LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
     <div class="miles">${QUIT_MILESTONES.map(m => `<div class="mile ${days >= m ? 'on' : ''}"><span>${days >= m ? flame() : icon('shield', 'xs')}</span><b>${m >= 365 ? '1y' : m + 'd'}</b></div>`).join('')}</div>
-    ${can('habitStats') ? `<div class="hd-grid">
-      <div><b>${days}</b><span>Days free</span></div>
-      <div><b>${icon('laurel', 'sm')}${st.best}</b><span>Best run</span></div>
-      <div><b>${st.urges}</b><span>Urges resisted</span></div>
-      <div><b>${st.slips}</b><span>Slips</span></div>
-    </div>` : ''}
     <div class="row gap mt"><button class="btn soft grow" data-act="urge" data-id="${h.id}" data-sheet="1">${icon('shield', 'sm')} I resisted an urge</button>
       <button class="btn ghost grow danger-text" data-act="slip" data-id="${h.id}">I slipped</button></div>
     ${faithOn() ? '<p class="verse-text small mt center-t">“For a just man falleth seven times, and riseth up again.”</p><p class="verse-ref center-t">Proverbs 24:16</p>' : '<p class="quote small mt center-t">Fall seven times, stand up eight.</p>'}
-    ${can('habitStats') ? calendarHTML(h, h.id) : `<div class="mt">${lockedRows('habitStats')}</div>`}
+    ${can('habitStats') ? hzHabitStats(h, st) : `<div class="mt">${lockedRows('habitStats')}</div>`}
     ${slips.length && can('habitStats') ? `<h4 class="mt">${icon('calendar', 'sm')} Slip history</h4><ul class="slips">${slips.map(s => `<li><span>${new Date(s.t).toLocaleString(LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><span class="muted">${esc([s.trigger, s.note].filter(Boolean).join(' · ') || '—')}</span></li>`).join('')}</ul>` : ''}
   </div>`;
 }
@@ -480,10 +406,10 @@ const HABIT_ACT = {
   habitDayPick: d => { habitDay = d.k; render(); },
   newHabit: () => { if (habitFits()) openEditor(null); },
   editHabit: d => openEditor(S.habits.find(h => h.id === d.id)),
-  openHabit: d => { habitMonth = today().slice(0, 7); const h = S.habits.find(x => x.id === d.id); if (h) openSheet(habitSheet(d.id), { cls: 'tall', tc: habitColor(h) }); },
+  openHabit: d => { hzReset(); const h = S.habits.find(x => x.id === d.id); if (h) { openSheet(habitSheet(d.id), { cls: 'tall habit', tc: habitColor(h) }); hzDraw(); const on = document.querySelector('.hz-rail .on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.clientWidth / 2 + 22; } },
   habitMonth: d => {
     const [y, m] = habitMonth.split('-').map(Number), dt = new Date(y, m - 1 + +d.d, 1), next = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}`;
-    if (next > today().slice(0, 7)) return; habitMonth = next; rerenderHabitSheet(d.id);
+    if (next > today().slice(0, 7)) return; habitMonth = next; HZ.day = ''; rerenderHabitSheet(d.id); hzDraw();
   },
   toggleHabit: d => {
     const h = S.habits.find(x => x.id === d.id), k = route === 'habits' ? habitDay : today(), on = !habitDone(h, k);

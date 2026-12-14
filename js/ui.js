@@ -156,7 +156,7 @@ const fmtN = n => Math.round(n).toLocaleString('en-US');
    over and over, so remember every answer */
 const fmtDateMemo = new Map();
 function fmtDate(k, opts = { weekday: 'short', month: 'short', day: 'numeric' }) {
-  const key = k + '|' + (opts.weekday || '') + (opts.month || '') + (opts.day || '') + (opts.year || '');
+  const key = [k, opts.weekday, opts.month, opts.day, opts.year].join('|');   // separated: "Dec 20" and "Dec 2026" are different questions
   let s = fmtDateMemo.get(key);
   if (s === undefined) { if (fmtDateMemo.size > 2000) fmtDateMemo.clear(); s = parseDay(k).toLocaleDateString(LOCALE, opts); fmtDateMemo.set(key, s); }
   return s;
@@ -219,20 +219,6 @@ function barChart(vals, labels, { h = 120, color = 'var(--blue)', goal = 0 } = {
     ${goal ? `<div class="bars-goal" style="bottom:${(goal / mx) * 100}%"></div>` : ''}
     ${vals.map((v, i) => `<div class="bars-col"><div class="bars-v">${v || ''}</div><div class="bars-b" style="height:${(v / mx) * 100}%;background:${goal && v >= goal ? 'var(--green)' : color}"></div><div class="bars-l">${esc(labels[i])}</div></div>`).join('')}
   </div>`;
-}
-function heatmap(weeks, fn) {
-  const start = addDays(weekKey(), -7 * (weeks - 1));
-  let cols = '';
-  for (let w = 0; w < weeks; w++) {
-    let cells = '';
-    for (let d = 0; d < 7; d++) {
-      const k = addDays(start, w * 7 + d);
-      const v = k > today() ? -1 : fn(k);
-      cells += `<i title="${k}" style="${v < 0 ? 'opacity:.15' : v > 0 ? `background:color-mix(in srgb, var(--success) ${Math.round(25 + 75 * v)}%, transparent);box-shadow:0 0 ${v > .8 ? 8 : 0}px color-mix(in srgb, var(--success) 60%, transparent)` : ''}"></i>`;
-    }
-    cols += `<div>${cells}</div>`;
-  }
-  return `<div class="heat">${cols}</div>`;
 }
 
 /* ---------- Overlays ---------- */

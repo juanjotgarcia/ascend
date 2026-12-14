@@ -179,11 +179,15 @@ const gymMode = () => S.profile.discipline === 'gym';
 function nextTemplate() {
   if (gymMode()) { const r = nextRoutine(); if (r) return 'r:' + r.id; }
   const rot = (ROTATIONS[S.profile.trainDays] || ROTATIONS[Math.min(6, Math.max(3, S.profile.trainDays))] || ROTATIONS[4]).filter(t => t !== 'skill' || can('skills'));
-  const count = S.workouts.filter(w => rot.includes(w.tpl)).length;
-  return rot[count % rot.length];
+  // The one left the longest (never done first, then rotation order). Counting sessions suggested Pull right after a
+  // Pull done in Push's place, and Push never came back.
+  const last = t => S.workouts.findLastIndex(w => w.tpl === t);
+  return rot.reduce((a, b) => last(b) < last(a) ? b : a);
 }
 function goalSkill() { return S.goal && S.goal.type === 'skill' ? S.goal.skill : null; }
 
+/* Minutes a session takes: the same estimate routines use */
+const workoutMinutes = w => Math.round(6 + sum(w.entries.map(e => e.sets.length * ((e.rest || S.settings.restSec) + 40) / 60 + 1.5)));
 /* Name, icon and blurb for a template id or a routine ("r:<id>") */
 function tplInfo(tpl) {
   if (tpl && tpl.startsWith('r:')) { const r = routineById(tpl.slice(2)); if (r) return { name: r.name, icon: r.icon || 'train', desc: r.desc || `${r.items.length} exercises · ~${routineMinutes(r)} min`, routine: r }; }

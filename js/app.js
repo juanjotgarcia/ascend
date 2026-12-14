@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.21.0';
+const VERSION = '1.24.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -34,7 +34,6 @@ function showLevelUp(lvl) {
   const v = dailyLine('lvl' + lvl);
   const ri = rankIndex(lvl), newRank = RANKS[ri].lvl === lvl;
   openSheet(`<div class="levelup">
-    <div class="lu-glow"></div>
     <p class="eyebrow gold">${newRank ? 'New rank unlocked' : 'Level up'}</p>
     ${newRank ? `<div class="lu-shield">${shieldSVG(ri, 150)}</div><h2>${esc(RANKS[ri].title)}</h2><p class="gold small" style="margin:-8px 0 12px">${esc(RANKS[ri].shield)} · Level ${lvl}</p>`
       : `<div class="lu-num">${lvl}</div><h2>${esc(titleFor(lvl))}</h2>`}
@@ -142,28 +141,14 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up'
 function viewToday() {
   const li = levelInfo(), st = streak(), k = today();
   const v = verseOfDay(), faithDone = !!S.claimed[`done:m:${k}:faith`];
-  const d = parseDay(k);
-  const head = `
-  <header class="today-head">
-    <button class="round-btn glass" data-act="appearance" aria-label="Appearance and colors">${icon('palette')}</button>
-    <p class="title">Today<span>, ${d.getDate()} ${d.toLocaleDateString(LOCALE, { month: 'short' })}</span></p>
-    <button class="lvl-pill glass" data-go="path" aria-label="Level ${li.lvl}, view path">${ring({ pct: li.pct, size: 38, sw: 3.5, color: 'var(--xp)', inner: `<b>${li.lvl}</b>` })}</button>
-  </header>`;
-  return `${head}
-  <h1 class="hello">${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1>
+  return `
+  <header class="page-head today-top">
+    <div class="grow"><p class="eyebrow">${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1></div>
+    ${st > 1 ? `<span class="streak hot" aria-label="${st}-day streak">${flame()}<b>${st}</b></span>` : ''}
+    <button class="rank-btn" data-go="path" aria-label="Level ${li.lvl}, view path">${shieldSVG(rankIndex(li.lvl), 40)}</button>
+  </header>
+  ${dayCard()}
   <div data-nowplaying>${nowPlayingHTML()}</div>
-
-  <section class="hero today-hero glass">
-    <div class="hero-art">${logoSVG({ size: 220, mark: 'currentColor', bg: 'transparent' })}</div>
-    <div class="row center gap">
-      <button class="hero-shield" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 64)}</button>
-      <div class="grow"><p class="eyebrow gold">Level ${li.lvl} · ${esc(li.title)}</p><p class="xp-num"><b data-count="${li.into}" data-ck="xpinto">${fmtN(li.into)}</b> / ${fmtN(li.need)} XP</p></div>
-      <div class="streak ${st ? 'hot' : ''}">${st ? flame() : icon('flame')}<b>${st}</b><span>day${st === 1 ? '' : 's'}</span></div>
-    </div>
-    ${bar(li.pct, 'linear-gradient(90deg,var(--xp-lo),var(--xp),var(--xp-hi))', 'xp-bar')}
-    <p class="tiny muted mt-s">${fmtN(xpOnDay(k))} XP earned today · <button class="link" data-go="path">Path to King ${icon('right', 'xs')}</button></p>
-  </section>
-
   ${insReadyCard()}
   ${todayHabits()}
 
@@ -175,11 +160,10 @@ function viewToday() {
       <p class="verse-ref">${esc(v.ref)}</p>
       <p class="verse-note">${esc(v.note)}</p>
       ${faithDone ? '' : `<button class="btn soft wide mt" data-act="amen">${icon('heart', 'sm')} I've read & prayed — Amen</button>`}`, 'verse-card') : ''}
-    ${trainTodayCard()}
     ${insWeekCard()}
     ${missionsCard()}
+    ${rankCard()}
     ${lockedRows('missions', 'analytics')}
-    ${card(`<p class="quote">${esc(quoteOfDay())}</p>`, 'quote-card')}
   </div>`;
 }
 
@@ -205,27 +189,79 @@ function questCard() {
     <div class="row gap mt wrap">${action}${gp.pct >= 1 ? `<button class="btn primary" data-act="completeGoal">${icon('trophy', 'sm')} Complete quest</button>` : '<button class="btn ghost" data-act="pickGoal">Change quest</button>'}</div>`, 'quest-card');
 }
 
-function trainTodayCard() {
+/* The day in one number (today's habits, plus the workout when no habit counts it), what that number means in one
+   sentence, and the one thing to do next. */
+function dayState() {
+  const k = today(), due = buildDue(k), done = workoutsOn(k), train = isTrainingDay(k);
+  const marks = due.map(h => habitDone(h, k));
+  if (train && !due.some(h => h.auto === 'train')) marks.push(done.length > 0);
+  const left = marks.filter(x => !x).length;
+  return { train, done: done[done.length - 1] || null, left, pct: marks.length ? Math.round((marks.length - left) / marks.length * 100) : done.length ? 100 : 0 };
+}
+function daySay(D, tpl) {
+  if (S.active) return 'You\'re in the middle of a workout.';
+  if (D.pct === 100) return 'Everything is done. Enjoy the rest of your day.';
+  if (D.done) return D.left === 1 ? 'You trained. One habit left for a perfect day.' : `You trained. ${D.left} habits left for a perfect day.`;
+  if (!D.train) return 'Rest day. Your muscles are catching up.';
+  if (!S.workouts.length) return 'Your first workout. Go easy and log every set.';
+  const last = S.workouts.findLast(w => w.tpl === tpl || (w.routine && 'r:' + w.routine === tpl));
+  if (!last) return 'A new one for you. Today sets your starting numbers.';
+  const v = workoutVolume(last);
+  return gymMode() && v.kg ? `Last time you lifted ${fmtN(v.kg)} kg here. Beat one set.` : `Last time you did ${fmtN(v.reps)} reps here. Beat one set.`;
+}
+function dayCard() {
+  const D = dayState(), tpl = S.active || D.done ? null : nextTemplate();
+  let next = '';
   if (S.active) {
-    const done = sum(S.active.entries.map(e => doneSets(e).length));
-    return card(`${cardHead('Workout in progress', '<span class="chip live">● Live</span>', 'bolt')}
-      <h2 class="mt-s">${esc(S.active.name)}</h2><p class="muted">${done} sets done · <span data-elapsed></span></p>
-      <button class="btn primary wide mt" data-go="train">${icon('play', 'sm')} Resume</button>`, 'train-card');
+    const n = sum(S.active.entries.map(e => doneSets(e).length));
+    next = `<div class="day-next"><h2>${esc(S.active.name)}</h2><p class="muted small">${n} set${n === 1 ? '' : 's'} done · <span data-elapsed></span></p>
+      <button class="btn primary wide mt" data-go="train">${icon('play', 'sm')} Resume</button></div>`;
+  } else if (D.done) {
+    const w = D.done, vol = workoutVolume(w);
+    next = `<div class="day-next"><div class="row between center gap"><h2>${esc(w.name)}</h2><span class="chip green">${icon('check', 'xs')} Done</span></div>
+      <p class="muted small">${w.mins} min · ${sum(w.entries.map(e => doneSets(e).length))} sets · ${vol.reps} reps${w.prs.length ? ` · ${w.prs.length} PR${w.prs.length > 1 ? 's' : ''}` : ''}</p></div>`;
+  } else {
+    const T = tplInfo(tpl), w = buildWorkout(tpl), ex = w.entries.slice(0, 3);
+    next = `<div class="day-next"><h2>${esc(T.name)}</h2><p class="muted small">${w.entries.length} exercises · ~${workoutMinutes(w)} min</p>
+      <ul class="day-ex">${ex.map(e => `<li>${esc(entryName(e))}</li>`).join('')}${w.entries.length > ex.length ? `<li>+${w.entries.length - ex.length}</li>` : ''}</ul>
+      <button class="btn ${D.train ? 'primary' : 'soft'} wide mt" data-act="start" data-tpl="${tpl}">${icon('play', 'sm')} ${D.train ? `Start ${esc(T.name)}` : 'Train anyway'}</button></div>`;
   }
-  const todays = workoutsOn(today());
-  if (todays.length) {
-    const w = todays[todays.length - 1], vol = workoutVolume(w);
-    return card(`${cardHead('Trained today', `<span class="chip green">${icon('check', 'xs')} Done</span>`, 'bolt')}
-      <h2 class="mt-s">${esc(w.name)}</h2>
-      <p class="muted">${w.mins} min · ${sum(w.entries.map(e => doneSets(e).length))} sets · ${vol.reps} reps${w.prs.length ? ` · ${w.prs.length} PR${w.prs.length > 1 ? 's' : ''} 🏆` : ''}</p>
-      <p class="small mt">Now recover: protein, water, sleep.${faithOn() ? ` ${esc(VERSE_REST.ref)}: “${esc(VERSE_REST.text)}”` : ' Growth happens while you rest.'}</p>`, 'train-card');
+  return `<section class="day glass">
+    <div class="day-top">
+      ${ring({ pct: D.pct / 100, size: 124, sw: 10, color: D.pct === 100 ? 'var(--success)' : 'var(--accent)', inner: `<b class="day-num"><span data-count="${D.pct}" data-ck="day">${D.pct}</span><small>%</small></b>` })}
+      <p class="day-say grow">${daySay(D, tpl)}</p>
+    </div>
+    ${next}
+  </section>`;
+}
+function rankCard() {
+  const li = levelInfo();
+  return card(`<div class="row center gap">
+      <button class="hero-shield" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 56)}</button>
+      <div class="grow"><p class="small muted">Level ${li.lvl} · ${esc(li.title)}</p><p class="xp-num"><b data-count="${li.into}" data-ck="xpinto">${fmtN(li.into)}</b> / ${fmtN(li.need)} XP</p></div>
+      <button class="link" data-go="path">Path to King ${icon('right', 'xs')}</button>
+    </div>
+    ${bar(li.pct, 'var(--xp)', 'xp-bar')}`);
+}
+
+/* What a finished workout means: the first one, a record, more than last time, or simply one more */
+function winSay(w, vol) {
+  const n = S.workouts.length, prev = S.workouts.slice(0, -1).findLast(x => x.tpl === w.tpl && x.name === w.name);
+  if (n === 1) return 'Your first workout is done. The next one has a number to beat.';
+  if (w.prs.length) return w.prs.length === 1 ? 'A new personal record.' : `${w.prs.length} new personal records.`;
+  if (prev) {
+    const p = workoutVolume(prev), kg = vol.kg && p.kg, d = kg ? vol.kg - p.kg : vol.reps - p.reps;
+    if (d > 0) return kg ? `${fmtN(d)} kg more than last time.` : d === 1 ? 'One rep more than last time.' : `${fmtN(d)} reps more than last time.`;
   }
-  const tpl = nextTemplate(), T = tplInfo(tpl), w = buildWorkout(tpl), trainDay = isTrainingDay();
-  return card(`${cardHead(trainDay ? 'Today\'s training' : 'Rest day', trainDay ? '<span class="chip blue">Training day</span>' : '<span class="chip">Recover</span>', trainDay ? 'bolt' : 'moon')}
-    ${trainDay ? '' : `<p class="muted small">${faithOn() ? `“${esc(VERSES[22].text)}” — ${VERSES[22].ref}.` : 'Recovery is part of the plan.'} Feeling fresh? You can still train.</p>`}
-    <div class="row center gap mt-s"><span class="tpl-ic">${icon(T.icon)}</span><div><h2>${esc(T.name)}</h2><p class="muted small">${esc(T.desc)}</p></div></div>
-    <ul class="ex-preview">${w.entries.map(e => { const ex = getEx(e.ex); return `<li><span>${esc(entryName(e))}</span><span class="muted">${isGym(ex) ? `${e.sets.length} × ${e.sets[0].t}${unitOf(ex)}${e.sets[0].kg ? ` @ ${e.sets[0].kg} kg` : ''}` : `${e.sets.map(s => s.t).join(' · ')}${unitOf(ex)}`}</span></li>`; }).join('')}</ul>
-    <button class="btn primary wide mt" data-act="start" data-tpl="${tpl}">${icon('play', 'sm')} Start ${esc(T.name)}</button>`, 'train-card');
+  return `Workout number ${n}. This is how it's built.`;
+}
+/* Offered once, when it makes sense: right after a finished workout, if reminders are off */
+function askReminders() {
+  const n = S.settings.notif;
+  if (n.enabled || S.flags.remindAsked) return '';
+  S.flags.remindAsked = true; save();
+  return `<div class="win-ask"><b>Want a nudge on training days?</b><p class="small muted">One message at ${fmtHM(n.workout.time)}, only if you haven't trained. Change the time in Settings.</p>
+    <button class="btn soft wide mt-s" data-act="remindMe">${icon('bell', 'sm')} Remind me</button></div>`;
 }
 
 function missionRow(m) {
@@ -237,7 +273,7 @@ function missionRow(m) {
   return `<li class="mission ${m.done ? 'done' : ''} ${m.claimed ? 'claimed-row' : ''}" data-mkey="${m.key}">
     <span class="m-ic">${icon(m.icon)}</span>
     <div class="grow"><p class="m-title">${esc(m.title)}${m.sub ? ` <span class="chip gold xs">${m.sub}</span>` : ''}</p>
-      ${m.max > 1 && !m.claimed ? `<div class="row center gap-s">${bar(pct, m.done ? 'var(--green)' : 'var(--blue)', 'thin')}<span class="tiny muted nowrap">${m.max >= 500 ? fmtL(m.cur) + ' / ' + fmtL(m.max) : `${fmtN(m.cur)} / ${fmtN(m.max)}`}</span></div>` : ''}
+      ${m.max > 1 && !m.claimed ? `<div class="row center gap-s">${bar(pct, m.done ? 'var(--green)' : 'var(--blue)', 'thin')}<span class="tiny muted nowrap">${m.max < 500 ? `${fmtN(m.cur)} / ${fmtN(m.max)}` : m.icon === 'drop' ? `${fmtL(m.cur)} / ${fmtL(m.max)}` : `${fmtN(m.cur)} / ${fmtN(m.max)} kcal`}</span></div>` : ''}
     </div>${right}</li>`;
 }
 function missionsCard() {
@@ -461,11 +497,14 @@ function viewFuel() {
   const k = fuelDay, t = targets(k), d = dayTotals(k), fd = peekFoodDay(k);
   const isToday = k === today();
   return `${head('Fuel', 'Nutrition & water', `<div class="date-nav glass"><button data-act="fuelDay" data-d="-1" aria-label="Previous day">${icon('left', 'sm')}</button><span>${relDay(k)}</span><button data-act="fuelDay" data-d="1" ${isToday ? 'disabled' : ''} aria-label="Next day">${icon('right', 'sm')}</button></div>`)}
-  ${card(`<div class="hero-art">${icon('fuel')}</div><div class="macro-rings">
-      <div>${ring({ pct: d.kcal / t.kcal, size: 92, sw: 9, color: 'var(--orange)', inner: `<b>${fmtN(d.kcal)}</b><span class="tiny muted">kcal</span>` })}<p class="small muted">of ${fmtN(t.kcal)}</p></div>
-      <div>${ring({ pct: d.p / t.protein, size: 92, sw: 9, color: 'var(--pink)', inner: `<b>${d.p}g</b><span class="tiny muted">protein</span>` })}<p class="small muted">of ${t.protein} g</p></div>
-      <div>${ring({ pct: d.water / t.water, size: 92, sw: 9, color: 'var(--teal)', inner: `<b>${fmtL(d.water)}</b><span class="tiny muted">water</span>` })}<p class="small muted">of ${fmtL(t.water)}</p></div>
+  ${card(`<div class="fuel-top">
+      ${ring({ pct: d.kcal / t.kcal, size: 132, sw: 10, color: 'var(--kcal)', inner: `<b class="big" data-count="${Math.round(d.kcal)}" data-ck="kcal">${fmtN(d.kcal)}</b><span class="tiny muted">of ${fmtN(t.kcal)} kcal</span>` })}
+      <div class="fuel-bars grow">
+        <div><p><span>Protein</span><span><b>${d.p}</b> / ${t.protein} g</span></p>${bar(d.p / t.protein, 'var(--protein)')}</div>
+        <div><p><span>Water</span><span><b>${fmtL(d.water)}</b> / ${fmtL(t.water)}</span></p>${bar(d.water / t.water, 'var(--water)')}</div>
+      </div>
     </div>
+    ${isToday ? `<p class="day-say mt">${fuelSay(d, t)}</p>` : ''}
     <div class="row gap mt"><button class="btn soft grow" data-act="water" data-ml="-${S.settings.glassMl}">${icon('minus', 'sm')}</button><button class="btn teal grow2" data-act="water" data-ml="${S.settings.glassMl}">${icon('drop', 'sm')} + Glass (${S.settings.glassMl} ml)</button><button class="btn soft grow" data-act="water" data-ml="500">+500</button></div>
     <p class="tiny muted mt-s center-t">${S.profile.bodyGoal === 'gain' ? 'Lean gain: small surplus, high protein.' : S.profile.bodyGoal === 'cut' ? 'Fat loss: moderate deficit, high protein.' : 'Maintenance: fuel performance.'} Targets adjust with your weight.</p>`, 'hero fuel-hero')}
   <div class="grid">
@@ -479,6 +518,14 @@ function viewFuel() {
   ${faithOn() ? card(`<p class="verse-text small">“${esc(VERSE_FOOD.text)}”</p><p class="verse-ref">${VERSE_FOOD.ref}</p>`, 'verse-card') : ''}`;
 }
 
+/* What the numbers mean right now: protein first, then calories, then water */
+function fuelSay(d, t) {
+  const p = Math.round(t.protein - d.p), c = Math.round(t.kcal - d.kcal);
+  if (!d.kcal) return 'Nothing logged yet. Start with your last meal.';
+  if (p > 0) return `${p} g of protein to go. Make it your next meal.`;
+  if (c > 150) return `Protein is done. ${fmtN(c)} kcal left for today.`;
+  return d.water < t.water ? 'Food is done. Finish your water.' : 'You hit every target today.';
+}
 function foodSheet() {
   const q = foodQuery.toLowerCase();
   const list = allFoods().filter(f => !q || f.name.toLowerCase().includes(q));
@@ -509,7 +556,6 @@ function viewMe() {
   const nBadges = Object.keys(S.badges).length;
   return `${head('Me', 'Profile & progress', `<button class="round-btn glass" data-go="settings" aria-label="Settings">${icon('settings')}</button>`)}
   <section class="hero me-hero glass">
-    <div class="hero-art">${shieldSVG(rankIndex(li.lvl), 190)}</div>
     <div class="row center gap">
     <button class="hero-shield big" data-go="path" aria-label="View the path to King">${shieldSVG(rankIndex(li.lvl), 78)}</button>
     <div class="grow"><h2>${esc(p.name || 'Athlete')}</h2><p class="gold small">Level ${li.lvl} · ${esc(li.title)}</p>
@@ -532,8 +578,7 @@ function viewMe() {
       ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`)}
     ${can('analytics') ? card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
       <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`) : lockedRows('analytics')}
-    ${card(`${cardHead('Habit consistency', '<span class="tiny muted">12 weeks</span>', 'calendar')}${heatmap(12, k => dayCompletion(k))}
-      <div class="row gap mt-s"><button class="btn ghost sm" data-go="habits">${icon('habits', 'xs')} Open Habits</button></div>`)}
+    ${hzAllMap()}
 
   </div>`;
 }
@@ -716,7 +761,7 @@ function coachHTML() {
 function openCoach() {
   if (!S.chat.length) {
     const r = coachReply('hello');
-    S.chat.push({ who: 'bot', text: `${r.text}\n\nI'm here for training plans, nutrition, water, skills and encouragement — all offline.`, chips: ['Today\'s workout', 'My progress', 'How much protein?', 'Give me a verse'] });
+    S.chat.push({ who: 'bot', text: `${r.text}\n\nI'm here for training plans, nutrition, water, skills and encouragement — all offline.`, chips: ['Today\'s workout', 'My progress', 'How much protein?', faithOn() ? 'Give me a verse' : 'Motivate me'] });
   }
   openSheet(coachHTML(), { cls: 'coach' });
   scrollChat();
@@ -863,7 +908,7 @@ const ACT = {
     addXP(`quest:${g.start}:${g.presetId}`, 500, `Quest complete: ${g.title}`);
     S.goal = null; burst(innerWidth / 2, innerHeight / 3, 50); SFX.play('levelUp');
     refresh(false);
-    openSheet(`<div class="levelup"><div class="lu-glow"></div><p class="eyebrow gold">Quest complete</p><div class="lu-num">${icon('trophy')}</div><h2>${esc(g.title)}</h2>
+    openSheet(`<div class="levelup"><p class="eyebrow gold">Quest complete</p><div class="lu-num">${icon('trophy')}</div><h2>${esc(g.title)}</h2>
       ${faithOn() ? '<p class="verse-text">“I have fought a good fight, I have finished my course, I have kept the faith.”</p><p class="verse-ref">2 Timothy 4:7</p>' : '<p class="quote">Every master was once a beginner who refused to stop.</p>'}
       <button class="btn primary wide mt" data-act="pickGoal">Choose the next quest</button></div>`, { cls: 'center', onClose: flushLevelUp });
   },
@@ -941,14 +986,18 @@ const ACT = {
     const vol = workoutVolume(w), v = dailyLine(w.id);
     const ups = w.entries.filter(e => getEx(e.ex)?.fam).map(e => ({ e, r: recommend(entryKey(e)) })).filter(x => x.r.next && (x.r.status === 'levelup' || x.r.status === 'load'));
     const loads = w.entries.filter(e => isGym(getEx(e.ex))).map(e => ({ e, r: recommendGym(entryKey(e), { lo: e.lo, hi: e.hi, sets: e.sets.length }) })).filter(x => x.r.status === 'load');
-    openSheet(`<div class="summary"><div class="onb-check">${icon('check')}</div><h2>${esc(w.name)} complete</h2>
-      <div class="stats mini"><div class="stat glass"><b>${w.mins}</b><span>min</span></div><div class="stat glass"><b>${sets}</b><span>sets</span></div><div class="stat glass"><b>${vol.kg ? fmtN(vol.kg) : vol.reps}</b><span>${vol.kg ? 'kg lifted' : 'reps'}</span></div><div class="stat glass gold"><b>+${w.xp}</b><span>XP</span></div></div>
+    const big = vol.kg || vol.reps || vol.secs, ask = askReminders();
+    openSheet(`<div class="summary"><div class="win-shield">${shieldSVG(rankIndex(levelInfo().lvl), 72)}</div>
+      <div class="win-num" data-count="${big}" data-ck="win">${fmtN(big)}</div><p class="muted">${vol.kg ? 'kg lifted' : vol.reps ? 'reps' : 'seconds held'}</p>
+      <h2 class="win-say">${winSay(w, vol)}</h2>
+      <p class="win-meta"><span>${w.mins} min</span><span>${sets} sets</span><span class="gold">+${w.xp} XP</span></p>
       ${w.prs.length ? `<h4 class="mt">${icon('trophy', 'sm gold')} Personal records</h4><ul class="pr-list">${w.prs.map(p => `<li>${esc(p.name || getEx(p.ex).name)} <b>${esc(prText(p))}</b></li>`).join('')}</ul>` : ''}
       ${loads.length ? `<h4 class="mt">${icon('plus', 'sm gold')} Weight goes up next time</h4><ul class="pr-list">${loads.map(x => `<li>${esc(entryName(x.e))} <b>${x.r.kg} kg</b></li>`).join('')}</ul>` : ''}
       ${ups.length && !can('progressions') ? `<div class="mt">${lockRow('progressions')}</div>` : ups.length ? `<h4 class="mt">${icon('up', 'sm gold')} Ready to level up</h4>${ups.map(x => `<div class="row center between up-row"><span class="small">${esc(entryName(x.e))} → <b>${esc(EX[x.r.next].name)}</b></span><button class="btn claim sm" data-act="famLevel" data-fam="${getEx(x.e.ex).fam}" data-d="1" data-close="1">Level up</button></div>`).join('')}` : ''}
       ${skillHits.length ? `<h4 class="mt">${icon('star', 'sm gold')} Skill target hit</h4>${skillHits.map(h => `<div class="row center between up-row"><span class="small">${esc(SKILLS[h.skill].steps[h.step].name)}</span><button class="btn claim sm" data-act="openSkill" data-skill="${h.skill}">Unlock</button></div>`).join('')}` : ''}
-      ${lineHTML(v, 'mt')}
+      ${faithOn() ? lineHTML(v, 'mt') : ''}${ask}
       <button class="btn primary wide mt" data-act="closeSheet">${faithOn() ? 'Amen' : 'Done'}</button></div>`, { cls: 'center', onClose: flushLevelUp });
+    countMemo.win = 0; countUps();
     burst(innerWidth / 2, innerHeight / 3, 30); SFX.play('complete'); if (w.prs.length) setTimeout(() => SFX.play('pr'), 700); haptic([30, 50, 30]);
   },
   famLevel: (d, el) => {
@@ -1042,7 +1091,7 @@ const ACT = {
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 };
 
-Object.assign(ACT, HABIT_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, SHOWCASE_ACT, { manageHabits: () => go('habits') });
+Object.assign(ACT, HABIT_ACT, HZ_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, SHOWCASE_ACT, { manageHabits: () => go('habits') });
 guardActions(ACT, PLAN_GATES.act);   // paid actions check the plan first (plans.js)
 
 function addFoodItem(f, qty) {

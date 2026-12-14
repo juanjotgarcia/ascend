@@ -97,7 +97,9 @@ const Native = {
     const next = ns && !ns.done ? `Set ${ns.n}/${ns.of} · ${ns.name}${ns.t ? ` · ${ns.t}${ns.u}` : ''}${ns.kg ? ` · ${ns.kgTxt}` : ''}` : 'All sets done — finish when ready';
     const done = sum(S.active.entries.map(e => doneSets(e).length));
     const data = { action: 'update', title: tr(S.active.name), next: tr(next), sub: tr(`${done} set${done === 1 ? '' : 's'} done`), startedAt: S.active.start,
-      restEndsAt: rest ? Math.round(rest.end) : 0, restSec: S.settings.restSec, accent: themeColors().accent };
+      restEndsAt: rest ? Math.round(rest.end) : 0, restSec: S.settings.restSec, accent: themeColors().accent,
+      // Words the notification writes by itself (older APKs ignore them and stay in English)
+      tOver: tr('Rest over — next set'), tRest: tr('Rest'), tReady: tr('Get ready for your next set'), tNext: tr('Next: {}'), tSkip: tr('Skip rest'), tGoing: tr('Workout in progress'), tDone: tr('Set done') + ' ✓' };
     const sig = JSON.stringify(data);
     if (sig === this.wsig) return;
     this.wsig = sig;
@@ -145,9 +147,10 @@ const Native = {
     // "Alarms & reminders" settings screen on every reschedule.
     const exact = this.exactOn();
     const list = [], ids = new Set();
-    for (let d = 0; d < 3; d++) {
+    const back = comebackReminder();
+    for (let d = 0; d < 5; d++) {   // three days of reminders, then one message on day 4 if the app was never opened
       const k = addDays(today(), d), [y, m, dd] = k.split('-').map(Number);
-      for (const r of remindersFor(k)) {
+      for (const r of d < 3 ? remindersFor(k) : d === 4 && back ? [back] : []) {
         const at = new Date(y, m - 1, dd, Math.floor(r.at / 60), r.at % 60);
         if (at.getTime() <= Date.now() + 30000) continue;
         let id = 100000 + (hashStr(k + r.key) % 99990);
@@ -164,7 +167,12 @@ const Native = {
     const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)), li = levelInfo(), c = themeColors();
     const v = faithOn() ? verseOfDay() : { text: quoteOfDay(), ref: '' };   // the daily-line widget: verse only in Faith mode
     const next = S.active ? `In progress: ${S.active.name}` : workoutsOn(k).length ? 'Trained today ✓' : isTrainingDay(k) ? `Next: ${tplInfo(nextTemplate()).name}` : 'Rest day — recover well';
+    // The widget redraws itself every 30 minutes while the app is closed. With the next days in hand, a new day starts
+    // at 0 instead of still showing yesterday's "Perfect day".
+    const days = {};
+    for (let i = 1; i <= 14; i++) { const n = addDays(k, i); days[n] = { due: buildDue(n).length, next: tr(isTrainingDay(n) ? 'Training day' : 'Rest day — recover well') }; }
     this.p.ledger.widgets({
+      day: k, days, tHabits: tr('habits done'), tPerfect: tr('Perfect day'), tOpen: tr('Open Zelum to see today'), tStreak: streak() > 1 ? tr(`${streak()} days in a row`) : '',
       done: due.length - open.length, due: due.length, streak: streak(), rank: tr(`${li.title} · Lv ${li.lvl}`),
       accent: c.accent, faith: c.faith, next: tr(next), verse: tr(v.text), ref: tr(v.ref), quote: faithOn() ? tr(quoteOfDay()) : '',
       habits: [...open, ...due.filter(h => habitDone(h, k))].slice(0, 3).map(h => ({ name: tr(h.name), done: habitDone(h, k) })),

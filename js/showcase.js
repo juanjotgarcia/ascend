@@ -82,14 +82,15 @@ function demoState() {
 
 /* The globals the screens read besides S. demoVars() returns them; demoVars(list) sets them. */
 function demoVars(v) {
-  if (v) [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, fuelDay, rtDraft, rtPicking] = v;
-  return [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, fuelDay, rtDraft, rtPicking];
+  if (v) { [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, fuelDay, rtDraft, rtPicking] = v; Object.assign(HZ, v[10]); }
+  return [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, fuelDay, rtDraft, rtPicking, { ...HZ }];
 }
 function demoStart() {
   const t = today(), month = (parseDay(t).getDate() < 12 ? addDays(t.slice(0, 8) + '01', -1) : t).slice(0, 7);   // early in a month the last one says more
   const it = (ex, sets, lo, hi, rest) => ({ ex, sets, lo, hi, rest });
   return [month, t, 'daily', 'week', addDays(t, -7), true, 'all', t,
-    { id: 'd_rt', name: LANG === 'es' ? 'Mi día de torso' : 'My upper body day', icon: 'edit', plan: false, inPlan: true, items: [it('pullup', 4, 5, 10, 120), it('g_bench_bb', 3, 6, 10, 120), it('dip', 3, 6, 12, 90), it('g_lateral', 3, 10, 15, 60)] }, false];
+    { id: 'd_rt', name: LANG === 'es' ? 'Mi día de torso' : 'My upper body day', icon: 'edit', plan: false, inPlan: true, items: [it('pullup', 4, 5, 10, 120), it('g_bench_bb', 3, 6, 10, 120), it('dip', 3, 6, 12, 90), it('g_lateral', 3, 10, 15, 60)] }, false,
+    { zoom: 'year', off: 0, day: '', allDay: '', allOff: 0, trend: 'w', pt: -1, allTrend: 'w', allPt: -1 }];
 }
 /* Taps and typing in a preview stay in the preview, and its ids never clash with the real screen behind it */
 const demoHTML = html => html.replace(/ data-(act|go|change|input|enter|count|nowplaying|quit-clock)(?=[="\s>])/g, ' x-data-$1')
@@ -114,15 +115,16 @@ const SHOW = [
   { id: 'habits', f: 'habits', say: 'Room for your whole routine', hint: 'Tap a circle to check it off', acts: demoLog,
     view: () => { const rows = buildDue().map((h, i) => habitRow(h, today(), i)); rows.splice(FREE_HABITS, 0, `<p class="sc-limit"><span>Free: up to ${FREE_HABITS}</span></p>`); return `<div class="hlist">${rows.join('')}</div>`; },
     play: [[700, 'tap', '[data-hid=d_cold] .hring'], [1700, 'tap', '[data-hid=d_read] .hring'], [2600, 'to', '[data-hid=d_walk]'], [3500, 'tap', '[data-hid=d_journal] .hring'], [4400, 'tap', '[data-hid=grateful] .hring']] },
-  { id: 'habitStats', f: 'habitStats', say: 'Know which habits stick', hint: 'Scroll the screen, change the month',
-    view: () => habitSheet('d_read'),
-    acts: { ...demoLog, habitMonth: (D, d) => { const [y, m] = habitMonth.split('-').map(Number), n = dayKey(new Date(y, m - 1 + +d.d, 1)).slice(0, 7); if (n <= today().slice(0, 7)) habitMonth = n; } },
-    play: [[700, 'tap', '[aria-label=More], [aria-label=Más]'], [1500, 'tap', '[aria-label=More], [aria-label=Más]'], [2500, 'to', '.hd-grid'], [4600, 'to', '.cal-head']] },
+  { id: 'habitStats', f: 'habitStats', say: 'Know which habits stick', hint: 'Switch to Month, or touch the line', start: { h: 'd_read' },
+    view: v => habitSheet(v.h),
+    acts: { ...demoLog, hzGo: (D, d, el, p) => { p.v.h = d.id; HZ.day = ''; HZ.pt = -1; }, hzZoom: (D, d) => { HZ.zoom = d.v; }, hzTrend: (D, d) => { HZ.trend = d.v; HZ.pt = -1; }, hzPt: (D, d) => { HZ.pt = +d.i; }, hzDay: (D, d) => { HZ.day = d.k; },
+      habitMonth: (D, d) => { const [y, m] = habitMonth.split('-').map(Number), n = dayKey(new Date(y, m - 1 + +d.d, 1)).slice(0, 7); if (n <= today().slice(0, 7)) habitMonth = n; } },
+    play: [[700, 'tap', '[aria-label=More], [aria-label=Más]'], [1800, 'to', '.hz-map'], [3200, 'to', '.hz-area'], [4200, 'tap', '[data-v=m]'], [5200, 'to', '.hz-week']] },
   { id: 'quit', f: 'quit', say: 'Every clean minute counts', hint: 'Tap “I resisted an urge”',
     view: () => quitSheet(S.habits.find(h => h.id === 'd_quit')),
     acts: { urge: D => { const u = D.habits.find(h => h.id === 'd_quit').urges; u[today()] = (u[today()] || 0) + 1; return 'toggleOn'; } },
     tick: p => { const h = p.state.habits.find(x => x.id === 'd_quit'); p.demo.querySelectorAll('[x-data-quit-clock]').forEach(el => setText(el, clockText(Date.now() - quitRunStart(h)))); },
-    play: [[1600, 'to', '.hd-grid'], [2600, 'tap', '[x-data-act=urge]']] },
+    play: [[1600, 'to', '.hz-tiles'], [2600, 'tap', '[x-data-act=urge]']] },
   { id: 'missions', f: 'missions', say: 'Something to win every day', hint: 'Claim a mission, or open Weekly',
     view: () => missionsCard(),
     acts: { missionTab: (D, d) => { missionTab = d.v; }, manualMission: (D, d) => { D.claimed['done:' + d.key] = true; return 'check'; },
