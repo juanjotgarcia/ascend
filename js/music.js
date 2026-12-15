@@ -214,7 +214,8 @@ const Music = {
    Reads the cover at 48×48, groups similar colors, and picks:
    accent  = the most vivid color (brightened to read well on black)
    accent2 = a second vivid color with a different hue
-   glow1/2 = the cover's dominant colors, deepened for the background light */
+   glow1/2 = the cover's dominant colors, deepened for the background light
+   lvl     = the bar under the helmet: the accent's hue, light and soft, so the song shows without shouting */
 function rgbToHsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
@@ -252,6 +253,7 @@ async function paletteFrom(url) {
   const accent2 = grey ? '#8e8e93' : hslHex(a2.h, Math.max(0.5, a2.s), Math.min(0.62, Math.max(0.48, a2.l)));
   return {
     accent, accent2, workout: accent, rest: accent2,
+    lvl: grey ? '#d1d1d6' : oklch(.8, .1, oklchOf(accent)[2]),
     glow1: grey ? '#3a3a3f' : hslHex(g1.h, Math.min(0.85, Math.max(0.45, g1.s)), 0.32),
     glow2: grey ? '#1c1c1f' : hslHex(g2.h, Math.min(0.8, Math.max(0.4, g2.s)), 0.2),
     logo: grey ? '#ffffff' : hslHex(a1.h, Math.max(0.5, a1.s), 0.78),

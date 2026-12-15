@@ -15,7 +15,11 @@ const QUIT_MILESTONES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 const MILESTONE_XP = { 1: 10, 3: 25, 7: 60, 14: 100, 30: 200, 60: 300, 90: 450, 180: 700, 365: 1200 };
 const SLIP_TRIGGERS = ['Stress', 'Boredom', 'Tired', 'Alone', 'With others', 'Phone', 'Other'];
 const HABIT_ICONS = ['check', 'cross', 'book', 'heart', 'moon', 'sun', 'leaf', 'drop', 'bolt', 'flame', 'star', 'shield', 'timer', 'target', 'mountain', 'train', 'fuel', 'edit', 'phone', 'ban', 'chat', 'trophy'];
-const HABIT_SWATCHES = ['var(--accent)', 'var(--faith)', 'var(--water)', 'var(--success)', 'var(--xp)', 'var(--streak)', 'var(--protein)', 'var(--danger)', '#ac8e68', '#8e8e93'];
+/* A habit's color (h.color): '' follows the song, THEME_COLOR stays on the palette while music plays, anything else is its own.
+   The swatches are real colors, not theme roles: in a grey palette those were nearly all the same grey. */
+const THEME_COLOR = 'var(--theme)';
+const HABIT_SWATCHES = { Red: '#ff453a', Coral: '#ff7a59', Orange: '#ff9f0a', Yellow: '#ffd60a', Lime: '#c3e64b', Green: '#30d158', Mint: '#3ee6b0', Teal: '#2cc3c9',
+  'Sky blue': '#64d2ff', Blue: '#0a84ff', Indigo: '#7d7aff', Purple: '#bf5af2', Pink: '#ff6ad5', Rose: '#ff8fab', Sand: '#d2a679', Silver: '#d1d1d6' };
 const HABIT_TEMPLATES = [
   { name: 'Read the Bible', type: 'count', target: 10, unit: 'min', step: 5, icon: 'book', cat: 'faith', tod: 'morning' },
   { name: 'Pray', type: 'check', icon: 'cross', cat: 'faith', tod: 'morning' },
@@ -41,12 +45,13 @@ function normHabit(h) {
   if (!h.sched) h.sched = { kind: 'daily', days: [0, 1, 2, 3, 4, 5, 6], times: 3 };
   if (!h.tod) h.tod = ({ pray: 'morning', word: 'morning', sleep: 'morning', stretch: 'evening', grateful: 'evening' })[h.id] || 'any';
   if (!h.cat) h.cat = 'body';
+  if (h.color && !/^(#[\da-f]{6}|var\(--[\w-]+\))$/i.test(h.color)) h.color = '';   // it goes into a style, and a backup file can hold anything
   if (!h.created) h.created = (typeof S !== 'undefined' && S && S.created) || today();
   if (h.type === 'count' && !h.auto) { h.target = h.target || 1; h.unit = h.unit || 'times'; h.step = h.step || 1; }
   if (h.type === 'quit') { h.quitStart = h.quitStart || Date.now(); h.slips = h.slips || []; h.urges = h.urges || {}; }
   return h;
 }
-const habitColor = h => h.color || 'var(--accent)';   // one accent, unless the person picked a color for this habit
+const habitColor = h => h.color || 'var(--accent)';   // the accent is the palette's, or the song's while one plays
 /* Water and protein fill in by themselves from Fuel, so without the Nutrition plan they step aside (nothing is deleted) */
 const habitAway = h => (h.auto === 'water' || h.auto === 'protein') && !can('nutrition');
 const activeHabits = () => S.habits.filter(h => !h.archived && !habitAway(h));
@@ -380,12 +385,21 @@ function habitEditor() {
     ${d.type !== 'quit' ? `<div class="field mt"><span>Time of day</span>${seg('tod', Object.entries(TODS))}</div>
       <label class="field mt"><span>Reminder <em>(optional — a notification at this time if it's not done yet)</em></span><input class="inp" type="time" name="remind" value="${esc(d.remind || '')}" data-input="hdraft"></label>` : ''}
     <div class="field mt"><span>Category</span>${seg('cat', Object.entries(HABIT_CATS).filter(([v]) => v !== 'faith' || faithOn() || d.cat === 'faith').map(([v, C]) => [v, C.name]))}</div>
-    <div class="field mt"><span>Icon</span><div class="icons">${HABIT_ICONS.map(n => `<button class="${d.icon === n ? 'on' : ''}" data-act="hdSet" data-k="icon" data-v="${n}" aria-label="${n}">${icon(n, 'sm')}</button>`).join('')}</div></div>
-    <div class="field mt"><span>Color</span><div class="swatch-row">${['', ...HABIT_SWATCHES].map(c => `<button class="${(d.color || '') === c ? 'on' : ''}" data-act="hdSet" data-k="color" data-v="${c}" style="background:${c || (HABIT_CATS[d.cat] || {}).color}" aria-label="${c ? 'Color' : 'Category color'}">${c ? '' : icon('refresh', 'xs')}</button>`).join('')}</div></div>
+    <div class="field mt"><span>Icon</span><div class="icons" style="--tc:${habitColor(d)}">${HABIT_ICONS.map(n => `<button class="${d.icon === n ? 'on' : ''}" data-act="hdSet" data-k="icon" data-v="${n}" aria-label="${n}">${icon(n, 'sm')}</button>`).join('')}</div></div>
+    ${habitColorField(d)}
     <label class="field mt"><span>Why does it matter? <em>(optional)</em></span><input class="inp" name="why" value="${esc(d.why || '')}" data-input="hdraft" placeholder="${d.type === 'quit' ? 'e.g. To be free and present for my family' : 'e.g. To grow closer to God'}"></label>
     <button class="btn primary wide mt" data-act="hdSave">${isNew ? 'Create habit' : 'Save changes'}</button>
     ${isNew ? '' : `<div class="row gap mt-s"><button class="btn ghost grow" data-act="hdArchive">${icon('moon', 'sm')} Archive</button>${d.auto ? '' : `<button class="btn ghost grow danger-text" data-act="hdDelete">${icon('trash', 'sm')} Delete</button>`}</div>`}
     ${archivedList()}`;
+}
+/* Who decides the color: the song, the theme or the person */
+const colorMode = c => !c ? (can('music') ? 'song' : 'theme') : c === THEME_COLOR ? 'theme' : 'own';
+function habitColorField(d) {
+  const c = d.color || '', mode = colorMode(c), own = Object.entries(HABIT_SWATCHES);
+  if (mode === 'own' && !own.some(([, x]) => x === c)) own.unshift(['Color in use', c]);   // picked before v1.29, when swatches were theme roles
+  return `<div class="field mt"><span>Color</span><div class="seg">${[['song', 'Song'], ['theme', 'Theme'], ['own', 'My color']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="hdColor" data-v="${v}">${l}${v === 'song' ? ` ${lockTag('music')}` : ''}</button>`).join('')}</div>
+    ${mode === 'own' ? `<div class="swatch-row mt-s">${own.map(([n, x]) => `<button class="${x === c ? 'on' : ''}" data-act="hdSet" data-k="color" data-v="${x}" style="background:${x}" aria-label="${n}"></button>`).join('')}</div>`
+      : `<p class="tiny muted mt-s">${mode === 'theme' ? 'Always the color of your theme, also while music plays.' : Music.on() ? 'Changes with the song that is playing. Without music, the color of your theme.' : 'Music colors are off. Turn them on in Settings → Appearance.'}</p>`}</div>`;
 }
 function archivedList() {
   const a = S.habits.filter(h => h.archived && !habitAway(h));
@@ -461,6 +475,13 @@ const HABIT_ACT = {
       <button class="btn primary wide mt" data-act="openHabit" data-id="${h.id}">Keep going</button></div>`, { cls: 'center' });
   },
   hdSet: d => { if (d.k === 'type' && d.v === 'quit' && !requirePlan('quit')) return; habitDraft[d.k] = d.v; if (d.k === 'type' && d.v === 'quit' && habitDraft.icon === 'check') habitDraft.icon = 'ban'; SFX.play('tap'); rerenderEditor(); },
+  hdColor: d => {
+    if (d.v === 'song' && !requirePlan('music')) return;
+    const x = habitDraft, was = colorMode(x.color);
+    if (was === 'own') x.ownColor = x.color;   // coming back to My color finds the same one
+    x.color = d.v === 'song' ? '' : d.v === 'theme' ? THEME_COLOR : was === 'own' ? x.color : x.ownColor || HABIT_SWATCHES.Blue;
+    SFX.play('tap'); rerenderEditor();
+  },
   hdDay: d => { const v = +d.v, a = habitDraft.days; habitDraft.days = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; rerenderEditor(); },
   hdTimes: d => { habitDraft.times = clamp(habitDraft.times + +d.d, 1, 7); rerenderEditor(); },
   hdTemplate: d => { const t = HABIT_TEMPLATES[+d.i]; if (t.type === 'quit' && !requirePlan('quit')) return; habitDraft = { ...draftFrom(null), ...t, color: '' }; SFX.play('tap'); rerenderEditor(); },

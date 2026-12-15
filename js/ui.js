@@ -79,12 +79,14 @@ function themeColors(album = true) {
   const music = album && typeof Music !== 'undefined' && Music.overlay && Music.on() ? Music.overlay : {};
   // Album colors repaint the live workout bar too, except a color the person picked themselves
   const m = { ...music }; for (const k of ['workout', 'rest']) if (t.colors && t.colors[k]) delete m[k];
-  return { ...THEMES.midnight.colors, ...(THEMES[t.preset] || {}).colors, ...(t.colors || {}), ...m };
+  const mine = { ...THEMES.midnight.colors, ...(THEMES[t.preset] || {}).colors, ...(t.colors || {}) };
+  return { ...mine, theme: mine.accent, ...m };
 }
 function hexToRgb(h) { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function luminance(h) { return hexToRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); }
-/* A palette as CSS variables: every role, plus --on-… for text that stays readable on top of it */
-const themeVars = c => Object.entries(c).flatMap(([k, v]) => [[`--${k}`, v], [`--on-${k}`, luminance(v) > 0.42 ? '#0b0b0d' : '#ffffff']]);
+/* A palette as CSS variables: every role, plus --on-… for text that stays readable on top of it. --lvl is the bar under the
+   helmet (the XP color, or the song's, softened) and --theme the accent without the song, for habits that stay on it. */
+const themeVars = c => Object.entries({ lvl: c.xp, theme: c.accent, ...c }).flatMap(([k, v]) => [[`--${k}`, v], [`--on-${k}`, luminance(v) > 0.42 ? '#0b0b0d' : '#ffffff']]);
 /* The round sample of a palette (the plan comparison) */
 const swatchBG = T => `radial-gradient(circle at 30% 25%, rgba(255,255,255,.35), transparent 45%), conic-gradient(from 200deg, ${T.colors.glow1}, ${T.colors.accent}, ${T.colors.xp}, ${T.colors.accent2}, ${T.colors.glow1})`;
 /* fade: true only for album-driven changes (music.js). Without it colors switch instantly, so start-up

@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.29.0', date: '2026-12-15',
+    title: 'Habits in your colors',
+    intro: 'Each habit can follow your music, stay on your theme or have a color of its own.',
+    items: [
+      ['new', 'Choose who decides the color', 'Edit a habit → Color: Song changes with what is playing, Theme stays the same, My color is yours to pick.'],
+      ['new', 'Sixteen colors', 'From red to silver. They look the same in every palette.'],
+      ['improved', 'Icons wear the color', 'The icon of every habit now shows its color on Today and on Habits.'],
+      ['improved', 'Your progress listens too', 'While a song plays, the bar under your helmet takes a soft tone of its cover. Music colors are in Pro.'],
+    ],
+  },
+  {
     v: '1.28.0', date: '2026-12-15',
     title: 'A quieter Today',
     intro: 'Today is now your helmet, your habits and your week. Everything else moved to where it belongs.',
