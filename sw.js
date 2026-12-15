@@ -1,6 +1,6 @@
-/* Zelum service worker — caches the app shell so it works fully offline. Bump CACHE when files change
+/* Galeo service worker — caches the app shell so it works fully offline. Bump CACHE when files change
    (updates also arrive without a bump: see refreshShell). */
-const CACHE = 'ledger-v1.29.1';
+const CACHE = 'ledger-v1.30.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/entry.js', './js/i18n.js', './js/lang-es.js', './js/data.js', './js/gym.js', './js/store.js', './js/engine.js', './js/coach.js', './js/ui.js', './js/sfx.js', './js/firebase-config.js', './js/cloud.js', './js/habits.js', './js/habitviz.js', './js/helm3d.js', './js/helmets.js', './js/helm.js', './js/ranks.js', './js/palettes.js', './js/spotify-config.js', './js/music.js', './js/notify.js', './js/native.js', './js/billing-config.js', './js/plans.js', './js/whatsnew.js', './js/figures.js', './js/gymui.js', './js/insights.js', './js/showcase.js', './js/motion.js', './js/intro.js', './js/app.js', './auth.html',
@@ -33,7 +33,7 @@ self.addEventListener('activate', e => {
 });
 /* The app asks for a check when it comes back to the foreground (Android keeps it in memory for days) */
 self.addEventListener('message', e => { if (e.data && e.data.type === 'check') e.waitUntil(refreshShell(true)); });
-/* Cache first: Zelum opens instantly from the device, never waiting on a slow or patchy connection
+/* Cache first: Galeo opens instantly from the device, never waiting on a slow or patchy connection
    (the old network-first strategy made every launch wait for ~20 round trips before the first frame).
    A few seconds after each launch the whole shell is re-downloaded in the background and swapped in
    as one consistent set. If that set is a new version, the open app is told and restarts into it
@@ -76,7 +76,7 @@ self.addEventListener('fetch', e => {
   );
 });
 
-/* Tapping a notification opens (or focuses) Zelum on the right screen */
+/* Tapping a notification opens (or focuses) Galeo on the right screen */
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './index.html#today', self.registration.scope).href;
@@ -87,6 +87,6 @@ self.addEventListener('notificationclick', e => {
 });
 /* Ready for server-sent reminders (Web Push) */
 self.addEventListener('push', e => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Zelum', body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Zelum', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'ledger', data: { url: d.url || './index.html#today' } }));
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Galeo', body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Galeo', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'ledger', data: { url: d.url || './index.html#today' } }));
 });

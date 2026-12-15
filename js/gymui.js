@@ -1,4 +1,4 @@
-/* ZELUM — Train screen pieces shared by both disciplines: discipline switch, gym plan & weekly
+/* GALEO — Train screen pieces shared by both disciplines: discipline switch, gym plan & weekly
    schedule, routine editor, exercise library & detail, personal records, the coach tab and the
    training setup sheet. Views return HTML strings; actions live in TRAIN_ACT / TRAIN_CHG / TRAIN_INP. */
 
@@ -282,7 +282,7 @@ function setupHTML() {
   const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(d[k]) === String(v) ? 'on' : ''}" data-act="setupSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const auto = autoSplit(d.schedule.length);
   return `<div class="row between center"><h3 class="sheet-title">Training setup</h3><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button></div>
-    <p class="small muted">Zelum shapes your plan, rep ranges, rest times and coaching around these answers. Change them any time.</p>
+    <p class="small muted">Galeo shapes your plan, rep ranges, rest times and coaching around these answers. Change them any time.</p>
     <div class="setup">
       <label class="field"><span>Discipline</span>${seg('discipline', [['cal', 'Calisthenics'], ['gym', 'Gym / weights']])}</label>
       <div class="field"><span>Goal</span><div class="choice-list sm">${Object.entries(FOCUS).map(([v, F]) => `<button class="choice glass-btn ${d.focus === v ? 'on' : ''}" data-act="setupSet" data-k="focus" data-v="${v}"><b>${F.name}</b><span class="tiny muted">${F.blurb}</span></button>`).join('')}</div></div>
@@ -348,7 +348,7 @@ const TRAIN_ACT = {
     if (d.discipline === 'gym' && gymChanged && S.plan && planRoutines().some(r => r.edited)) askConfirm('Rebuild your plan?', 'You edited some plan days. Rebuilding with the new settings replaces them (your own routines stay).', 'Rebuild', apply, false);
     else apply();
   },
-  rebuildPlan: () => askConfirm('Rebuild your plan?', 'Zelum picks fresh exercises for every plan day from your settings, equipment and favorites. Your own routines and history stay.', 'Rebuild', () => { rebuildPlan(); refresh(); toast(`${icon('refresh', 'xs')} Plan rebuilt`); }, false),
+  rebuildPlan: () => askConfirm('Rebuild your plan?', 'Galeo picks fresh exercises for every plan day from your settings, equipment and favorites. Your own routines and history stay.', 'Rebuild', () => { rebuildPlan(); refresh(); toast(`${icon('refresh', 'xs')} Plan rebuilt`); }, false),
 
   /* Routines */
   newRoutine: () => openRoutine(null),

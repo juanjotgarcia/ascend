@@ -1,6 +1,6 @@
-/* ZELUM — Insights (v1.16.0): reviews and analytics for a day, week, month, quarter or year.
+/* GALEO — Insights (v1.16.0): reviews and analytics for a day, week, month, quarter or year.
 
-   Everything is computed from what Zelum already logs: workouts, skill practice, habits, food, water, bodyweight
+   Everything is computed from what Galeo already logs: workouts, skill practice, habits, food, water, bodyweight
    and XP (whose timestamps give the day's timeline). Nothing new has to be tracked.
 
    - insCompute(start, end) → one metrics object for any span of days (remembered until the next save).
@@ -241,7 +241,7 @@ function insBest(r) {
 }
 function insHeadline(r, M, P) {
   const m = INS_META[r.kind];
-  if (M.score == null) return M.days ? `Nothing logged ${insThis(r)} yet.` : 'This period is before you started with Zelum.';
+  if (M.score == null) return M.days ? `Nothing logged ${insThis(r)} yet.` : 'This period is before you started with Galeo.';
   const d = P.score == null ? null : M.score - P.score, best = insBest(r);
   if (r.end >= today() && (r.kind === 'day' || M.days <= 1) && !(d >= 8))   // still the first (unfinished) day
     return r.kind === 'day' ? 'Today so far. Every check-in moves this up.' : 'A fresh start. Here’s where today stands.';
@@ -638,7 +638,7 @@ function reviewHTML(r) {
 
 /* ---------- Stored snapshots (schema v1) ---------- */
 const INS_SCHEMA = {
-  about: 'Zelum review snapshots. One per finished week, month, quarter and year. Numbers come from the person\'s own logs.',
+  about: 'Galeo review snapshots. One per finished week, month, quarter and year. Numbers come from the person\'s own logs.',
   score: '0–100. Weighted: training 35, habits 30, nutrition 20, water 15; pillars not tracked (null) are left out.',
   pillars: 'Each 0–100 or null. train = training days / planned days; habits = check-ins / due; food = protein and calories vs targets; water = intake vs target.',
   train: 'days trained, planned days, sessions, mins, sets, reps, secs (holds), kg (sets × reps × kg), prs, skills (skill practice logs), groups (sets per muscle group)',
@@ -758,13 +758,13 @@ const Insights = {
     const cur = {};
     for (const kind of ['week', 'month', 'quarter', 'year']) cur[kind] = insSnap(insRange(kind));
     const data = {
-      app: 'Zelum', version: VERSION, generated: new Date().toISOString(), schema: INS_SCHEMA,
+      app: 'Galeo', version: VERSION, generated: new Date().toISOString(), schema: INS_SCHEMA,
       profile: { goal: S.goal ? S.goal.title : null, bodyGoal: S.profile.bodyGoal, discipline: S.profile.discipline, trainDays: S.profile.trainDays, experience: S.profile.experience },
       targets: targets(), current: cur,
       reviews: Object.values(S.reviews).sort((a, b) => a.start < b.start ? -1 : 1),
     };
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `zelum-insights-${today()}.json`; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `galeo-insights-${today()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Insights downloaded');
   },
   /* Coach Caleb: "how was my week?" */
@@ -816,7 +816,7 @@ document.addEventListener('pointerover', e => {
 function insSettingsHTML() {
   const s = revSet();
   return `${cardHead('Reviews & insights', '', 'chart')}
-    <p class="small muted">Zelum reviews your training, habits, nutrition and water, compares them with the period before and suggests what to do next.</p>
+    <p class="small muted">Galeo reviews your training, habits, nutrition and water, compares them with the period before and suggests what to do next.</p>
     <div class="form-grid mt">
       <label class="field span2"><span>Weekly review day <em>· the review of the 7 days before appears that day</em></span>
         <select data-change="reviewDay">${[0, 1, 2, 3, 4, 5, 6].map(i => `<option value="${i}" ${s.day === i ? 'selected' : ''}>${esc(insDayName(i))}</option>`).join('')}</select></label>

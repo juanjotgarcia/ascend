@@ -1,4 +1,4 @@
-/* ZELUM — content library: exercises, skills, foods, verses, quotes, levels, missions.
+/* GALEO — content library: exercises, skills, foods, verses, quotes, levels, missions.
    Everything here is static data; app state lives in store.js. */
 
 /* ---------- Movement families & progression ladders ----------
@@ -335,7 +335,7 @@ const THEME_ROLES = [
   ['protein', 'Protein',           'Protein ring'],
   ['faith',   'Faith & verses',    'Scripture and prayer'],
   ['danger',  'Warnings',          'Delete, reset'],
-  ['logo',    'Logo',              'The Z mark'],
+  ['logo',    'Logo',              'The hat'],
   ['logoBg',  'Logo background',   'Behind the mark'],
 ];
 const THEMES = {

@@ -1,4 +1,4 @@
-/* ZELUM — plans: Free, Basic, Pro (monthly or annual) and Lifetime (one payment, Pro forever).
+/* GALEO — plans: Free, Basic, Pro (monthly or annual) and Lifetime (one payment, Pro forever).
 
    Free trains you: both disciplines, the overload engine, workout logging and history, the exercise library, the rest
    timer and live notification, up to 5 habits, XP and ranks, Coach Caleb's chat, reminders, widgets, cloud backup and
@@ -228,11 +228,11 @@ const Billing = {
   done(info) {
     closeSheet(); render();
     burst(innerWidth / 2, innerHeight / 3, 40); SFX.play('levelUp'); haptic([30, 40, 60]);
-    toast(`${icon('check', 'xs')} ${info.period === 'lifetime' ? 'Zelum Pro is yours for life' : `Welcome to Zelum ${PLAN_NAMES[info.plan]}`}`);
+    toast(`${icon('check', 'xs')} ${info.period === 'lifetime' ? 'Galeo Pro is yours for life' : `Welcome to Galeo ${PLAN_NAMES[info.plan]}`}`);
   },
   async restore() {
     if (this.test && !this.native()) return toast(S.sub ? 'Test plan restored' : 'No purchases on this device');
-    if (!this.ready) return toast('Open the Zelum Android app to restore purchases');
+    if (!this.ready) return toast('Open the Galeo Android app to restore purchases');
     try { const r = await this.p.restorePurchases(); Plan.fromCustomerInfo(r.customerInfo); toast(Plan.current() === 'free' ? 'No purchases found for this Google account' : `${icon('check', 'xs')} ${Plan.label()} restored`); }
     catch (e) { toast(`Couldn't restore: ${esc(e.message || 'try again')}`); }
   },
@@ -262,7 +262,7 @@ function paywallHTML() {
   const perk = (name, desc, have, f = '') => { const inner = `${icon(have ? 'check' : 'plus', 'xs')} <span class="grow"><b>${esc(name)}</b> <span>${esc(desc)}</span></span>`;
     return `<li class="${have ? 'have' : ''}">${f && Showcase.has(f) ? `<button data-act="showcase" data-f="${f}">${inner}${icon('right', 'xs go')}</button>` : inner}</li>`; };
   const buyBtn = (id, label, primary) => !Billing.canBuy()
-    ? (Native.isApp ? `<p class="tiny muted mt-s center-t">${Billing.error ? `Google Play: ${esc(Billing.error)}` : Billing.native() ? 'Loading Google Play…' : 'Purchases open when Zelum launches on Google Play.'}</p>`
+    ? (Native.isApp ? `<p class="tiny muted mt-s center-t">${Billing.error ? `Google Play: ${esc(Billing.error)}` : Billing.native() ? 'Loading Google Play…' : 'Purchases open when Galeo launches on Google Play.'}</p>`
       : `<a class="btn ${primary ? 'primary' : 'soft'} wide mt-s" href="${APK_URL}" target="_blank" rel="noopener">${icon('download', 'sm')} Get it in the Android app</a>`)
     : `<button class="btn ${primary ? 'primary' : 'soft'} wide mt-s" data-act="buyPlan" data-id="${id}" ${Billing.busy ? 'aria-busy="true"' : ''}>${Billing.busy ? 'Opening Google Play…' : label}</button>`;
   const planCard = (plan, title, sub) => {
@@ -284,7 +284,7 @@ function paywallHTML() {
   const later = payDaily ? '<button class="btn ghost wide mt" data-act="closeSheet">Keep using Free</button>' : '';
   return `<button class="round-btn glass pay-x" data-act="closeSheet" aria-label="Close">${icon('x')}</button>
     <div class="pay-head"><div class="pay-logo">${logoSVG({ size: 64 })}</div>
-      ${f ? (can(payFeature) ? '<p class="eyebrow mt">Included in your plan</p>' : `<p class="mt"><span class="plan-tag ${f.need}">${icon('lock', 'xs')} Requires ${PLAN_NAMES[f.need]}</span></p>`) : ''}<h2>${f ? esc(f.name) : payDaily ? `Go further${name}` : 'Zelum plans'}</h2>
+      ${f ? (can(payFeature) ? '<p class="eyebrow mt">Included in your plan</p>' : `<p class="mt"><span class="plan-tag ${f.need}">${icon('lock', 'xs')} Requires ${PLAN_NAMES[f.need]}</span></p>`) : ''}<h2>${f ? esc(f.name) : payDaily ? `Go further${name}` : 'Galeo plans'}</h2>
       <p class="small muted">${f ? esc(f.desc) + '.' : 'Free trains you. Basic adds your daily system. Pro shows you what works.'}</p></div>
     <button class="pay-compare glass" data-act="showcase" data-f="${f && Showcase.has(payFeature) ? payFeature : ''}"><span class="pc-art">${['fuel', 'star', 'chart'].map(i => `<i>${icon(i, 'sm')}</i>`).join('')}</span>
       <span class="grow"><b>View full comparison</b><span>See every feature working before you choose</span></span>${icon('right', 'sm')}</button>

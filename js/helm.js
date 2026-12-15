@@ -1,4 +1,4 @@
-/* ZELUM — shows the helmets (v1.27.0): pictures everywhere, and one that moves where you are looking. Shapes: helmets.js.
+/* GALEO — shows the helmets (v1.27.0): pictures everywhere, and one that moves where you are looking. Shapes: helmets.js.
    Also the streak's fire (Fire, below), which shares the same clock.
 
    Light on every phone, on purpose:

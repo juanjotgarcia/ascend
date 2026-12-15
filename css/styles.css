@@ -1,4 +1,4 @@
-/* ZELUM — black liquid-glass design system.
+/* GALEO — black liquid-glass design system.
    Every color comes from a theme role (set in Me → Appearance via applyTheme()). */
 :root {
   /* Theme roles (defaults = Midnight; overwritten at runtime) */
@@ -1086,7 +1086,7 @@ button.lvl:active { transform: scale(.98); }
 select.inp.time { padding-right: 28px; background-position: right 10px center; }
 #island.on.at-top ~ #banners { top: calc(86px + var(--safe-t)); }
 
-/* "Return to Zelum" step after signing in from the Android app */
+/* "Return to Galeo" step after signing in from the Android app */
 .handback { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .8); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .handback-card { width: 100%; max-width: 380px; text-align: center; padding: 28px 22px; border-radius: var(--r); }
 
@@ -1665,9 +1665,9 @@ button.nrow.lock { width: 100%; text-align: left; }
 @media (max-height: 700px) { .sc-desc { display: none; } .sc-rail button { height: 34px; } .sc-pager, .sc-rail { margin-top: 10px; } .sc-hint { margin-top: 7px; } .sc-foot { margin-top: 7px; } }
 @media (prefers-reduced-motion: reduce) { .sc-text, .sc-phone, .sc-glow, .sc-table { transition: none !important; } .sc-tap { display: none; } }
 
-/* ---------- The opening (v1.21, js/entry.js): the Z, then light and content, then the menu, then Coach ----------
-   Only opacity and transform move, each element once. The Z is cut out of a plain box, so the light that crosses it is
-   one moving layer and nothing is redrawn. The Z is gone at 0.6 s; the screen comes in from 0.52 s (--entry-d). */
+/* ---------- The opening (v1.21, js/entry.js): the hat, then light and content, then the menu, then Coach ----------
+   Only opacity and transform move, each element once. The hat is cut out of a plain box, so the light that crosses it is
+   one moving layer and nothing is redrawn. The hat is gone at 0.6 s; the screen comes in from 0.52 s (--entry-d). */
 @keyframes entryFade { from { opacity: 0; } }
 @keyframes entryRise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
 @keyframes entryCoach { from { opacity: 0; transform: scale(.9); } }
@@ -1680,12 +1680,12 @@ button.nrow.lock { width: 100%; text-align: left; }
 }
 @keyframes entryHalo { 0%, 100% { opacity: 0; } 50%, 72% { opacity: 1; } }
 @keyframes entrySheen { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
-/* Taps wait while the Z covers the screen, so nobody presses something they can't see */
+/* Taps wait while the hat covers the screen, so nobody presses something they can't see */
 .entry-mark { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; animation: entryGate .52s; }
 .entry-mark > * { grid-area: 1 / 1; opacity: 0; }
 .entry-mark i { width: 200px; height: 200px; animation: entryHalo .6s ease-out; background: radial-gradient(closest-side, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02) 42%, transparent); }
-.entry-mark b { position: relative; width: 60px; height: 62px; background: rgba(255, 255, 255, .74); animation: entryMark .6s;
-  clip-path: path("M0 0H60V12H0Z M0 50H60V62H0Z M39.25 16.5H60L20.75 45.5H0Z"); }
+.entry-mark b { position: relative; width: 96px; height: 67px; background: rgba(255, 255, 255, .74); animation: entryMark .6s;
+  clip-path: path("M0.42 33.05L38.86 3.05C41.6 0.91 44.65 0 48 0C51.35 0 54.4 0.91 57.14 3.05L95.58 33.05C89.61 31.03 79.48 29.46 67.15 28.65C54.83 27.83 41.17 27.83 28.85 28.65C16.52 29.46 6.39 31.03 0.42 33.05ZM24.89 41.88C17.36 41.32 11.07 40.51 6.69 39.53C2.31 38.54 0 37.41 0 36.27C0 34.16 8.2 32.21 21.79 31.06C22.42 34.73 23.39 38.27 24.81 41.71ZM71.19 41.71C72.61 38.27 73.58 34.73 74.19 31.06C87.8 32.21 96 34.16 96 36.27C96 37.41 93.69 38.54 89.31 39.53C84.93 40.51 78.64 41.32 71.11 41.88ZM23.87 30.89C31.2 30.34 39.52 30.05 48 30.05C56.48 30.05 64.8 30.34 72.13 30.89C71.49 34.67 70.41 38.41 68.87 41.9C55.66 42.88 40.34 42.88 27.19 42.03C25.59 38.41 24.51 34.67 23.87 30.89ZM25.73 43.78L28.13 43.98C32.18 51.76 39.02 58.4 48 58.4C56.98 58.4 63.82 51.76 67.87 43.98L70.27 43.78C65.95 52.75 58.19 60.46 48 60.46C37.81 60.46 30.05 52.75 25.73 43.78ZM48.15 58.59C48.15 59 47.93 59.38 47.58 59.58C47.23 59.78 46.79 59.78 46.44 59.58C46.08 59.38 45.87 59 45.87 58.59C45.87 58.18 46.08 57.8 46.44 57.6C46.79 57.4 47.23 57.4 47.58 57.6C47.93 57.8 48.15 58.18 48.15 58.59ZM50.13 58.59C50.13 59 49.92 59.38 49.56 59.58C49.21 59.78 48.77 59.78 48.42 59.58C48.07 59.38 47.85 59 47.85 58.59C47.85 58.18 48.07 57.8 48.42 57.6C48.77 57.4 49.21 57.4 49.56 57.6C49.92 57.8 50.13 58.18 50.13 58.59ZM48.15 60.57C48.15 60.98 47.93 61.36 47.58 61.56C47.23 61.77 46.79 61.77 46.44 61.56C46.08 61.36 45.87 60.98 45.87 60.57C45.87 60.16 46.08 59.79 46.44 59.58C46.79 59.38 47.23 59.38 47.58 59.58C47.93 59.79 48.15 60.16 48.15 60.57ZM50.13 60.57C50.13 60.98 49.92 61.36 49.56 61.56C49.21 61.77 48.77 61.77 48.42 61.56C48.07 61.36 47.85 60.98 47.85 60.57C47.85 60.16 48.07 59.79 48.42 59.58C48.77 59.38 49.21 59.38 49.56 59.58C49.92 59.79 50.13 60.16 50.13 60.57ZM45.71 58.82L50.29 58.82L50.29 60.34L45.71 60.34L45.71 58.82ZM45.83 59.24L47.12 60.84C45.51 62.15 44.4 63.85 43.62 65.76C43.48 66.1 43.17 66.34 42.81 66.39C42.44 66.44 42.08 66.29 41.85 66C41.63 65.71 41.58 65.32 41.71 64.98C42.64 62.73 43.95 60.77 45.83 59.24ZM50.17 59.24C52.05 60.77 53.36 62.73 54.29 64.98C54.42 65.32 54.37 65.71 54.15 66C53.92 66.29 53.56 66.44 53.19 66.39C52.83 66.34 52.52 66.1 52.38 65.76C51.6 63.85 50.49 62.15 48.88 60.84L50.17 59.24Z"); }
 .entry-mark b::after { content: ""; position: absolute; inset: 0 -40px; transform: translate3d(-100%, 0, 0);
   background: linear-gradient(110deg, transparent 32%, #fff 50%, transparent 68%); animation: entrySheen .36s ease-in-out .12s; }
 .entry .bg { animation: entryFade .5s ease-out .4s backwards; }

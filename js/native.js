@@ -1,4 +1,4 @@
-/* ZELUM — Android app bridge (Capacitor). Everything here is a no-op on the web.
+/* GALEO — Android app bridge (Capacitor). Everything here is a no-op on the web.
    • Live workout notification (native foreground service) mirrors the in-app island.
    • Buttons on that notification (+15s, Skip, Set done) are queued natively and applied here.
    • Reminders are scheduled as exact Android notifications for the next 3 days.
@@ -77,7 +77,7 @@ const Native = {
     if (was !== null && was !== this.exact && (route === 'me' || route === 'settings')) render();
   },
   exactOn() { return this.exact === 'granted' || this.exact === 'na'; },
-  /* Opens Android's "Alarms & reminders" switch for Zelum, then reschedules with whatever the user chose */
+  /* Opens Android's "Alarms & reminders" switch for Galeo, then reschedules with whatever the user chose */
   async allowExact() {
     try { await this.p.notif.changeExactNotificationSetting(); } catch (e) { }
     await this.checkExact();
@@ -172,16 +172,16 @@ const Native = {
     const days = {};
     for (let i = 1; i <= 14; i++) { const n = addDays(k, i); days[n] = { due: buildDue(n).length, next: tr(isTrainingDay(n) ? 'Training day' : 'Rest day — recover well') }; }
     this.p.ledger.widgets({
-      day: k, days, tHabits: tr('habits done'), tPerfect: tr('Perfect day'), tOpen: tr('Open Zelum to see today'), tStreak: streak() > 1 ? tr(`${streak()} days in a row`) : '',
+      day: k, days, tHabits: tr('habits done'), tPerfect: tr('Perfect day'), tOpen: tr('Open Galeo to see today'), tStreak: streak() > 1 ? tr(`${streak()} days in a row`) : '',
       done: due.length - open.length, due: due.length, streak: streak(), rank: tr(`${li.title} · Lv ${li.lvl}`),
       accent: c.accent, faith: c.faith, next: tr(next), verse: tr(v.text), ref: tr(v.ref), quote: faithOn() ? tr(quoteOfDay()) : '',
       habits: [...open, ...due.filter(h => habitDone(h, k))].slice(0, 3).map(h => ({ name: tr(h.name), done: habitDone(h, k) })),
     }).catch(e => console.warn('widgets', e));
   },
   async testNotification() {
-    if (!(await this.ensurePermission())) return toast('Allow notifications for Zelum in Android settings');
+    if (!(await this.ensurePermission())) return toast('Allow notifications for Galeo in Android settings');
     if (this.exact === null) await this.checkExact();
-    await this.p.notif.schedule({ notifications: [{ id: 199999, title: tr('Zelum notifications are on'), body: tr('Reminders arrive even when Zelum is closed.'), schedule: { at: new Date(Date.now() + 2500), allowWhileIdle: true }, isExactNotification: this.exactOn(), channelId: 'reminders', smallIcon: 'ic_stat_ledger', iconColor: '#FFFFFF' }] });
+    await this.p.notif.schedule({ notifications: [{ id: 199999, title: tr('Galeo notifications are on'), body: tr('Reminders arrive even when Galeo is closed.'), schedule: { at: new Date(Date.now() + 2500), allowWhileIdle: true }, isExactNotification: this.exactOn(), channelId: 'reminders', smallIcon: 'ic_stat_ledger', iconColor: '#FFFFFF' }] });
     toast('Test notification in 2 seconds');
   },
 };

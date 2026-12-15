@@ -1,6 +1,6 @@
-/* ZELUM — first-run welcome (v1.17.0). Replaces the old 7-step onboarding card.
+/* GALEO — first-run welcome (v1.17.0). Replaces the old 7-step onboarding card.
    One question per screen, the person's name in the questions, a typed recap of their answers, a short lesson on
-   progressive overload, how Zelum works, then their plan. Never asks about money (it scares people off).
+   progressive overload, how Galeo works, then their plan. Never asks about money (it scares people off).
 
    It is a full-screen layer (#intro) on top of #app while S.onboarded is false; render() calls Intro.show(), and
    Intro.hide() once onboarded (also after "Restore" brings back a cloud copy).
@@ -190,11 +190,11 @@ const zSeg = (k, opts, cur) => `<div class="z-seg">${opts.map(([v, l]) => `<butt
 const Z_SCREENS = [
   { id: 'welcome', bar: false, html() {
       return `<div class="z-lang" role="group" aria-label="Language">${[['en', 'EN'], ['es', 'ES']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" data-z="lang" data-v="${v}">${l}</button>`).join('')}</div>
-      <div class="z-welcome">${logoSVG({ size: 108, cls: 'z-logo' })}<div class="z-kicker">WELCOME TO</div><h1 class="z-brand">ZELUM</h1><p class="z-tag">Train smarter. Every rep counts.</p></div>
+      <div class="z-welcome">${logoSVG({ size: 108, cls: 'z-logo' })}<div class="z-kicker">WELCOME TO</div><h1 class="z-brand">GALEO</h1><p class="z-tag">Train smarter. Every rep counts.</p></div>
       <div class="z-foot">
         <div class="z-slider idle"><div class="z-fill"></div><div class="z-label">Slide to begin</div><div class="z-pct">0%</div>
           <button class="z-thumb" aria-label="Slide to begin"><span class="z-go">${Z_IC.chevrons}</span><span class="z-ok">${Z_IC.check}</span></button></div>
-        ${Cloud.enabled() ? `<button class="z-restore" data-z="restore">Already use Zelum? <b>Restore with Google</b></button>` : ''}
+        ${Cloud.enabled() ? `<button class="z-restore" data-z="restore">Already use Galeo? <b>Restore with Google</b></button>` : ''}
       </div>`; }, mount: zSlider },
 
   { id: 'name', html() {
@@ -204,7 +204,7 @@ const Z_SCREENS = [
     mount() { setTimeout(() => this.q('input') && this.q('input').focus(), 350); } },
 
   { id: 'source', html() {
-      return `<div class="z-scroll"><h2 class="z-q">Nice to meet you, ${this.nm()}! How did you hear about Zelum?</h2>
+      return `<div class="z-scroll"><h2 class="z-q">Nice to meet you, ${this.nm()}! How did you hear about Galeo?</h2>
       <div class="z-opts">${[['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['youtube', 'YouTube'], ['play', 'Google Play'], ['friends', 'Friend or family'], ['other', 'Somewhere else']]
         .map(([v, l], i) => zOpt('source', v, l, i, this.a.source, `<span class="z-ic">${Z_IC[v]}</span>`)).join('')}</div></div>`; } },
 
@@ -250,7 +250,7 @@ const Z_SCREENS = [
 
   { id: 'level', html() {
       const a = this.a;
-      if (this.gym()) return `<div class="z-scroll"><h2 class="z-q">Your gym setup</h2><p class="z-hint">This shapes your plan, rep ranges and how fast Zelum adds weight.</p>
+      if (this.gym()) return `<div class="z-scroll"><h2 class="z-q">Your gym setup</h2><p class="z-hint">This shapes your plan, rep ranges and how fast Galeo adds weight.</p>
         <div class="z-form">
           <div class="z-field"><span>Experience</span>${zSeg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']], a.experience)}</div>
           <div class="z-field"><span>Session length</span>${zSeg('sessionMin', [[45, '45 min'], [60, '60 min'], [75, '75 min'], [90, '90 min']], a.sessionMin)}</div>
@@ -258,7 +258,7 @@ const Z_SCREENS = [
         </div></div>
         <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`;
       const st = (k, label) => `<div class="z-stepper"><span>${label}</span><button data-z="step" data-k="${k}" data-d="-1" aria-label="Less">−</button><input name="${k}" type="number" inputmode="numeric" value="${a[k]}"><button data-z="step" data-k="${k}" data-d="1" aria-label="More">+</button></div>`;
-      return `<div class="z-scroll"><h2 class="z-q">Your starting level</h2><p class="z-hint">Max strict reps in one set. A best guess is fine; Zelum adjusts as you log.</p>
+      return `<div class="z-scroll"><h2 class="z-q">Your starting level</h2><p class="z-hint">Max strict reps in one set. A best guess is fine; Galeo adjusts as you log.</p>
         <div class="z-form">${st('pullups', 'Pull-ups')}${st('pushups', 'Push-ups')}${st('dips', 'Dips')}
           <div class="z-field"><span>Pistol squat?</span>${zSeg('pistol', [['no', 'No'], ['assisted', 'Assisted'], ['yes', 'Yes']], a.pistol)}</div></div></div>
         <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
@@ -269,14 +269,14 @@ const Z_SCREENS = [
 
   { id: 'lesson', html() {
       return `<div class="z-scroll z-lesson"><h2>Progress isn't luck. It's overload.</h2><p class="z-lead">Muscles grow when the work goes up <b>a little, week after week</b>, not when you train harder at random.</p>
-      ${zChart(this.gym())}<p class="z-punch">And overload can be measured. <em>Zelum measures it for you.</em></p></div>
+      ${zChart(this.gym())}<p class="z-punch">And overload can be measured. <em>Galeo measures it for you.</em></p></div>
       <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
 
   { id: 'how', html() {
       const [h, d] = [['Your plan builds itself', "From your level, your days and your equipment. Today's workout is ready when you open the app."],
         ['Every rep counts', 'XP, ranks from Farmhand to King, habits and streaks.'],
         ['A coach that reads your log', 'Caleb tells you what to train today and when to add weight.']][this.how];
-      return `<h2 class="z-q">How Zelum works</h2>
+      return `<h2 class="z-q">How Galeo works</h2>
       <div class="z-how"><div class="z-visual">${zHowVisual.call(this, this.how)}</div><h3>${h}</h3><p class="z-desc">${d}</p></div>
       <div class="z-dots">${[0, 1, 2].map(i => `<i class="${i === this.how ? 'on' : ''}"></i>`).join('')}</div>
       <div class="z-foot"><button class="z-btn white" data-z="how">Continue</button></div>`; } },

@@ -1,4 +1,4 @@
-/* ZELUM — Google sign-in, cloud backup and phone ↔ computer sync (Firebase).
+/* GALEO — Google sign-in, cloud backup and phone ↔ computer sync (Firebase).
    Offline-first: the app always works from local data; when signed in, every change is
    pushed a few seconds later, and changes from your other device arrive live.
    Data lives at users/{uid} (meta) + users/{uid}/parts/p0..pN (the saved state, in chunks). */
@@ -233,7 +233,7 @@ function conflictSheet(cloud, cm) {
     return `${(st.workouts || []).length} workouts · level ${levelFromXP(xp)} · ${fmtN(xp)} XP`;
   };
   const when = t => t ? new Date(t).toLocaleString(LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
-  return `<h3 class="sheet-title">Which progress should Zelum keep?</h3>
+  return `<h3 class="sheet-title">Which progress should Galeo keep?</h3>
     <p class="small muted">This device and your Google account both have changes. The one you don't pick is kept as a safety copy on this device.</p>
     <button class="choice glass-btn mt" data-act="cloudKeep" data-v="cloud" style="width:100%"><b>${icon('upload', 'sm')} Google account</b><span class="small muted">${sum(cloud)} · saved ${when(cm.updated)}</span></button>
     <button class="choice glass-btn mt-s" data-act="cloudKeep" data-v="local" style="width:100%"><b>${icon('user', 'sm')} This device</b><span class="small muted">${sum(S)} · saved ${when(S.updatedAt)}</span></button>`;

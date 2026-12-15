@@ -1,4 +1,4 @@
-/* ZELUM — the thirty helmets of the Path to King (v1.27.0). Only shapes and movement: the engine is helm3d.js, and
+/* GALEO — the thirty helmets of the Path to King (v1.27.0). Only shapes and movement: the engine is helm3d.js, and
    helm.js decides when and where they are drawn. Names, levels and texts are in ranks.js (HELMETS), in the same order.
 
    make[i]() builds a helmet as one mesh cut into parts. part(pivot, move) starts a part that moves by itself:

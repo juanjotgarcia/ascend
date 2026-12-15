@@ -1,4 +1,4 @@
-/* ZELUM — "What's new": a one-time screen after an update.
+/* GALEO — "What's new": a one-time screen after an update.
 
    It appears once, the first time the app opens on a new version, and lists every release the person hasn't
    seen yet (newest first). New users never see it: finishing onboarding marks the current version as seen.
@@ -10,9 +10,19 @@
 
 const RELEASES = [
   {
+    v: '1.30.0', date: '2026-12-15',
+    title: 'Meet Galeo',
+    intro: 'Same app, new name. Everything you logged is still here.',
+    items: [
+      ['new', 'A name from the helmet', 'In Latin, galeo means "I put a helmet on". That is what you do here, one level at a time.'],
+      ['new', 'A straw hat as the logo', 'It is how everyone starts: with the humblest thing you can wear on your head, and a long road to the diamond helmet.'],
+      ['improved', 'New icon on Android', 'Your home screen shows the new name and icon once you install the newest Android app over this one. Your progress stays.'],
+    ],
+  },
+  {
     v: '1.29.1', date: '2026-12-15',
     title: 'A cleaner top on Today',
-    intro: 'The greeting is gone. Today now opens with the date and Zelum.',
+    intro: 'The greeting is gone. Today now opens with the date and Galeo.',
     items: [
       ['improved', 'No more greeting', 'Just the date, the logo and the name, so your helmet and your habits sit higher on the screen.'],
     ],
@@ -48,8 +58,8 @@ const RELEASES = [
       ['new', 'A real Path to King', 'A road you climb from the bottom. Thirty helmets, each in its own place: a castle, a volcano, a Viking ship, the moon. Tap any of them to see it move, also the ones you still have to earn.'],
       ['new', 'A fire for your streak', 'It starts small and yellow, and grows and changes color every day you show up. After a year it has every color. Tap it to see what comes next.'],
       ['new', 'Three new palettes', 'Aurora, Glacier and Dune. The round button at the top of Today opens every palette and the colors from your music.'],
-      ['new', 'One color, a whole palette', 'Slide to a color you like and Zelum builds a palette around it that stays easy to read. In Pro.'],
-      ['improved', 'Colors from any music app', 'Spotify, YouTube Music, Apple Music, Deezer: in the Android app Zelum takes the colors of whatever is playing.'],
+      ['new', 'One color, a whole palette', 'Slide to a color you like and Galeo builds a palette around it that stays easy to read. In Pro.'],
+      ['improved', 'Colors from any music app', 'Spotify, YouTube Music, Apple Music, Deezer: in the Android app Galeo takes the colors of whatever is playing.'],
       ['improved', 'Light on every phone', 'Only the helmet you are looking at moves, and it adapts to your phone by itself. Settings → Training & app → Helmet makes it a still picture.'],
     ],
   },
@@ -60,7 +70,7 @@ const RELEASES = [
     items: [
       ['new', 'A glass menu', 'The color of your screen comes through it, and a light in your palette marks where you are.'],
       ['new', 'A glass workout bar', 'It glows green while you train and changes color while you rest.'],
-      ['improved', 'Easy to read, also on slower phones', 'The glass darkens what is behind your text. On slower phones Zelum keeps the look without the blur.'],
+      ['improved', 'Easy to read, also on slower phones', 'The glass darkens what is behind your text. On slower phones Galeo keeps the look without the blur.'],
     ],
   },
   {
@@ -77,23 +87,23 @@ const RELEASES = [
   {
     v: '1.22.0', date: '2026-12-14',
     title: 'One number, one next step',
-    intro: 'Zelum is calmer: mostly black and white, with color only where it tells you something. Each screen starts with the number that matters and what it means.',
+    intro: 'Galeo is calmer: mostly black and white, with color only where it tells you something. Each screen starts with the number that matters and what it means.',
     items: [
       ['new', 'Today starts with today', 'Your day in one number, what it means, and your workout with its Start button right below.'],
       ['improved', 'A quieter look', 'Flat cards, white buttons and one accent. Your palette is still yours: it colors your rings, tabs and links.'],
       ['improved', 'Coach Caleb never in the way', 'The Coach button now sits next to the menu, so it no longer covers your habits.'],
-      ['improved', 'Reminders with your numbers', 'They tell you what you did last time and what to aim for today. Zelum offers to turn them on after a workout.'],
-      ['fixed', 'The right next workout', 'If you swap the day Zelum suggests, the one you skipped comes next instead of repeating the one you just did.'],
+      ['improved', 'Reminders with your numbers', 'They tell you what you did last time and what to aim for today. Galeo offers to turn them on after a workout.'],
+      ['fixed', 'The right next workout', 'If you swap the day Galeo suggests, the one you skipped comes next instead of repeating the one you just did.'],
       ['fixed', 'Small things', 'Coach Caleb no longer suggests a question he can\'t answer, and the calorie mission counts calories, not liters.'],
     ],
   },
   {
     v: '1.21.0', date: '2026-12-13',
     title: 'A calmer start',
-    intro: 'Opening Zelum now feels like one smooth movement: the Z for a moment, and then your day.',
+    intro: 'Opening Galeo now feels like one smooth movement: the logo for a moment, and then your day.',
     items: [
-      ['new', 'A new opening', 'The Z appears, a soft light crosses it and your screen takes its place, all in about a second.'],
-      ['improved', 'Today is there sooner', 'When you come back during the day, Zelum shows your Today screen right away while the rest finishes loading.'],
+      ['new', 'A new opening', 'The logo appears, a soft light crosses it and your screen takes its place, all in about a second.'],
+      ['improved', 'Today is there sooner', 'When you come back during the day, Galeo shows your Today screen right away while the rest finishes loading.'],
       ['improved', 'Your colors from the start', 'The background opens in your own palette instead of changing color halfway.'],
       ['fixed', 'Nothing appears out of place', 'The Coach button and an empty menu no longer show up before your screen.'],
     ],
@@ -130,9 +140,9 @@ const RELEASES = [
     title: 'Safer and sturdier',
     intro: 'A round of work under the hood so your progress and your account stay safe.',
     items: [
-      ['fixed', 'Safer sign-in on Android', 'Zelum now only accepts a Google sign-in that it started itself.'],
+      ['fixed', 'Safer sign-in on Android', 'Galeo now only accepts a Google sign-in that it started itself.'],
       ['improved', 'No frozen screens', 'If a screen ever hits a problem, it tells you and offers Try again, and the other tabs keep working.'],
-      ['improved', 'Your progress is protected', 'If saved progress can\'t be opened, Zelum keeps a copy instead of starting over. Me → Settings → Your data can download it.'],
+      ['improved', 'Your progress is protected', 'If saved progress can\'t be opened, Galeo keeps a copy instead of starting over. Me → Settings → Your data can download it.'],
       ['fixed', 'Song names', 'Songs and videos with unusual characters in their names now show correctly in Appearance.'],
     ],
   },
@@ -147,17 +157,17 @@ const RELEASES = [
   {
     v: '1.17.0', date: '2026-12-01',
     title: 'A new welcome',
-    intro: 'People who install Zelum now get to know it one question at a time, and Zelum gets to know them: how they train, how last week went and what gets in their way.',
+    intro: 'People who install Galeo now get to know it one question at a time, and Galeo gets to know them: how they train, how last week went and what gets in their way.',
     items: [
       ['new', 'Slide to begin', 'A glass bar that turns from red to green as you slide.'],
-      ['new', 'Your answers, read back', 'Zelum types out what it heard, then shows how progressive overload works and builds a plan around it.'],
+      ['new', 'Your answers, read back', 'Galeo types out what it heard, then shows how progressive overload works and builds a plan around it.'],
       ['improved', 'A plan that fits', 'Training days start from how much you really trained last week, and the plan names what it does for the things you said get in your way.'],
     ],
   },
   {
     v: '1.16.0', date: '2026-11-29',
     title: 'Your weekly review',
-    intro: 'Zelum now reviews your training, habits, nutrition and water every week, month, quarter and year, compares them with the period before and tells you what to focus on next.',
+    intro: 'Galeo now reviews your training, habits, nutrition and water every week, month, quarter and year, compares them with the period before and tells you what to focus on next.',
     items: [
       ['new', 'Weekly review', 'On your review day (Monday unless you change it) a full-screen review opens once: your score, wins, interactive charts and three moves for next week. It also waits on Today for a few days.'],
       ['new', 'Insights', 'Today → This week → Insights: day, week, month and year views with tap-able bars, comparisons with the period before and tips that quote your own numbers.'],
@@ -186,7 +196,7 @@ const RELEASES = [
   },
   {
     v: '1.15.0', date: '2026-11-26',
-    title: 'Zelum in Spanish',
+    title: 'Galeo in Spanish',
     intro: 'The whole app now speaks Spanish: screens, Coach Caleb, reminders and the exercise library.',
     items: [
       ['new', 'Choose your language', 'Me → Settings → Language: Automatic (follows your phone), English or Español. You can also pick it on the welcome screen.'],
@@ -207,7 +217,7 @@ const RELEASES = [
   {
     v: '1.14.0', date: '2026-11-24',
     title: 'Fluid motion',
-    intro: 'Zelum now moves like your phone\'s own apps: soft, springy and fast.',
+    intro: 'Galeo now moves like your phone\'s own apps: soft, springy and fast.',
     items: [
       ['new', 'Elastic edges', 'Pull past the top or bottom of a screen and it stretches, then springs back. A fast scroll bounces softly at the end.'],
       ['new', 'Compact title', 'When the big title scrolls away, a slim bar with the screen\'s name stays at the top.'],
@@ -218,17 +228,17 @@ const RELEASES = [
   },
   {
     v: '1.13.1', date: '2026-11-24',
-    title: 'Meet Zelum',
+    title: 'A new name',
     intro: 'Thanks for training with us. We hope you\'re enjoying the app! This is our biggest update yet: a new name, a smoother feel and new ways to go further.',
     items: [
-      ['new', 'A new name and look', 'Ledger is now Zelum (Latin for "zeal"), with a new logo on your home screen.'],
+      ['new', 'A new name and look', 'The app has a new name, and a new logo on your home screen.'],
       ['new', 'Plans', 'Free keeps everything you need to train. Basic and Pro add skill trees, unlimited habits, Coach analysis, Records and custom routines. Lifetime is Pro with one payment.'],
       ['new', 'Faith mode', 'Verse of the day, Scripture in workouts and prayer habits now live behind one switch in Me → Settings.'],
       ['new', 'Graphics setting', 'Me → Settings → Graphics. Auto switches slower phones to Smooth so scrolling stays fluid.'],
       ['improved', 'Much smoother', 'Taps respond up to 5× faster, screens crossfade and a pill slides between tabs. Built for 120 Hz screens.'],
       ['improved', 'Your account, your choice', 'Delete your account and cloud backup any time from Me → Account.'],
       ['improved', 'Reminders', 'Exact reminder times are now optional (Me → Notifications → Exact times).'],
-      ['fixed', 'Updates arrive right away', 'Zelum now refreshes itself a few seconds after an update is ready, instead of waiting for a full restart.'],
+      ['fixed', 'Updates arrive right away', 'Galeo now refreshes itself a few seconds after an update is ready, instead of waiting for a full restart.'],
       ['fixed', 'Smoother sheets', 'Pop-up sheets no longer blur the whole screen, which caused stutter on some Android phones.'],
       ['fixed', 'Music colors', 'Could fail when the app went to the background while it was still starting.'],
       ['fixed', 'Badges', 'Three gym badges were listed twice.'],

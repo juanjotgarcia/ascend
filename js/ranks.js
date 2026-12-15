@@ -1,4 +1,4 @@
-/* ZELUM — the Path to King: 11 ranks and 30 helmets. The helmets are built in helmets.js (same order as here) and shown by
+/* GALEO — the Path to King: 11 ranks and 30 helmets. The helmets are built in helmets.js (same order as here) and shown by
    helm.js: Helm.img() is a picture, Helm.stage() the one that moves. Levels and XP are counted in store.js. */
 
 const RANKS = [

@@ -1,4 +1,4 @@
-/* ZELUM — the small 3D engine that draws the helmets (v1.27.0).
+/* GALEO — the small 3D engine that draws the helmets (v1.27.0).
 
    Why not Three.js: it would add about 700 KB to draw one helmet. This file does only what a helmet needs, with WebGL 2,
    and nothing is downloaded: every shape is built here from a few numbers (a sphere, a profile turned around an axis, a

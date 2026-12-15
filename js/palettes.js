@@ -1,4 +1,4 @@
-/* ZELUM — the palettes of Settings → Appearance: the colors of the app as cards, and a whole palette from one color.
+/* GALEO — the palettes of Settings → Appearance: the colors of the app as cards, and a whole palette from one color.
    Nothing new is stored: a card sets S.settings.theme.preset, and "Your color" fills S.settings.theme.colors, the same
    fields the color pickers use. Plans: 'themes' for the palettes, 'colors' for a color of your own (plans.js). */
 
@@ -46,7 +46,7 @@ const hueTrack = `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => 
 function hueRow() {
   const open = can('colors'), custom = Object.keys(themeNow().colors || {}).length > 0;
   return `<div class="hue ${open ? '' : 'off'}" style="--track:${hueTrack}" ${open ? '' : 'data-act="openPlans" data-f="colors"'}>
-    <span class="hue-t"><b>Your color</b> ${lockTag('colors')}<span class="muted">${custom && open ? '' : 'Pick one, Zelum matches the rest'}</span>${custom && open ? '<button class="link" data-act="themeReset">Reset colors</button>' : ''}</span>
+    <span class="hue-t"><b>Your color</b> ${lockTag('colors')}<span class="muted">${custom && open ? '' : 'Pick one, Galeo matches the rest'}</span>${custom && open ? '<button class="link" data-act="themeReset">Reset colors</button>' : ''}</span>
     <input type="range" min="0" max="359" value="${accentHue()}" ${open ? 'data-input="themeHue" data-change="themeColorDone"' : 'disabled'} aria-label="Your color"></div>`;
 }
 

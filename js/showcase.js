@@ -1,4 +1,4 @@
-/* ZELUM — full plan comparison: every paid feature as a small live screen you can touch (v1.20.0).
+/* GALEO — full plan comparison: every paid feature as a small live screen you can touch (v1.20.0).
 
    Nothing here is a drawing or an image. Each preview calls the app's own screen code (viewFuel, missionsCard,
    coachTab…) with an example person's data, so it always matches the real screen: same parts, colors and language,

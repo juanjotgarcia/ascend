@@ -1,4 +1,4 @@
-/* ZELUM — game & training logic: progressive overload, PRs, nutrition targets,
+/* GALEO — game & training logic: progressive overload, PRs, nutrition targets,
    habits, streaks, missions, achievements, goal progress and the Coach. */
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

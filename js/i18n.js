@@ -1,4 +1,4 @@
-/* ZELUM — languages (v1.15.0). English is written straight into the templates; Spanish lives in js/lang-es.js
+/* GALEO — languages (v1.15.0). English is written straight into the templates; Spanish lives in js/lang-es.js
    as a dictionary from the English text to the Spanish text, so the screens' code stays one readable version.
    - Loaded first. Reads the choice from localStorage (per device, like Graphics): 'auto' follows the phone.
    - In Spanish, every HTML string the app writes (innerHTML, insertAdjacentHTML) is translated on its way in:

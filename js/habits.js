@@ -1,4 +1,4 @@
-/* ZELUM — advanced habits.
+/* GALEO — advanced habits.
    Three kinds:  check (yes/no) · count (an amount: glasses, pages, minutes…) · quit (break a bad habit).
    Schedules: every day, chosen weekdays, or N times per week. Time of day groups the list.
    Streaks respect schedules; quit habits track clean time live, with milestones, urges and slips. */

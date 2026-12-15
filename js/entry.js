@@ -1,10 +1,10 @@
-/* ZELUM — the opening (v1.21.0): the Z appears, a band of light crosses it, and the Today screen is already there.
+/* GALEO — the opening (v1.21.0): the hat appears, a band of light crosses it, and the Today screen is already there.
 
    index.html used to be drawn once before its scripts had loaded: default colors, an empty menu and the Coach button
-   alone, for 1.7 s on a phone. So Zelum now keeps a small note of how Today looked (colors, screen, menu). The next
+   alone, for 1.7 s on a phone. So Galeo now keeps a small note of how Today looked (colors, screen, menu). The next
    opening shows that note in the first frame, and the real screen takes over in place when the scripts are ready.
      start()     from <head>, before anything is drawn: the person's colors
-     show()      right after the page's markup: the Z, and the note if it is from today
+     show()      right after the page's markup: the hat, and the note if it is from today
      takeOver()  the first render, called by app.js
      save()      writes the note, when the app goes to the background
    Loaded before every other script, so start() and show() can't use anything from them. Styles: "The opening" in
@@ -26,8 +26,9 @@ const Entry = {
   show() {
     if (this.known) document.body.insertAdjacentHTML('beforeend', '<div class="entry-mark" aria-hidden="true"><i></i><b></b></div>');
     const n = this.note;
-    // Not for yesterday's note, another language, or a link to another screen: then the Z plays and the screen follows when it's ready
-    if (!n || n.day !== this.day() || n.lang !== this.lang || !/^#?(today)?$/.test(location.hash)) return;
+    // Not for yesterday's note, another language, or a link to another screen: then the hat plays and the screen follows when it's ready
+    // and not a note from before the name changed (v1.30): it would show the old name and logo for a moment
+    if (!n || n.app !== 'galeo' || n.day !== this.day() || n.lang !== this.lang || !/^#?(today)?$/.test(location.hash)) return;
     const nav = document.getElementById('nav');
     document.getElementById('view').innerHTML = n.view; nav.innerHTML = n.nav; nav.style.cssText = n.navStyle;
     this.shown = true;
@@ -48,7 +49,7 @@ const Entry = {
     } else {
       if (!S.onboarded && mark) mark.remove();
       render(true);
-      // Ready before the Z has finished: come in as it leaves. Ready later: come in right away.
+      // Ready before the hat has finished: come in as it leaves. Ready later: come in right away.
       const a = S.onboarded && mark ? mark.getAnimations()[0] : null;   // runs for exactly those 0.52 s
       root.style.setProperty('--entry-d', (a ? Math.max(0, 520 - (a.currentTime || 0)) : 0) + 'ms');
       root.classList.remove('entry-wait'); root.classList.add('entry-in');
@@ -69,7 +70,7 @@ const Entry = {
       if (song) song.textContent = '';   // the song will be another one, or none
       t.content.querySelectorAll('.helm-stage canvas, .fire canvas').forEach(n => n.remove());   // what moves can't be saved: its picture stays
       t.content.querySelectorAll('.helm-stage, .fire').forEach(n => n.classList.remove('live'));
-      localStorage.setItem(this.KEY, JSON.stringify({ day: this.day(), lang: this.lang, lite: root.classList.contains('gfx-lite'),
+      localStorage.setItem(this.KEY, JSON.stringify({ app: 'galeo', day: this.day(), lang: this.lang, lite: root.classList.contains('gfx-lite'),
         vars: [...themeVars(themeColors(false)), ...['--glow-o', '--blur-px'].map(k => [k, root.style.getPropertyValue(k)])],
         view: t.innerHTML, nav: nav.innerHTML, navStyle: nav.style.cssText }));
     } catch (e) { }   // storage full: the next opening simply has no note

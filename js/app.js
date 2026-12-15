@@ -1,6 +1,6 @@
-/* ZELUM — views, navigation and actions. */
+/* GALEO — views, navigation and actions. */
 
-const VERSION = '1.29.1';
+const VERSION = '1.30.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -124,7 +124,7 @@ function renderNav() {
   nav.style.setProperty('--ni', ni); nav.style.setProperty('--nc', NAV.length);
   morphHTML(nav, `
     <i class="nav-pill" aria-hidden="true"></i>
-    <div class="brand">${logoSVG({ size: 34 })}<span>ZELUM</span></div>
+    <div class="brand">${logoSVG({ size: 34 })}<span>GALEO</span></div>
     ${NAV.map(n => `<button class="nav-btn ${route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today') ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}">
       <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'me' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
     <button class="nav-btn coach-side" data-act="coach"><span class="nav-ic">${icon('chat')}</span><span class="nav-l">Coach</span></button>`);
@@ -144,7 +144,7 @@ const cardHead = (title, right = '', ic = '') => `<div class="card-head"><h3>${i
 function viewToday() {
   return `
   <header class="page-head today-top">
-    <div class="grow"><p class="eyebrow">${fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${logoSVG({ size: 32 })}Zelum</h1></div>
+    <div class="grow"><p class="eyebrow">${fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${logoSVG({ size: 32 })}Galeo</h1></div>
     ${fireButton()}${lookButton()}
   </header>
   ${levelCard()}
@@ -158,7 +158,7 @@ function viewToday() {
 
 function questCard() {
   const g = S.goal;
-  if (!g) return card(`${cardHead('Main Quest', '', 'target')}<p class="muted">Everything in Zelum points to one goal. Choose yours.</p><button class="btn primary wide mt" data-act="pickGoal">Choose Main Quest</button>`, 'quest-card');
+  if (!g) return card(`${cardHead('Main Quest', '', 'target')}<p class="muted">Everything in Galeo points to one goal. Choose yours.</p><button class="btn primary wide mt" data-act="pickGoal">Choose Main Quest</button>`, 'quest-card');
   const gp = goalProgress(), dl = goalDaysLeft();
   const action = g.type === 'skill' ? `<button class="btn soft" data-act="openSkill" data-skill="${g.skill}">Open skill tree ${lockTag('skills')}</button>`
     : g.type === 'reps' ? `<button class="btn soft" data-act="maxTest">Log a max test</button>`
@@ -377,7 +377,7 @@ function weeklyCoachCard() {
   if (!R.sessions && !R.sessionsPrev) return '';
   const pct = (a, b) => b ? Math.round((a / b - 1) * 100) : null, dv = pct(R.vol, R.volPrev);
   const delta = (a, b, unit = '') => { const d = a - b; return b || a ? `<span class="tiny ${d > 0 ? 'green-t' : d < 0 ? 'red-t' : 'muted'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)}${unit}</span>` : ''; };
-  const verdict = dv === null ? 'First week on record — next week Zelum compares the two.'
+  const verdict = dv === null ? 'First week on record — next week Galeo compares the two.'
     : dv > 15 ? 'Big jump in volume. Great work — sleep and eat well so it sticks.'
     : dv >= 0 ? 'Steady progress. This is exactly how strength is built.'
     : dv > -20 ? 'A bit less than last week. Fine if you were tired — aim for your planned days.'
@@ -551,7 +551,7 @@ function settingsSection(id) {
   switch (id) {
     case 'notifications': return card(notifCardHTML(), 'notif-card');
     case 'insights': return planView('analytics', () => card(insSettingsHTML()));
-    case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Zelum's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
+    case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Galeo's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
       <div class="choice-list mt">${LANGS.map(([v, l]) => `<button class="choice glass-btn ${I18N.pref === v ? 'on' : ''}" data-act="setLang" data-v="${v}"><b>${l}</b>${v === 'auto' ? `<span class="small muted">Follows your phone · ${langName(I18N.sys)}</span>` : ''}</button>`).join('')}</div>`);
     case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Choose a palette, then tune any color — accent, glows, XP, streak flames, water, food${faithOn() ? ', faith' : ''}.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
     case 'general': return card(`${cardHead('Settings', '', 'settings')}
@@ -584,7 +584,7 @@ function settingsSection(id) {
         ${installEvt ? `<button class="btn primary" data-act="install">${icon('download', 'sm')} Install app</button>` : ''}
         <button class="btn ghost danger-text" data-act="resetAll">${icon('trash', 'sm')} Reset</button>
       </div>
-      ${safetyCopy() ? '<p class="tiny muted mt">Zelum keeps a safety copy of the progress it last replaced (a sync from another device, an import or a start-up problem). <button class="link" data-act="exportSafety">Download safety copy</button></p>' : ''}
+      ${safetyCopy() ? '<p class="tiny muted mt">Galeo keeps a safety copy of the progress it last replaced (a sync from another device, an import or a start-up problem). <button class="link" data-act="exportSafety">Download safety copy</button></p>' : ''}
       <p class="tiny muted mt">iPhone: open in Safari → Share → <b>Add to Home Screen</b>. Android/PC: browser menu → <b>Install app</b>. · <button class="link" data-act="whatsNew">v${VERSION} · What's new</button> · <button class="link" data-act="privacy">Privacy policy</button>${ErrLog.list().length ? ' · <button class="link" data-act="copyErrors">Copy error log</button>' : ''}${engineTag()}</p>`);
   }
   return '';
@@ -600,7 +600,7 @@ function viewSettings() {
   return `<header class="page-head set-head">${back}<div class="grow"><p class="eyebrow">Me</p><h1>Settings</h1></div></header>
     ${SETTINGS_GROUPS.map(g => `<div class="sgroup glass">${g.map(id => row(SETTINGS_SECS.find(x => x.id === id))).join('')}</div>`).join('')}
     <div class="sgroup glass"><button class="srow" data-act="whatsNew"><span class="s-ic" style="--tc:var(--accent-hi)">${icon('info', 'sm')}</span>
-      <span class="grow"><b>What's new</b><span>Zelum ${VERSION}</span></span>${icon('right', 'sm s-chev')}</button></div>`;
+      <span class="grow"><b>What's new</b><span>Galeo ${VERSION}</span></span>${icon('right', 'sm s-chev')}</button></div>`;
 }
 
 /* =====================================================================
@@ -780,7 +780,7 @@ function tick() {
 }
 
 /* ---------- Updates ----------
-   The service worker opens Zelum from the copy on the phone (instant, offline) and downloads any new version in
+   The service worker opens Galeo from the copy on the phone (instant, offline) and downloads any new version in
    the background. When one is ready it says so, and the app restarts into it at a calm moment: right away when
    nothing is open, otherwise once sheets are closed and no rest timer runs, or silently when the app goes to the
    background. Progress is saved first; an active workout survives the restart. */
@@ -796,7 +796,7 @@ const Updater = {
     const v = this.pending; this.pending = null; this.going = true;
     try { saveNow(false); } catch (e) { }
     if (silent) return location.reload();
-    toast(`${icon('refresh', 'xs')} Updating Zelum to v${esc(v)}…`);
+    toast(`${icon('refresh', 'xs')} Updating Galeo to v${esc(v)}…`);
     setTimeout(() => location.reload(), 900);
   },
   check() {
@@ -1015,7 +1015,7 @@ const ACT = {
   cloudSignIn: () => Cloud.signIn(),
   setLang: d => { if (d.v !== I18N.pref) setLang(d.v); },
   privacy: () => { const url = new URL('privacy.html', location.href).href; if (Native.isApp) Native.openBrowser(url); else window.open(url, '_blank', 'noopener'); },
-  cloudDelete: () => askConfirm('Delete your account?', 'This permanently deletes your Zelum cloud backup and your sign-in from Zelum\'s servers. It can\'t be undone. Your progress stays on this device, and you can export a backup from Me first.', 'Delete forever', () => Cloud.deleteAccount()),
+  cloudDelete: () => askConfirm('Delete your account?', 'This permanently deletes your Galeo cloud backup and your sign-in from Galeo\'s servers. It can\'t be undone. Your progress stays on this device, and you can export a backup from Me first.', 'Delete forever', () => Cloud.deleteAccount()),
   cloudSignOut: () => askConfirm('Sign out?', 'Your progress stays on this device. Sign in again any time to sync.', 'Sign out', () => Cloud.signOut().then(() => render()), false),
   cloudSync: async () => { if (!Cloud.user) return; SFX.play('swoosh'); if (Cloud.unsynced()) await Cloud.push(); else await Cloud.reconcile(await Cloud.ref().get(), true); if (Cloud.status === 'synced') toast(`${icon('check', 'xs')} Up to date`); },
   cloudKeep: async d => {
@@ -1059,7 +1059,7 @@ const RENDER_MODES = [['standard', 'Standard (default)'], ['layer', 'Layered'], 
 const CHG = {
   helmMode: el => { Helm.setMode(el.value); render(); toast(el.value === 'still' ? 'Helmet: still picture' : 'Helmet: moving'); },
   gfx: el => { Gfx.set(el.value); render(); toast(`Graphics: ${el.value === 'auto' ? 'Auto' : el.value === 'smooth' ? 'Smooth' : 'Full glass'}`); },
-  rendering: el => Native.p.ledger.rendering({ mode: el.value }).then(r => { Native.renderMode = r.mode; toast(`Drawing mode: ${RENDER_MODES.find(m => m[0] === r.mode)?.[1] || r.mode}`); }).catch(() => toast('Update the Zelum app to change this')),
+  rendering: el => Native.p.ledger.rendering({ mode: el.value }).then(r => { Native.renderMode = r.mode; toast(`Drawing mode: ${RENDER_MODES.find(m => m[0] === r.mode)?.[1] || r.mode}`); }).catch(() => toast('Update the Galeo app to change this')),
   setVal: el => { const s = S.active.entries[el.dataset.e].sets[el.dataset.s]; s[el.dataset.f] = Math.max(0, parseFloat(el.value) || 0); save(); },
   swapEx: el => { const old = S.active.entries[el.dataset.e], n = makeEntry(el.value, null, null, old && old.lo && getEx(el.value)?.gym ? { sets: old.sets.length, rest: old.rest } : null); S.active.entries[el.dataset.e] = n; save(); render(); },
   addEx: el => { if (!el.value) return; S.active.entries.push(makeEntry(el.value)); save(); render(); setTimeout(() => document.getElementById(`ex-${S.active.entries.length - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); },
@@ -1083,11 +1083,11 @@ const CHG = {
         askConfirm('Import backup?', `This replaces the data on this device with the backup (${data.workouts.length} workouts).`, 'Import', () => {
           const before = S;
           try { localStorage.setItem(PREV_KEY, JSON.stringify(S)); } catch (e) { }   // safety copy of what the backup replaces
-          try { S = migrate(data); } catch (e) { S = before; ErrLog.add(e, 'import'); return toast('That file is not a Zelum backup'); }
+          try { S = migrate(data); } catch (e) { S = before; ErrLog.add(e, 'import'); return toast('That file is not a Galeo backup'); }
           Plan.carry(before);   // an older backup never takes a plan away
           applyTheme(); saveNow(); render(true); toast('Backup imported');
         }, false);
-      } catch (e) { toast('That file is not a Zelum backup'); }
+      } catch (e) { toast('That file is not a Galeo backup'); }
     };
     r.readAsText(f);
   },
@@ -1148,7 +1148,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 window.addEventListener('error', e => { window.__ledgerErr = String(e.message || e.error || 'error'); });
 setTimeout(() => {
   const v = document.getElementById('view');
-  if (v && (!v.innerHTML.trim() || !Entry.ready) && !document.getElementById('intro')) Entry.release(), v.innerHTML = `<div class="handback-card glass" style="margin:30vh auto 0"><h2>Zelum couldn't start</h2><p class="muted small">${esc(window.__ledgerErr || 'Unknown error')}</p><button class="btn primary wide mt" onclick="location.reload()">Reload</button></div>`;
+  if (v && (!v.innerHTML.trim() || !Entry.ready) && !document.getElementById('intro')) Entry.release(), v.innerHTML = `<div class="handback-card glass" style="margin:30vh auto 0"><h2>Galeo couldn't start</h2><p class="muted small">${esc(window.__ledgerErr || 'Unknown error')}</p><button class="btn primary wide mt" onclick="location.reload()">Reload</button></div>`;
 }, 4000);
 load();
 applyTheme();
@@ -1163,7 +1163,7 @@ weeklyReview = memoState(weeklyReview);
 Entry.takeOver();   // the first render
 if (loadFailed) {   // store.js kept the unreadable save in RESCUE_KEY instead of starting over on top of it
   ErrLog.add(loadFailed, 'load');
-  setTimeout(() => askConfirm('Your saved progress couldn\'t be opened', 'Nothing is lost: Zelum kept a copy on this device. Download it and keep it safe, then import it from Me → Settings → Your data. If you use Google sign-in, signing in restores your cloud backup.', 'Download the copy', () => ACT.exportSafety(), false), 800);
+  setTimeout(() => askConfirm('Your saved progress couldn\'t be opened', 'Nothing is lost: Galeo kept a copy on this device. Download it and keep it safe, then import it from Me → Settings → Your data. If you use Google sign-in, signing in restores your cloud backup.', 'Download the copy', () => ACT.exportSafety(), false), 800);
 }
 setInterval(tick, 250);
 WhatsNew.maybeShow();   // once per update

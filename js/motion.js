@@ -1,4 +1,4 @@
-/* Zelum — Motion (v1.14): the feel of a flagship phone's own settings screens.
+/* Galeo — Motion (v1.14): the feel of a flagship phone's own settings screens.
    - Elastic edges: pull past the top or bottom and the screen stretches with resistance, then springs back.
      A fling that hits an edge bounces softly instead of stopping dead.
    - Collapsing title: once the big title scrolls away, a compact bar with the screen's name settles in at the top.

@@ -1,4 +1,4 @@
-/* ZELUM — UI primitives: icons, formatting, rings, charts, sheets, toasts, effects. */
+/* GALEO — UI primitives: icons, formatting, rings, charts, sheets, toasts, effects. */
 
 const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -67,7 +67,7 @@ const col = c => COLORS[c] || c || 'var(--blue)';
 let svgIdPrefix = '';
 
 /* ---------- Theme ---------- */
-/* The look in use. Palettes belong to one plan; colors of your own, glow and blur to another. Without the plan Zelum
+/* The look in use. Palettes belong to one plan; colors of your own, glow and blur to another. Without the plan Galeo
    wears its standard look, and what the person had chosen stays saved for when the plan is back. */
 function themeNow() {
   const t = S.settings.theme || THEME_DEFAULTS, preset = can('themes') || FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset;
@@ -100,15 +100,17 @@ function applyTheme({ fade = false } = {}) {
   // Browser tab / desktop icon follows the logo colors
   const fav = document.querySelector('link[rel=icon]');
   if (typeof Helm !== 'undefined') Helm.theme(c.accent);   // plumes, ribbons and cords
-  if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(logoSVG({ mark: c.logo, bg: c.logoBg, size: 64, xmlns: true }));
+  if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(logoSVG({ mark: c.logo, bg: c.logoBg, size: 32, xmlns: true }));
 }
 
-/* The Zelum mark: a split Z (two bars and a free-standing diagonal). Same geometry as icons/icon.svg
-   and the icon generators in tools/ (512 x 512 units). */
-const LOGO_PATH = 'M136 132H376V180H136Z M136 332H376V380H136Z M293 198H376L219 314H136Z';
+/* The Galeo mark: a straw hat with its strap tied (512 x 512 units, only M L C Z). LOGO_SMALL is for 40 px and less, where
+   the strap and the knot would vanish: a bigger hat, a thicker strap, no knot. This is the one place that holds the drawing:
+   tools/logo.py reads it from here for every icon (icons/, Android). The opening has its own copy in styles.css. */
+const LOGO_PATH = 'M99.9 255.4L226 157C235 150 245 147 256 147C267 147 277 150 286 157L412.1 255.4C392.5 248.8 359.3 243.7 318.8 241C278.4 238.3 233.6 238.3 193.2 241C152.7 243.7 119.5 248.8 99.9 255.4ZM180.2 284.4C155.4 282.6 134.8 279.9 120.4 276.7C106.1 273.5 98.5 269.8 98.5 266C98.5 259.1 125.4 252.7 170 248.9C172.1 261 175.3 272.6 179.9 283.9ZM332.1 283.9C336.7 272.6 339.9 261 341.9 248.9C386.6 252.7 413.5 259.1 413.5 266C413.5 269.8 405.9 273.5 391.6 276.7C377.2 279.9 356.6 282.6 331.8 284.4ZM176.8 248.4C200.9 246.6 228.2 245.6 256 245.6C283.8 245.6 311.1 246.6 335.2 248.4C333.1 260.8 329.5 273 324.5 284.5C281.1 287.7 230.9 287.7 187.7 284.9C182.5 273 178.9 260.8 176.8 248.4ZM182.9 290.7L190.8 291.3C204.1 316.8 226.5 338.6 256 338.6C285.5 338.6 307.9 316.8 321.2 291.3L329.1 290.7C314.9 320.1 289.4 345.4 256 345.4C222.6 345.4 197.1 320.1 182.9 290.7ZM256.5 339.2C256.5 340.6 255.8 341.8 254.6 342.5C253.5 343.2 252 343.2 250.9 342.5C249.7 341.8 249 340.6 249 339.2C249 337.9 249.7 336.7 250.9 336C252 335.3 253.5 335.3 254.6 336C255.8 336.7 256.5 337.9 256.5 339.2ZM263 339.2C263 340.6 262.3 341.8 261.1 342.5C260 343.2 258.5 343.2 257.4 342.5C256.2 341.8 255.5 340.6 255.5 339.2C255.5 337.9 256.2 336.7 257.4 336C258.5 335.3 260 335.3 261.1 336C262.3 336.7 263 337.9 263 339.2ZM256.5 345.8C256.5 347.1 255.8 348.3 254.6 349C253.5 349.7 252 349.7 250.9 349C249.7 348.3 249 347.1 249 345.8C249 344.4 249.7 343.2 250.9 342.5C252 341.8 253.5 341.8 254.6 342.5C255.8 343.2 256.5 344.4 256.5 345.8ZM263 345.8C263 347.1 262.3 348.3 261.1 349C260 349.7 258.5 349.7 257.4 349C256.2 348.3 255.5 347.1 255.5 345.8C255.5 344.4 256.2 343.2 257.4 342.5C258.5 341.8 260 341.8 261.1 342.5C262.3 343.2 263 344.4 263 345.8ZM248.5 340L263.5 340L263.5 345L248.5 345L248.5 340ZM248.9 341.4L253.1 346.6C247.8 350.9 244.2 356.5 241.6 362.8C241.2 363.9 240.1 364.7 239 364.8C237.8 365 236.6 364.5 235.8 363.6C235.1 362.6 234.9 361.3 235.4 360.2C238.4 352.8 242.7 346.4 248.9 341.4ZM263.1 341.4C269.3 346.4 273.6 352.8 276.6 360.2C277.1 361.3 276.9 362.6 276.2 363.6C275.4 364.5 274.2 365 273 364.8C271.9 364.7 270.8 363.9 270.4 362.8C267.8 356.5 264.2 350.9 258.9 346.6L263.1 341.4Z';
+const LOGO_SMALL = 'M61 268L217 145.5C228 136.5 241 132 256 132C271 132 284 136.5 295 145.5L451 268C426.7 259.5 385.2 253 334.6 249.6C284 246.1 228 246.1 177.4 249.6C126.8 253 85.3 259.5 61 268ZM454 289C454 299.2 416.3 308.6 355 313.7C293.7 318.8 218.3 318.8 157 313.7C95.7 308.6 58 299.2 58 289C58 278.8 95.7 269.4 157 264.3C218.3 259.2 293.7 259.2 355 264.3C416.3 269.4 454 278.8 454 289ZM145.2 299.7L160.8 296.3C170.5 341 209.9 368 256 368C302.1 368 341.5 341 351.2 296.3L366.8 299.7C355.3 352.9 308.4 384 256 384C203.6 384 156.7 352.9 145.2 299.7Z';
 function logoSVG({ mark = 'var(--logo)', bg = 'var(--logoBg)', size = 40, cls = '', xmlns = false } = {}) {
   return `<svg ${xmlns ? 'xmlns="http://www.w3.org/2000/svg" ' : ''}class="logo ${cls}" viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true">`
-    + `<rect width="512" height="512" rx="115" fill="${bg}"/><path fill="${mark}" d="${LOGO_PATH}"/></svg>`;
+    + `<rect width="512" height="512" rx="115" fill="${bg}"/><path fill="${mark}" d="${size > 40 ? LOGO_PATH : LOGO_SMALL}"/></svg>`;
 }
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 

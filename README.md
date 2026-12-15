@@ -1,4 +1,4 @@
-# Zelum
+# Galeo
 
 The published web app: https://juanjotgarcia.github.io/ascend/
 

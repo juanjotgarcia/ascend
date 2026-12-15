@@ -1,4 +1,4 @@
-/* ZELUM — exercise illustrations, drawn as SVG.
+/* GALEO — exercise illustrations, drawn as SVG.
    A capsule mannequin (shaded limbs, glossy head) posed by joint angles, with glass equipment:
    bars, benches, barbells, dumbbells, kettlebells, cable towers, machines.
    Small tiles show the start position as a faint ghost and the finish solid; the big guide view

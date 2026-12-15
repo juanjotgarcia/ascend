@@ -1,4 +1,4 @@
-/* ZELUM — the graphics behind every habit (v1.23.0): the heat map, the trend, the week's rhythm and the small maps.
+/* GALEO — the graphics behind every habit (v1.23.0): the heat map, the trend, the week's rhythm and the small maps.
 
    One idea per graphic: the map answers "how often?", the trend "is it going up?", the rhythm "on which days?".
    Everything is drawn in the habit's color (--tc) on grey: the more you did, the stronger the square.

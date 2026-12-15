@@ -1,4 +1,4 @@
-/* ZELUM — state, persistence, dates, XP ledger. Data stays on this device (localStorage). */
+/* GALEO — state, persistence, dates, XP ledger. Data stays on this device (localStorage). */
 
 const STORE_KEY = 'ledger.v1';
 const OLD_KEYS = ['ascend.v1'];   // data saved before the app was renamed
@@ -58,7 +58,7 @@ function defaultState() {
   };
 }
 
-/* Copies of progress Zelum replaced or couldn't read. Settings → Your data offers them as a download. */
+/* Copies of progress Galeo replaced or couldn't read. Settings → Your data offers them as a download. */
 const RESCUE_KEY = 'ledger.rescue', PREV_KEY = 'ledger.prev';
 let loadFailed = '';   // why the saved progress couldn't be opened at start-up (app.js tells the person)
 function safetyCopy() { try { return localStorage.getItem(RESCUE_KEY) || localStorage.getItem(PREV_KEY); } catch (e) { return null; } }
@@ -81,7 +81,7 @@ function load() {
    settings group) would otherwise crash migrate() or a screen, so each one falls back to its default. */
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 function sanitizeState(s, d) {
-  if (!isObj(s)) throw new Error('Not a Zelum save');
+  if (!isObj(s)) throw new Error('Not a Galeo save');
   for (const k of Object.keys(d)) {
     if (s[k] === undefined) continue;
     if (Array.isArray(d[k])) s[k] = Array.isArray(s[k]) ? s[k] : d[k];
