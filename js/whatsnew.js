@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.28.0', date: '2026-12-15',
+    title: 'A quieter Today',
+    intro: 'Today is now your helmet, your habits and your week. Everything else moved to where it belongs.',
+    items: [
+      ['improved', 'Your helmet, with nothing around it', 'It stands free on the screen, with your level and your XP right under it.'],
+      ['improved', 'Habits right below', 'Check off your day without scrolling past other cards. Start your workout from its habit or from Train.'],
+      ['improved', 'Reviews step aside', 'Once you open a review it leaves Today. You can always read it again in Insights.'],
+      ['improved', 'Main Quest and missions are on Me', 'Same quest, same missions, same XP. With Faith mode, the verse of the day is on Habits.'],
+    ],
+  },
+  {
     v: '1.27.0', date: '2026-12-14',
     title: 'Thirty helmets to earn',
     intro: 'The shields are gone. Your level is now a 3D helmet that moves, from a straw hat to a diamond helmet that flies.',

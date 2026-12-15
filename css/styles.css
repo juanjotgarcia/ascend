@@ -243,10 +243,9 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .look-btn:active { transform: scale(.94); }
 .look-btn i { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(from 200deg, var(--glow1), var(--accent), var(--xp), var(--accent2), var(--glow1)); }
 /* The level card: the helmet (js/helm.js), who you are and how far the next level is.
-   A pane of glass without the blur: it lets the light of the page through and has the same lit rim as the menu. The
-   picture is there from the first frame; .live hides it when the moving one is drawing. */
-.level { position: relative; margin-bottom: 12px; border-radius: var(--r); overflow: hidden; border: 1px solid rgba(255, 255, 255, .07); box-shadow: var(--rim);
-  background: radial-gradient(58% 46% at 50% 36%, rgba(255, 255, 255, .075), transparent), linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .025) 46%, rgba(255, 255, 255, .05)), rgba(16, 16, 20, .5); }
+   No card around it: it stands free on the page. The picture is there from the first frame; .live hides it when the moving one is drawing. */
+.level { position: relative; margin-bottom: 24px; }
+.level .lvl { padding: 4px 0 0; }
 .helm-stage { position: relative; height: clamp(230px, 34vh, 320px); touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
 .helm-stage:active { cursor: grabbing; }
 .helm-stage .helm-img { position: absolute; left: 50%; width: auto; aspect-ratio: 1; transform: translateX(-50%); pointer-events: none; }
@@ -300,14 +299,8 @@ button.lvl:active { transform: scale(.98); }
 .hue input[type=range]::-webkit-slider-thumb { margin-top: -8px; border: 5px solid #fff; background: var(--accent); }
 .hue input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 5px solid #fff; background: var(--accent); }
 .hue.off { cursor: pointer; } .hue.off input { opacity: .35; pointer-events: none; }
-/* The day: what it means, then the one thing to do */
-.day { padding: 20px 16px 16px; border-radius: var(--r); margin-bottom: 12px; }
+/* One sentence that says what the number means (Fuel, a habit's sheet) */
 .day-say { font-size: var(--fs-4); font-weight: 600; line-height: 1.3; text-wrap: balance; }
-.day-next { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--stroke); }
-.day-next:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.day-next h2 { font-size: var(--fs-5); }
-.day-ex { display: flex; flex-wrap: wrap; margin-top: 4px; color: var(--text-2); font-size: var(--fs-2); }
-.day-ex li:not(:last-child)::after { content: "·"; margin: 0 6px; color: var(--text-3); }
 /* Fuel: calories lead, protein and water follow */
 .fuel-top { display: flex; align-items: center; gap: 16px; }
 .fuel-bars { display: grid; gap: 16px; }
@@ -1556,7 +1549,6 @@ button.nrow.lock { width: 100%; text-align: left; }
 .ia-arch-r > .ic { color: var(--text-3); }
 .ia-arch-s { width: 42px; height: 42px; border-radius: var(--r-s); display: grid; place-items: center; font-weight: 800; font-size: var(--fs-4); color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); flex: none; font-variant-numeric: tabular-nums; }
 
-.ia-ready { margin-bottom: 12px; }
 .ia-ready.new { border-color: color-mix(in srgb, var(--tc) 45%, var(--stroke)); }
 .ia-ready-t { font-size: var(--fs-5); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0; }
 .ia-ready .eyebrow { color: var(--tc); }

@@ -261,7 +261,7 @@ function remindersFor(k) {
   const n = S.settings.notif, out = [], isToday = k === today();
   if (!n || !n.enabled) return out;
   if (faithOn() && n.verse.on && !S.claimed[`done:m:${k}:faith`]) {
-    const v = verseOfDay(k); out.push({ key: 'verse', at: toMin(n.verse.time), title: `Verse of the day · ${v.ref}`, body: v.text.length > 110 ? v.text.slice(0, 108) + '…' : v.text, ic: 'cross', tone: 'faith', to: 'today' });
+    const v = verseOfDay(k); out.push({ key: 'verse', at: toMin(n.verse.time), title: `Verse of the day · ${v.ref}`, body: v.text.length > 110 ? v.text.slice(0, 108) + '…' : v.text, ic: 'cross', tone: 'faith', to: 'habits' });
   }
   if (n.workout.on && isTrainingDay(k) && !workoutsOn(k).length && !(isToday && S.active)) {
     const tpl = nextTemplate();

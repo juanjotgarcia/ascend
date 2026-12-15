@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.27.0';
+const VERSION = '1.28.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -126,7 +126,7 @@ function renderNav() {
     <i class="nav-pill" aria-hidden="true"></i>
     <div class="brand">${logoSVG({ size: 34 })}<span>ZELUM</span></div>
     ${NAV.map(n => `<button class="nav-btn ${route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today') ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}">
-      <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'today' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
+      <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'me' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
     <button class="nav-btn coach-side" data-act="coach"><span class="nav-ic">${icon('chat')}</span><span class="nav-l">Coach</span></button>`);
   document.getElementById('fab').style.display = S.onboarded ? '' : 'none';
 }
@@ -140,30 +140,20 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up'
 /* =====================================================================
    TODAY
    ===================================================================== */
+/* Only three things: the helmet, today's habits and, under them, the insights. The workout starts from its habit row or Train;
+   Main Quest and missions live on Me, the verse on Habits. */
 function viewToday() {
-  const k = today(), v = verseOfDay(), faithDone = !!S.claimed[`done:m:${k}:faith`];
   return `
   <header class="page-head today-top">
-    <div class="grow"><p class="eyebrow">${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1></div>
+    <div class="grow"><p class="eyebrow">${fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1></div>
     ${fireButton()}${lookButton()}
   </header>
   ${levelCard()}
-  ${dayCard()}
   <div data-nowplaying>${nowPlayingHTML()}</div>
-  ${insReadyCard()}
   ${todayHabits()}
-
   <div class="grid mt">
-    ${questCard()}
-    ${faithOn() ? card(`
-      ${cardHead('Verse of the day', faithDone ? `<span class="chip green">${icon('check', 'xs')} Amen</span>` : '', 'cross')}
-      <p class="verse-text">“${esc(v.text)}”</p>
-      <p class="verse-ref">${esc(v.ref)}</p>
-      <p class="verse-note">${esc(v.note)}</p>
-      ${faithDone ? '' : `<button class="btn soft wide mt" data-act="amen">${icon('heart', 'sm')} I've read & prayed — Amen</button>`}`, 'verse-card') : ''}
+    ${insReadyCard()}
     ${insWeekCard()}
-    ${missionsCard()}
-    ${lockedRows('missions', 'analytics')}
   </div>`;
 }
 
@@ -189,45 +179,18 @@ function questCard() {
     <div class="row gap mt wrap">${action}${gp.pct >= 1 ? `<button class="btn primary" data-act="completeGoal">${icon('trophy', 'sm')} Complete quest</button>` : '<button class="btn ghost" data-act="pickGoal">Change quest</button>'}</div>`, 'quest-card');
 }
 
-/* How the day is going (today's habits, plus the workout when no habit counts it), said in one sentence, and the one
-   thing to do next. */
-function dayState() {
-  const k = today(), due = buildDue(k), done = workoutsOn(k), train = isTrainingDay(k);
-  const marks = due.map(h => habitDone(h, k));
-  if (train && !due.some(h => h.auto === 'train')) marks.push(done.length > 0);
-  const left = marks.filter(x => !x).length;
-  return { train, done: done[done.length - 1] || null, left, pct: marks.length ? Math.round((marks.length - left) / marks.length * 100) : done.length ? 100 : 0 };
+/* The verse of the day (Faith mode), on Habits next to prayer and Scripture */
+function verseCard() {
+  if (!faithOn()) return '';
+  const v = verseOfDay(), done = !!S.claimed[`done:m:${today()}:faith`];
+  return card(`
+      ${cardHead('Verse of the day', done ? `<span class="chip green">${icon('check', 'xs')} Amen</span>` : '', 'cross')}
+      <p class="verse-text">“${esc(v.text)}”</p>
+      <p class="verse-ref">${esc(v.ref)}</p>
+      <p class="verse-note">${esc(v.note)}</p>
+      ${done ? '' : `<button class="btn soft wide mt" data-act="amen">${icon('heart', 'sm')} I've read & prayed — Amen</button>`}`, 'verse-card');
 }
-function daySay(D, tpl) {
-  if (S.active) return 'You\'re in the middle of a workout.';
-  if (D.pct === 100) return 'Everything is done. Enjoy the rest of your day.';
-  if (D.done) return '';   // the card already says it, with its numbers
-  if (!D.train) return 'Rest day. Your muscles are catching up.';
-  if (!S.workouts.length) return 'Your first workout. Go easy and log every set.';
-  const last = S.workouts.findLast(w => w.tpl === tpl || (w.routine && 'r:' + w.routine === tpl));
-  if (!last) return 'A new one for you. Today sets your starting numbers.';
-  const v = workoutVolume(last);
-  return gymMode() && v.kg ? `Last time you lifted ${fmtN(v.kg)} kg here. Beat one set.` : `Last time you did ${fmtN(v.reps)} reps here. Beat one set.`;
-}
-function dayCard() {
-  const D = dayState(), tpl = S.active || D.done ? null : nextTemplate();
-  let next = '';
-  if (S.active) {
-    const n = sum(S.active.entries.map(e => doneSets(e).length));
-    next = `<div class="day-next"><h2>${esc(S.active.name)}</h2><p class="muted small">${n} set${n === 1 ? '' : 's'} done · <span data-elapsed></span></p>
-      <button class="btn primary wide mt" data-go="train">${icon('play', 'sm')} Resume</button></div>`;
-  } else if (D.done) {
-    const w = D.done, vol = workoutVolume(w);
-    next = `<div class="day-next"><div class="row between center gap"><h2>${esc(w.name)}</h2><span class="chip green">${icon('check', 'xs')} Done</span></div>
-      <p class="muted small">${w.mins} min · ${sum(w.entries.map(e => doneSets(e).length))} sets · ${vol.reps} reps${w.prs.length ? ` · ${w.prs.length} PR${w.prs.length > 1 ? 's' : ''}` : ''}</p></div>`;
-  } else {
-    const T = tplInfo(tpl), w = buildWorkout(tpl), ex = w.entries.slice(0, 3);
-    next = `<div class="day-next"><h2>${esc(T.name)}</h2><p class="muted small">${w.entries.length} exercises · ~${workoutMinutes(w)} min</p>
-      <ul class="day-ex">${ex.map(e => `<li>${esc(entryName(e))}</li>`).join('')}${w.entries.length > ex.length ? `<li>+${w.entries.length - ex.length}</li>` : ''}</ul>
-      <button class="btn ${D.train ? 'primary' : 'soft'} wide mt" data-act="start" data-tpl="${tpl}">${icon('play', 'sm')} ${D.train ? `Start ${esc(T.name)}` : 'Train anyway'}</button></div>`;
-  }
-  const say = daySay(D, tpl); return `<section class="day glass">${say ? `<p class="day-say">${say}</p>` : ''}${next}</section>`;
-}
+
 /* What a finished workout means: the first one, a record, more than last time, or simply one more */
 function winSay(w, vol) {
   const n = S.workouts.length, prev = S.workouts.slice(0, -1).findLast(x => x.tpl === w.tpl && x.name === w.name);
@@ -557,6 +520,8 @@ function viewMe() {
   </div>
   <div class="grid">
     ${questCard()}
+    ${missionsCard()}
+    ${lockedRows('missions')}
     ${card(`${cardHead('Bodyweight', `<button class="btn soft sm" data-act="weighIn">${icon('plus', 'xs')} Log</button>`, 'scale')}${lineChart(bw, { unit: ' kg' })}
       ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`)}
     ${can('analytics') ? card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}

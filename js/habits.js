@@ -280,6 +280,7 @@ function viewHabits() {
     </div>
     ${weekStrip()}
   </section>
+  ${verseCard()}
 
   <div class="hcats">
     ${[['all', 'All'], ...Object.entries(TODS)].map(([v, l]) => `<button class="chip-btn ${habitTod === v ? 'on' : ''}" data-act="habitTod" data-v="${v}">${l}</button>`).join('')}
@@ -295,13 +296,13 @@ function viewHabits() {
     ${lockedRows('habitStats')}
   </div>`;
 }
-/* Compact list for the Today screen */
+/* Compact list for the Today screen: what is left first, and the workout at the top of it (it has no other button there) */
 function todayHabits() {
-  const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)), doneL = due.filter(h => habitDone(h, k));
+  const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)).sort((a, b) => (b.auto === 'train') - (a.auto === 'train')), doneL = due.filter(h => habitDone(h, k));
   const show = [...open, ...doneL].slice(0, 6), quits = activeHabits().filter(h => h.type === 'quit');
   return `<section class="habits-sec">
-    <div class="card-head" style="margin:0 2px 8px"><h3>${icon('habits', 'sm')} Habits</h3><button class="chip ${open.length ? '' : 'green'}" data-go="habits">${due.length - open.length}/${due.length} done ${icon('right', 'xs')}</button></div>
-    <div class="hlist">${show.map((h, i) => habitRow(h, k, i)).join('')}</div>
+    <div class="card-head" style="margin:0 2px 8px"><h3>Today's update</h3><button class="chip ${open.length ? '' : 'green'}" data-go="habits">${due.length - open.length}/${due.length} done ${icon('right', 'xs')}</button></div>
+    ${due.length ? `<div class="hlist">${show.map((h, i) => habitRow(h, k, i)).join('')}</div>` : `<p class="muted small">Nothing scheduled here.</p><button class="btn soft wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>`}
     ${quits.length ? `<div class="qpills">${quits.map(h => `<button class="qpill glass" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">${icon(h.icon || 'ban', 'xs')}<b>${habitStreak(h)}d</b> ${esc(h.name)}</button>`).join('')}</div>` : ''}
     ${due.length > show.length ? `<button class="btn ghost wide mt-s" data-go="habits">See all ${due.length} habits</button>` : ''}
   </section>`;

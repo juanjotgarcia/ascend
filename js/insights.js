@@ -9,7 +9,7 @@
    - Score 0–100: training days vs planned (35), habits done (30), nutrition vs targets (20), water (15).
      A pillar the person doesn't track (no food logged, no water ever) drops out and the rest are re-weighted.
    - Reviews: when a week (starting on the review day, Me → Settings → Reviews & insights), month, quarter or year
-     ends, its review opens full-screen the first time the app opens, once, and waits on Today for a few days.
+     ends, its review opens full-screen the first time the app opens, once. Unopened, it waits on Today for a few days.
    - Every finished period is stored as a compact snapshot in S.reviews (schema v1: plain numbers, English
      names, documented in INS_SCHEMA), so it syncs and backs up with the rest of the data, and an algorithm or an
      AI can read the history without the UI (Settings → Reviews & insights → Export for AI).
@@ -575,18 +575,19 @@ function insArchiveHTML() {
 }
 
 /* ---------- Today ---------- */
+/* Finished reviews the person hasn't opened yet. Once opened, a review lives in Insights → Past reviews. */
 function insReadyCard() {
   if (!can('analytics')) return '';
-  const list = Insights.ready();
+  const list = Insights.ready().filter(x => !((S.reviews || {})[x.r.id] || {}).seen);
   if (!list.length) return '';
-  const { r, M, P } = list[0], m = INS_META[r.kind], seen = !!((S.reviews || {})[r.id] || {}).seen;
+  const { r, M, P } = list[0], m = INS_META[r.kind];
   const d = M.score != null && P.score != null ? M.score - P.score : null;
-  return `<section class="card glass tint ia-ready${seen ? '' : ' new'}" style="--tc:${m.tc}">
+  return `<section class="card glass tint ia-ready new" style="--tc:${m.tc}">
     <div class="row center gap">
       ${ring({ pct: (M.score || 0) / 100, size: 66, sw: 6, color: 'var(--tc)', inner: `<b>${M.score ?? '–'}</b>` })}
-      <div class="grow"><p class="eyebrow">${m.review}${seen ? '' : ' · <span class="ia-new">New</span>'}</p><h3 class="ia-ready-t">${esc(insGrade(M.score))} ${insDelta(d, { unit: ' pts' })}</h3><p class="tiny muted">${esc(insLabel(r))}</p></div>
+      <div class="grow"><p class="eyebrow">${m.review} · <span class="ia-new">New</span></p><h3 class="ia-ready-t">${esc(insGrade(M.score))} ${insDelta(d, { unit: ' pts' })}</h3><p class="tiny muted">${esc(insLabel(r))}</p></div>
     </div>
-    <button class="btn soft wide mt" data-act="openReview" data-id="${r.id}">${icon('play', 'sm')} ${seen ? 'See your review' : 'Open your review'}</button>
+    <button class="btn soft wide mt" data-act="openReview" data-id="${r.id}">${icon('play', 'sm')} Open your review</button>
     ${list.length > 1 ? `<p class="tiny muted mt-s center-t">Also ready: ${list.slice(1).map(x => `<button class="link" data-act="openReview" data-id="${x.r.id}">${INS_META[x.r.kind].review}</button>`).join(' · ')}</p>` : ''}
   </section>`;
 }
@@ -820,7 +821,7 @@ function insSettingsHTML() {
       <label class="field span2"><span>Weekly review day <em>· the review of the 7 days before appears that day</em></span>
         <select data-change="reviewDay">${[0, 1, 2, 3, 4, 5, 6].map(i => `<option value="${i}" ${s.day === i ? 'selected' : ''}>${esc(insDayName(i))}</option>`).join('')}</select></label>
     </div>
-    <div class="nrow mt"><div class="grow"><b class="small">Show reviews when I open the app</b><span class="tiny muted">Full screen, once. They also wait on Today for a few days.</span></div>
+    <div class="nrow mt"><div class="grow"><b class="small">Show reviews when I open the app</b><span class="tiny muted">Full screen, once. After that they stay in Insights.</span></div>
       <button class="switch ${s.auto ? 'on' : ''}" data-act="reviewAuto" role="switch" aria-checked="${s.auto}" aria-label="Show reviews when I open the app"><i></i></button></div>
     <p class="small mt"><b>Reviews to get</b></p>
     <div class="ia-kinds mt-s">${['week', 'month', 'quarter', 'year'].map(k => `<button class="choice glass-btn ${s[k] ? 'on' : ''}" data-act="reviewKind" data-k="${k}">${icon(s[k] ? 'check' : 'plus', 'xs')} ${INS_META[k].review}</button>`).join('')}</div>
