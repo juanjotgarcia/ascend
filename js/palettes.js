@@ -2,7 +2,7 @@
    Nothing new is stored: a card sets S.settings.theme.preset, and "Your color" fills S.settings.theme.colors, the same
    fields the color pickers use. Plans: 'themes' for the palettes, 'colors' for a color of your own (plans.js). */
 
-/* Next to the greeting on Today: a ball with the colors in use. They are the live ones, so it follows the palette and the
+/* At the top of Today: a ball with the colors in use. They are the live ones, so it follows the palette and the
    album that is playing. A tap opens palettes, colors and music. */
 const lookButton = () => '<button class="look-btn" data-act="appearance" aria-label="Appearance & music colors"><i></i></button>';
 

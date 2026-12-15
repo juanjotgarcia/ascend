@@ -235,11 +235,10 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .today-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin: 4px 0 6px; }
 .today-head .title { text-align: center; font-size: var(--fs-4); font-weight: 700; }
 .today-head .title span { color: var(--text-2); font-weight: 500; }
-.today-top { align-items: flex-start; }
 .today-top .grow { min-width: 0; }
 .today-top .eyebrow::first-letter { text-transform: uppercase; }   /* Spanish weekdays start in lower case */
-.today-top h1 { overflow-wrap: anywhere; }
-.today-top .lvl-fire, .look-btn { margin-top: 4px; }
+.today-top h1 { display: flex; align-items: center; gap: 12px; }
+.today-top .logo { flex: none; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
 .look-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); transition: transform .15s; }
 .look-btn:active { transform: scale(.94); }
 .look-btn i { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(from 200deg, var(--glow1), var(--accent), var(--xp), var(--accent2), var(--glow1)); }

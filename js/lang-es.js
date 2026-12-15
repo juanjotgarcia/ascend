@@ -20,10 +20,6 @@ Object.assign(LANG_ES, {
   "Path to King": "Camino a Rey",
   "Settings": "Ajustes",
   "Coach": "Coach",
-  "Still up": "¿Aún despierto?",
-  "Good morning": "Buenos días",
-  "Good afternoon": "Buenas tardes",
-  "Good evening": "Buenas noches",
   "Verse of the day": "Versículo del día",
   "{} Amen": "{} Amén",
   "Amen": "Amén",
@@ -2605,10 +2601,6 @@ Object.assign(LANG_ES, {
 
 /* ---------- found while testing the screens ---------- */
 Object.assign(LANG_ES, {
-  "Still up, {}": "¿Aún despierto, {}?",
-  "Good morning, {}": "Buenos días, {}",
-  "Good afternoon, {}": "Buenas tardes, {}",
-  "Good evening, {}": "Buenas noches, {}",
   "day": "día",
   "days": "días",
   "{}/{} done": "{}/{} hechos",
@@ -3623,4 +3615,9 @@ Object.assign(LANG_ES, {
   "The icon of every habit now shows its color on Today and on Habits.": "El ícono de cada hábito ahora muestra su color en Hoy y en Hábitos.",
   "Your progress listens too": "Tu progreso también escucha",
   "While a song plays, the bar under your helmet takes a soft tone of its cover. Music colors are in Pro.": "Mientras suena una canción, la barra bajo tu casco toma un tono suave de su portada. Los colores de la música están en Pro.",
+/* ---------- No greeting on Today (v1.29.1) ---------- */
+  "A cleaner top on Today": "Hoy, con un inicio más limpio",
+  "The greeting is gone. Today now opens with the date and Zelum.": "Se fue el saludo. Hoy ahora empieza con la fecha y Zelum.",
+  "No more greeting": "Sin saludo",
+  "Just the date, the logo and the name, so your helmet and your habits sit higher on the screen.": "Solo la fecha, el logo y el nombre, así tu casco y tus hábitos quedan más arriba en la pantalla.",
 });

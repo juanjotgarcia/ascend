@@ -10,6 +10,14 @@
 
 const RELEASES = [
   {
+    v: '1.29.1', date: '2026-12-15',
+    title: 'A cleaner top on Today',
+    intro: 'The greeting is gone. Today now opens with the date and Zelum.',
+    items: [
+      ['improved', 'No more greeting', 'Just the date, the logo and the name, so your helmet and your habits sit higher on the screen.'],
+    ],
+  },
+  {
     v: '1.29.0', date: '2026-12-15',
     title: 'Habits in your colors',
     intro: 'Each habit can follow your music, stay on your theme or have a color of its own.',

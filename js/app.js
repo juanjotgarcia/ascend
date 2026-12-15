@@ -1,6 +1,6 @@
 /* ZELUM — views, navigation and actions. */
 
-const VERSION = '1.29.0';
+const VERSION = '1.29.1';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -135,7 +135,6 @@ function renderNav() {
 const head = (title, sub = '', right = '') => `<header class="page-head"><div><p class="eyebrow">${sub}</p><h1>${title}</h1></div>${right}</header>`;
 const card = (inner, cls = '') => `<section class="card glass tint ${cls}">${inner}</section>`;
 const cardHead = (title, right = '', ic = '') => `<div class="card-head"><h3>${ic ? icon(ic, 'sm') : ''}${title}</h3>${right}</div>`;
-function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
 
 /* =====================================================================
    TODAY
@@ -145,7 +144,7 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up'
 function viewToday() {
   return `
   <header class="page-head today-top">
-    <div class="grow"><p class="eyebrow">${fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1></div>
+    <div class="grow"><p class="eyebrow">${fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${logoSVG({ size: 32 })}Zelum</h1></div>
     ${fireButton()}${lookButton()}
   </header>
   ${levelCard()}
