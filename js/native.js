@@ -2,7 +2,7 @@
    • Live workout notification (native foreground service) mirrors the in-app island.
    • Buttons on that notification (+15s, Skip, Set done) are queued natively and applied here.
    • Reminders are scheduled as exact Android notifications for the next 3 days.
-   • Home-screen widgets get fresh data after every change.
+   • Home-screen widgets get fresh data after every change (widgets.js), and habits checked on them are counted here.
    • Google sign-in and Spotify open in a secure Chrome tab and come back via ledger:// links.
    • Music colors from any player: LedgerPlugin.nowPlaying reads Android's media sessions (see music.js). */
 
@@ -29,6 +29,8 @@ const Native = {
   /* Exact reminder times (Android 12+ "Alarms & reminders"): 'granted' | 'denied' | 'na' (older app without the check).
      Opt-in: without it reminders still arrive, Android may just hold them a few minutes to save battery. */
   exact: null,
+  widgetsV: 0,   // 0 not known yet, 1 an app with only the two first widgets, 2 the glass ones
+  ticks: [], ticking: false,   // habits checked on a widget, until they are counted
 
   init() {
     if (!this.isApp) return;
@@ -37,19 +39,23 @@ const Native = {
     document.documentElement.classList.add('native');
     this.p.app.addListener('appUrlOpen', e => this.onUrl(e.url));
     this.p.app.getLaunchUrl().then(r => { if (r && r.url) this.onUrl(r.url); }).catch(() => { });
-    this.p.app.addListener('resume', () => { this.drain(); this.checkExact().then(() => this.sync(true)); });
+    this.p.app.addListener('resume', () => { this.drain().then(() => this.checkExact()).then(() => this.sync(true)); });
     this.p.ledger.addListener('workoutAction', () => this.drain());
     this.p.ledger.addListener('nowPlayingChanged', () => Music.phoneEvent());   // a music app started, stopped or skipped
     this.p.notif.addListener('localNotificationActionPerformed', e => { const to = e && e.notification && e.notification.extra && e.notification.extra.to; if (to) go(to); });
     this.p.notif.createChannel({ id: 'reminders', name: 'Reminders', description: 'Habits, workouts and water', importance: 4, vibration: true, visibility: 1 }).catch(() => { });
-    document.addEventListener('visibilitychange', () => this.p.ledger.visible({ on: !document.hidden }).catch(() => { }));
+    document.addEventListener('visibilitychange', () => {
+      this.p.ledger.visible({ on: !document.hidden }).catch(() => { });
+      if (document.hidden && this.timer) this.flush();   // going to the home screen: the widgets are about to be seen
+    });
+    try { this.ticks = JSON.parse(localStorage.getItem('ledger.ticks') || '[]'); } catch (e) { }   // the app closed before counting them
     this.drain();
     this.checkExact();
     this.p.ledger.rendering({}).then(r => { this.renderMode = r.mode; if ((route === 'me' || route === 'settings')) render(); }).catch(() => { });
     setTimeout(() => this.sync(true), 1500);
   },
 
-  /* ledger://auth?id_token=… · ledger://spotify?code=…&state=… · ledger://go/habits */
+  /* ledger://auth?id_token=… · ledger://spotify?code=…&state=… · ledger://go/habits · ledger://habit/<id> · ledger://plans/widgets */
   async onUrl(url) {
     if (!url || !url.startsWith('ledger:')) return;
     this.p.browser.close().catch(() => { });
@@ -58,6 +64,8 @@ const Native = {
       if (kind === 'auth') await Cloud.signInWithTokens(u.searchParams.get('id_token'), u.searchParams.get('access_token'), u.searchParams.get('state'));
       else if (kind === 'spotify') await Music.exchange(u.searchParams.get('code'), u.searchParams.get('state'));
       else if (kind === 'go') go(u.pathname.replace(/^\/+/, '') || 'today');
+      else if (kind === 'plans') Paywall.open('widgets');   // a widget without its plan
+      else if (kind === 'habit') { go('habits'); const id = decodeURIComponent(u.pathname.replace(/^\/+/, '')); setTimeout(() => ACT.openHabit({ id }), 250); }
     } catch (e) { toast(`Couldn't finish: ${esc(e.message || e)}`); }
   },
   openBrowser(url) { return this.p.browser.open({ url, toolbarColor: '#000000' }); },
@@ -109,8 +117,21 @@ const Native = {
     if (!this.isApp) return;
     try {
       const r = await this.p.ledger.pendingActions();
-      for (const a of JSON.parse(r.actions || '[]')) this.apply(a);
+      for (const a of JSON.parse(r.actions || '[]')) if (a.a === 'habit') this.ticks.push(a); else this.apply(a);
     } catch (e) { console.warn('drain', e); }
+    if (this.ticks.length) { try { localStorage.setItem('ledger.ticks', JSON.stringify(this.ticks)); } catch (e) { } this.countTicks(); }
+  },
+  /* Signed in: first let the sync look at the account. Counting a tick changes this phone's copy, and a newer copy from
+     another device would then look like a conflict to choose between. */
+  async countTicks() {
+    if (this.ticking || !S.onboarded) return;
+    this.ticking = true;
+    const waiting = () => Cloud.enabled() && Cloud.meta().uid && navigator.onLine && (!Cloud.user || ['off', 'syncing'].includes(Cloud.status));
+    for (let i = 0; i < 24 && waiting(); i++) await new Promise(r => setTimeout(r, 250));
+    while (this.ticks.length) try { widgetTick(this.ticks.shift()); } catch (e) { console.warn('tick', e); }
+    this.ticking = false;
+    refresh(); saveNow();
+    try { localStorage.removeItem('ledger.ticks'); } catch (e) { }
   },
   apply(a) {
     if (!S.active) return;
@@ -132,8 +153,9 @@ const Native = {
   sync(now) {
     if (!this.isApp) return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { this.scheduleReminders(); this.updateWidgets(); }, now ? 0 : 2500);
+    this.timer = setTimeout(() => this.flush(), now ? 0 : 2500);
   },
+  flush() { clearTimeout(this.timer); this.timer = null; this.updateWidgets(); this.scheduleReminders(); },
   async scheduleReminders() {
     const P = this.p.notif, n = S.settings.notif;
     try {
@@ -163,7 +185,7 @@ const Native = {
     if (list.length) await P.schedule({ notifications: list.slice(0, 60) }).catch(e => console.warn('schedule', e));
   },
   updateWidgets() {
-    if (!S.onboarded) return;
+    if (!S.onboarded || this.ticks.length || this.ticking) return;   // the widget already shows its ticks: don't take them back
     const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)), li = levelInfo(), c = themeColors();
     const v = faithOn() ? verseOfDay() : { text: quoteOfDay(), ref: '' };   // the daily-line widget: verse only in Faith mode
     const next = S.active ? `In progress: ${S.active.name}` : workoutsOn(k).length ? 'Trained today ✓' : isTrainingDay(k) ? `Next: ${tplInfo(nextTemplate()).name}` : 'Rest day — recover well';
@@ -176,6 +198,11 @@ const Native = {
       done: due.length - open.length, due: due.length, streak: streak(), rank: tr(`${li.title} · Lv ${li.lvl}`),
       accent: c.accent, faith: c.faith, next: tr(next), verse: tr(v.text), ref: tr(v.ref), quote: faithOn() ? tr(quoteOfDay()) : '',
       habits: [...open, ...due.filter(h => habitDone(h, k))].slice(0, 3).map(h => ({ name: tr(h.name), done: habitDone(h, k) })),
+      w: widgetData(),   // the glass widgets; older apps ignore it
+    }).then(r => {
+      this.widgetsV = (r && r.v) || 1;
+      const pic = this.widgetsV > 1 && widgetHelmet(r.helm);
+      if (pic) return this.p.ledger.widgetHelmet(pic);
     }).catch(e => console.warn('widgets', e));
   },
   async testNotification() {

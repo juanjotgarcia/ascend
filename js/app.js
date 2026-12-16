@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.30.0';
+const VERSION = '1.31.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -539,17 +539,19 @@ let settingsSec = null;
 const SETTINGS_SECS = [
   { id: 'notifications', title: 'Notifications', icon: 'bell', c: 'var(--danger)', sub: () => S.settings.notif.enabled ? 'On' : 'Off' },
   { id: 'appearance', title: 'Appearance & music colors', icon: 'palette', c: 'var(--accent)', sub: () => THEMES[themeNow().preset].name },
+  { id: 'widgets', title: 'Widgets', icon: 'home', c: 'var(--success)', app: true, plan: 'widgets', sub: () => 'Habits, training and helmet on your home screen' },
   { id: 'language', title: 'Language', icon: 'globe', c: 'var(--accent-hi)', sub: () => langName(I18N.pref) },
   { id: 'insights', title: 'Reviews & insights', icon: 'chart', c: 'var(--xp)', plan: 'analytics', sub: () => !can('analytics') ? 'Scores, charts and reviews' : revSet().auto ? `Weekly review on ${insDayName(revSet().day)}` : 'Reviews wait on Today' },
   { id: 'general', title: 'Training & app', icon: 'settings', c: 'var(--text-2)', sub: () => 'Days, goal, targets, sound, graphics' },
   { id: 'badges', title: 'Badges', icon: 'trophy', c: 'var(--xp)', sub: () => `${Object.keys(S.badges).length} of ${ACHIEVEMENTS.length} earned` },
   { id: 'data', title: 'Your data', icon: 'shield', c: 'var(--success)', sub: () => 'Backup, restore, reset' },
 ];
-const SETTINGS_GROUPS = [['notifications', 'appearance'], ['general', 'insights', 'language'], ['badges'], ['data']];
+const SETTINGS_GROUPS = [['notifications', 'appearance', 'widgets'], ['general', 'insights', 'language'], ['badges'], ['data']];
 function settingsSection(id) {
   const p = S.profile, nBadges = Object.keys(S.badges).length;
   switch (id) {
     case 'notifications': return card(notifCardHTML(), 'notif-card');
+    case 'widgets': return widgetsCard();
     case 'insights': return planView('analytics', () => card(insSettingsHTML()));
     case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Galeo's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
       <div class="choice-list mt">${LANGS.map(([v, l]) => `<button class="choice glass-btn ${I18N.pref === v ? 'on' : ''}" data-act="setLang" data-v="${v}"><b>${l}</b>${v === 'auto' ? `<span class="small muted">Follows your phone · ${langName(I18N.sys)}</span>` : ''}</button>`).join('')}</div>`);
@@ -598,7 +600,7 @@ function viewSettings() {
   const row = x => `<button class="srow" data-go="settings/${x.id}"><span class="s-ic" style="--tc:${x.c}">${icon(x.icon, 'sm')}</span>
     <span class="grow"><b>${x.title}</b><span>${esc(x.sub())}</span></span>${x.plan ? lockTag(x.plan) : ''}${icon('right', 'sm s-chev')}</button>`;
   return `<header class="page-head set-head">${back}<div class="grow"><p class="eyebrow">Me</p><h1>Settings</h1></div></header>
-    ${SETTINGS_GROUPS.map(g => `<div class="sgroup glass">${g.map(id => row(SETTINGS_SECS.find(x => x.id === id))).join('')}</div>`).join('')}
+    ${SETTINGS_GROUPS.map(g => `<div class="sgroup glass">${g.map(id => SETTINGS_SECS.find(x => x.id === id)).filter(x => !x.app || Native.isApp).map(row).join('')}</div>`).join('')}
     <div class="sgroup glass"><button class="srow" data-act="whatsNew"><span class="s-ic" style="--tc:var(--accent-hi)">${icon('info', 'sm')}</span>
       <span class="grow"><b>What's new</b><span>Galeo ${VERSION}</span></span>${icon('right', 'sm s-chev')}</button></div>`;
 }
@@ -1040,7 +1042,7 @@ const ACT = {
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 };
 
-Object.assign(ACT, HABIT_ACT, HZ_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, INSIGHTS_ACT, SHOWCASE_ACT, { manageHabits: () => go('habits') });
+Object.assign(ACT, HABIT_ACT, HZ_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, WIDGET_ACT, INSIGHTS_ACT, SHOWCASE_ACT, { manageHabits: () => go('habits') });
 guardActions(ACT, PLAN_GATES.act);   // paid actions check the plan first (plans.js)
 
 function addFoodItem(f, qty) {

@@ -1807,3 +1807,11 @@ button.nrow.lock { width: 100%; text-align: left; }
 .hz-mini-b > b { font-size: var(--fs-5); font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .hz-mini-b > span { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-2); font-weight: 700; color: var(--text-2); }
 .hz-mini-b .ic { width: 14px; height: 14px; }
+
+/* ---------- Settings → Widgets: a picture of each one, standing on a piece of wallpaper ---------- */
+.wg-card + .wg-card { margin-top: 12px; }
+.wg-pic { display: block; width: 100%; max-height: 190px; object-fit: contain; padding: 16px; border-radius: var(--r-s); background: var(--fill); }
+.wg-pick { display: grid; gap: 8px; }
+.wg-pick .choice { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; width: 100%; margin: 0; }
+.wg-pick .choice .ic { color: var(--tc); flex: none; }
+.wg-pick .choice b { min-width: 0; text-align: left; }

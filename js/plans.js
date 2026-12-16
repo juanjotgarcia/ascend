@@ -1,9 +1,9 @@
 /* GALEO — plans: Free, Basic, Pro (monthly or annual) and Lifetime (one payment, Pro forever).
 
    Free trains you: both disciplines, the overload engine, workout logging and history, the exercise library, the rest
-   timer and live notification, up to 5 habits, XP and ranks, Coach Caleb's chat, reminders, widgets, cloud backup and
-   Faith mode. Basic adds the daily system (habits without limits, missions, nutrition, skills, progressions, routines,
-   palettes). Pro adds the analysis (training analytics, Coach, Records) and colors of your own, picked or from music.
+   timer and live notification, up to 5 habits, XP and ranks, Coach Caleb's chat, reminders, the Today and Daily line
+   widgets, cloud backup and Faith mode. Basic adds the daily system (habits without limits, missions, nutrition, skills, progressions, routines,
+   palettes, the glass widgets). Pro adds the analysis (training analytics, Coach, Records) and colors of your own, picked or from music.
 
    How access works: one table, and no screen decides a plan by itself.
    1. FEATURES says which plan each feature needs, and can(feature) is the only question the app asks. A higher plan
@@ -37,6 +37,7 @@ const FEATURES = {
   routines:     { need: 'basic', name: 'Custom routines',   desc: 'Build and edit your own routines: sets, rep ranges, rest, order', icon: 'edit' },
   plan:         { need: 'basic', name: 'Plan rebuilds',     desc: 'Rebuild your gym plan from your split, equipment and favorites any time', icon: 'refresh' },
   themes:       { need: 'basic', name: 'Palettes',          desc: 'Ten ready-made looks, from Ember and Aurora to Graphite', icon: 'palette' },
+  widgets:      { need: 'basic', name: 'Glass widgets',     desc: 'Your habits, their heat maps, your next workout and your helmet on the home screen (Android)', icon: 'home' },
   analytics:    { need: 'pro',   name: 'Training analytics', desc: 'Your day, week, month and year: scores, charts, comparisons and reviews', icon: 'chart' },
   coach:        { need: 'pro',   name: 'Coach analysis',    desc: 'Stalls, weekly sets per muscle, balance, fatigue and deload timing', icon: 'chat' },
   weekly:       { need: 'pro',   name: 'Weekly coach',      desc: 'This week against the last one and the next move for each exercise', icon: 'calendar' },
@@ -46,7 +47,7 @@ const FEATURES = {
 };
 // What the plan cards list (in order)
 const PLAN_PERKS = {
-  basic: ['habits', 'habitStats', 'quit', 'missions', 'nutrition', 'skills', 'progressions', 'routines', 'plan', 'themes'],
+  basic: ['habits', 'habitStats', 'quit', 'missions', 'nutrition', 'skills', 'progressions', 'routines', 'plan', 'themes', 'widgets'],
   pro: ['analytics', 'coach', 'weekly', 'records', 'colors', 'music'],
 };
 const FREE_PERKS = [
@@ -66,6 +67,7 @@ const PLAN_GATES = {
     progressions: ['famLevel'],
     routines: ['newRoutine', 'editRoutine', 'rtSave', 'rtStart', 'rtDelete'],
     plan: ['rebuildPlan'],
+    widgets: ['addWidget'],   // without the plan the ones already placed say so (widgetData)
     analytics: ['openInsights', 'openReview', 'reviewInsights', 'insKind', 'insShift', 'insDay', 'reviewAuto', 'reviewKind', 'exportInsights'],
     coach: ['coachDeload', 'coachDays', 'coachSplit', 'coachAddVol', 'coachSwap'],   // ending a deload stays open to everyone
     records: ['recFilter'],

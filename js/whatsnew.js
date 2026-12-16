@@ -10,6 +10,18 @@
 
 const RELEASES = [
   {
+    v: '1.31.0', date: '2026-12-15',
+    title: 'Galeo on your home screen',
+    intro: 'Four glass widgets for Android, part of Basic. You need the newest Galeo app to add them.',
+    items: [
+      ['new', 'Check habits without opening the app', 'The Habits widget shows today\'s list with the last days of each one. Tap the circle and it counts, streak and XP included.'],
+      ['new', 'A heat map for one habit', 'Choose a habit and its map lives on your home screen. Add one for each habit if you like.'],
+      ['new', 'Train and Helmet', 'Your next workout with your week, and your helmet with the way to the next level.'],
+      ['new', 'In your colors', 'Each habit keeps the color you chose: the song that is playing, your theme or its own. The song works with Galeo closed too.'],
+      ['improved', 'How to add them', 'Me → Settings → Widgets, or hold an empty spot on your home screen and look for Galeo.'],
+    ],
+  },
+  {
     v: '1.30.0', date: '2026-12-15',
     title: 'Meet Galeo',
     intro: 'Same app, new name. Everything you logged is still here.',
