@@ -366,6 +366,7 @@ button.lvl:active { transform: scale(.98); }
 .hrow .h-name .str { display: inline-flex; align-items: center; gap: 1px; font-size: var(--fs-2); font-weight: 800; color: var(--streak); }
 .hrow .h-name .str .ic { width: 14px; height: 14px; }
 .hrow .h-sub { display: block; font-size: var(--fs-2); color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow.now .h-sub { white-space: normal; }   /* today's workout: the first exercise is never cut */
 .hrow .h-sub b { color: var(--text-2); font-weight: 600; }
 .hrow.done .h-name .t { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .45); color: var(--text-2); }
 .hring { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--text); transition: transform .15s; }
@@ -395,6 +396,7 @@ button.lvl:active { transform: scale(.98); }
 .prog { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
 .prog:last-child { border-bottom: 0; }
 .fam-dot { width: 6px; height: 38px; border-radius: var(--r-xs); flex: none; opacity: .9; }
+.prog .btn { margin: 8px 0 4px; }   /* under the words: beside them it left 28 px for the text in Spanish */
 .p-name { font-weight: 600; font-size: var(--fs-3); }
 .ladder { display: flex; gap: 4px; margin: 5px 0 4px; }
 .ladder i { width: 16px; height: 4px; border-radius: var(--r-xs); background: rgba(255, 255, 255, .1); }

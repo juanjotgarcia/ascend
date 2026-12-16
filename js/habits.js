@@ -301,13 +301,31 @@ function viewHabits() {
     ${lockedRows('habitStats')}
   </div>`;
 }
+/* The training row on Today while it is open: which workout, how it starts and the one white button of the screen.
+   On a rest day it says what comes next, without pushing. Once you train it is a normal habit row again. */
+const firstUp = memoState(() => {   // read only: building the workout on every render would be wasteful
+  const e = buildWorkout(nextTemplate()).entries[0];
+  return e && e.sets.length ? `Starts with ${entryName(e)}, ${e.sets.length} × ${e.sets[0].t}${unitOf(getEx(e.ex))}` : 'You choose the exercises';
+});
+function trainRow(h, k, i) {
+  const st = habitStreak(h), on = !!S.active, train = isTrainingDay(k), tpl = nextTemplate();
+  const name = on ? S.active.name : train ? tplInfo(tpl).name : 'Rest day', sub = on ? 'In progress' : train ? firstUp(k) : nextSession();
+  return `<div class="hrow now glass tint" data-hid="${h.id}" style="--tc:${habitColor(h)};animation-delay:${i * 0.03}s">
+    <button class="h-main" data-go="train">
+      <span class="h-icon">${icon(h.icon || 'bolt')}</span>
+      <span class="grow"><span class="h-name"><span>${esc(name)}</span>${st ? `<span class="str">${flame()}${st}${streakUnit(h) === 'week' ? 'w' : ''}</span>` : ''}</span>
+      <span class="h-sub">${esc(sub)}</span></span>
+    </button>
+    ${on ? '<button class="btn primary" data-go="train">Continue</button>' : train ? `<button class="btn primary" data-act="start" data-tpl="${esc(tpl)}">Start</button>` : habitRing(h, k)}
+  </div>`;
+}
 /* Compact list for the Today screen: what is left first, and the workout at the top of it (it has no other button there) */
 function todayHabits() {
   const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)).sort((a, b) => (b.auto === 'train') - (a.auto === 'train')), doneL = due.filter(h => habitDone(h, k));
   const show = [...open, ...doneL].slice(0, 6), quits = activeHabits().filter(h => h.type === 'quit');
   return `<section class="habits-sec">
     <div class="card-head" style="margin:0 2px 8px"><h3>Today's update</h3><button class="chip ${open.length ? '' : 'green'}" data-go="habits">${due.length - open.length}/${due.length} done ${icon('right', 'xs')}</button></div>
-    ${due.length ? `<div class="hlist">${show.map((h, i) => habitRow(h, k, i)).join('')}</div>` : `<p class="muted small">Nothing scheduled here.</p><button class="btn soft wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>`}
+    ${due.length ? `<div class="hlist">${show.map((h, i) => (h.auto === 'train' && !habitDone(h, k) ? trainRow : habitRow)(h, k, i)).join('')}</div>` : `<p class="muted small">Nothing scheduled here.</p><button class="btn soft wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>`}
     ${quits.length ? `<div class="qpills">${quits.map(h => `<button class="qpill glass" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">${icon(h.icon || 'ban', 'xs')}<b>${habitStreak(h)}d</b> ${esc(h.name)}</button>`).join('')}</div>` : ''}
     ${due.length > show.length ? `<button class="btn ghost wide mt-s" data-go="habits">See all ${due.length} habits</button>` : ''}
   </section>`;

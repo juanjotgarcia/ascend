@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.33.0', date: '2026-12-16',
+    title: 'Start from Today',
+    intro: 'Today now knows which workout is yours, and the first helmet is earned by training.',
+    items: [
+      ['new', 'Your workout, one tap away', 'Today shows the name of your workout and how it starts. Press Start and you are in. On rest days it tells you what comes next.'],
+      ['improved', 'After a workout, back to your helmet', 'The last screen says when your next workout is, and closing it takes you to Today.'],
+      ['improved', 'Everyone starts in the straw hat', 'New people begin at level 1. The first workout earns the next helmet.'],
+      ['fixed', 'Progressions you can read', 'In Spanish the words were squeezed into a thin column. Now they have room, and the button says what it does.'],
+    ],
+  },
+  {
     v: '1.32.0', date: '2026-12-16',
     title: 'Make the widgets yours',
     intro: 'The habit widgets now have a Customize tab, on a rounder glass. You need the newest Galeo app on Android.',

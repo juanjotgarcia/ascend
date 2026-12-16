@@ -175,6 +175,11 @@ function weeklyReview() {
 const TRAIN_PATTERNS = { 2: [2, 5], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
 function trainWeekdays() { const s = S.profile.schedule; return s && s.length ? s : (TRAIN_PATTERNS[S.profile.trainDays] || TRAIN_PATTERNS[4]); }
 function isTrainingDay(k = today()) { return trainWeekdays().includes(parseDay(k).getDay()); }
+/* The workout waiting for its day: "Pull Day is next, Friday." (after training, or on a rest day) */
+function nextSession() {
+  const n = [1, 2, 3, 4, 5, 6, 7].find(i => isTrainingDay(addDays(today(), i))) || 1;
+  return `${tplInfo(nextTemplate()).name} is next, ${n === 1 ? 'tomorrow' : parseDay(addDays(today(), n)).toLocaleDateString(LOCALE, { weekday: 'long' })}.`;
+}
 const gymMode = () => S.profile.discipline === 'gym';
 function nextTemplate() {
   if (gymMode()) { const r = nextRoutine(); if (r) return 'r:' + r.id; }

@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.32.0';
+const VERSION = '1.33.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -300,8 +300,8 @@ function progressionsCard() {
           <button class="fig-tile sm" data-act="exGuide" data-ex="${ex.id}" aria-label="How to do ${esc(ex.name)}">${figureSVG(ex.id, 46)}</button>
           <div class="grow"><p class="tiny muted">${esc(F.name)}</p><p class="p-name">${esc(ex.name)}</p>
             <div class="ladder">${F.ladder.map((_, i) => `<i class="${i < lv ? 'past' : i === lv ? 'cur' : ''}" style="--c:${col(F.color)}"></i>`).join('')}</div>
-            <p class="tiny ${r.status === 'levelup' ? 'gold' : 'muted'}">${best ? `Best ${best.v}${unitOf(ex)}${best.kg ? ` @ +${best.kg} kg` : ''} · ` : ''}${r.status === 'levelup' ? 'Ready to level up!' : r.status === 'new' ? 'Not logged yet' : recShort(r, ex)}</p></div>
-          ${r.status === 'levelup' || r.next ? `<button class="btn claim sm" data-act="famLevel" data-fam="${fam}" data-d="1">Level up</button>` : ''}
+            <p class="tiny ${r.status === 'levelup' ? 'gold' : 'muted'}">${best ? `<span>Best: ${best.v}${unitOf(ex)}${best.kg ? ` @ +${best.kg} kg` : ''}</span> · ` : ''}<span>${r.status === 'levelup' ? 'Ready to level up!' : r.status === 'new' ? 'Not logged yet' : recShort(r, ex)}</span></p>
+            ${r.status === 'levelup' || r.next ? `<button class="btn claim sm" data-act="famLevel" data-fam="${fam}" data-d="1">Level up</button>` : ''}</div>
           <div class="stepper"><button data-act="famLevel" data-fam="${fam}" data-d="-1" ${lv === 0 ? 'disabled' : ''} aria-label="Easier">${icon('left', 'sm')}</button><button data-act="famLevel" data-fam="${fam}" data-d="1" data-manual="1" ${lv === F.ladder.length - 1 ? 'disabled' : ''} aria-label="Harder">${icon('right', 'sm')}</button></div>
         </li>`;
       }).join('')}</ul>`);
@@ -623,7 +623,7 @@ function finishOnboarding(d) {
   setGoalFrom(d);
   S.onboarded = true;
   Promo.mark();   // the first day is for getting started: the plans window can wait until tomorrow
-  addXP('onboard', 100, 'Answered the call');
+  addXP('onboard', 60, 'Answered the call');   // under level 2 even with the weigh-in: everyone starts in the straw hat, and the first workout earns the next helmet
   saveNow(); route = 'today'; render(true); flushLevelUp();
   setTimeout(() => burst(innerWidth / 2, 180, 40), 500);
 }
@@ -929,7 +929,7 @@ const ACT = {
   finish: () => {
     const any = S.active.entries.some(e => doneSets(e).length);
     if (!any) return askConfirm('No sets completed', 'Tap ✓ on each set you finish. Discard this session?', 'Discard', () => { S.active = null; save(); render(); });
-    const w = S.active; S.active = null; rest = null;
+    const w = S.active, worn = helmIndex(levelInfo().lvl); S.active = null; rest = null;   // the helmet they trained in: a new one is shown after this
     const { sets, skillHits } = finalizeWorkout(w);
     S.workouts.push(w);
     addXP(`workout:${w.id}`, w.xp, `${w.name} complete`);
@@ -938,16 +938,17 @@ const ACT = {
     const ups = w.entries.filter(e => getEx(e.ex)?.fam).map(e => ({ e, r: recommend(entryKey(e)) })).filter(x => x.r.next && (x.r.status === 'levelup' || x.r.status === 'load'));
     const loads = w.entries.filter(e => isGym(getEx(e.ex))).map(e => ({ e, r: recommendGym(entryKey(e), { lo: e.lo, hi: e.hi, sets: e.sets.length }) })).filter(x => x.r.status === 'load');
     const big = vol.kg || vol.reps || vol.secs, ask = askReminders();
-    openSheet(`<div class="summary"><div class="win-pic">${Helm.img(helmIndex(levelInfo().lvl), 132)}</div>
+    openSheet(`<div class="summary"><div class="win-pic">${Helm.img(worn, 96)}</div>
       <div class="win-num" data-count="${big}" data-ck="win">${fmtN(big)}</div><p class="muted">${vol.kg ? 'kg lifted' : vol.reps ? 'reps' : 'seconds held'}</p>
       <h2 class="win-say">${winSay(w, vol)}</h2>
       <p class="win-meta"><span>${w.mins} min</span><span>${sets} sets</span><span class="gold">+${w.xp} XP</span></p>
+      <p class="muted small mt-s">${esc(nextSession())}</p>
       ${w.prs.length ? `<h4 class="mt">${icon('trophy', 'sm gold')} Personal records</h4><ul class="pr-list">${w.prs.map(p => `<li>${esc(p.name || getEx(p.ex).name)} <b>${esc(prText(p))}</b></li>`).join('')}</ul>` : ''}
       ${loads.length ? `<h4 class="mt">${icon('plus', 'sm gold')} Weight goes up next time</h4><ul class="pr-list">${loads.map(x => `<li>${esc(entryName(x.e))} <b>${x.r.kg} kg</b></li>`).join('')}</ul>` : ''}
       ${ups.length && !can('progressions') ? `<div class="mt">${lockRow('progressions')}</div>` : ups.length ? `<h4 class="mt">${icon('up', 'sm gold')} Ready to level up</h4>${ups.map(x => `<div class="row center between up-row"><span class="small">${esc(entryName(x.e))} → <b>${esc(EX[x.r.next].name)}</b></span><button class="btn claim sm" data-act="famLevel" data-fam="${getEx(x.e.ex).fam}" data-d="1" data-close="1">Level up</button></div>`).join('')}` : ''}
       ${skillHits.length ? `<h4 class="mt">${icon('star', 'sm gold')} Skill target hit</h4>${skillHits.map(h => `<div class="row center between up-row"><span class="small">${esc(SKILLS[h.skill].steps[h.step].name)}</span><button class="btn claim sm" data-act="openSkill" data-skill="${h.skill}">Unlock</button></div>`).join('')}` : ''}
       ${faithOn() ? lineHTML(v, 'mt') : ''}${ask}
-      <button class="btn primary wide mt" data-act="closeSheet">${faithOn() ? 'Amen' : 'Done'}</button></div>`, { cls: 'center', onClose: flushLevelUp });
+      <button class="btn primary wide mt" data-act="closeSheet">${faithOn() ? 'Amen' : 'Done'}</button></div>`, { cls: 'center', onClose: () => { if (route === 'train') go('today'); flushLevelUp(); } });   // back to the fire and the helmet, not wherever Train was scrolled
     countMemo.win = 0; countUps(); Helm.sync();
     burst(innerWidth / 2, innerHeight / 3, 30); SFX.play('complete'); if (w.prs.length) setTimeout(() => SFX.play('pr'), 700); haptic([30, 50, 30]);
   },
