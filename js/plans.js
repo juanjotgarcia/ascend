@@ -67,7 +67,7 @@ const PLAN_GATES = {
     progressions: ['famLevel'],
     routines: ['newRoutine', 'editRoutine', 'rtSave', 'rtStart', 'rtDelete'],
     plan: ['rebuildPlan'],
-    widgets: ['addWidget'],   // without the plan the ones already placed say so (widgetData)
+    widgets: ['addWidget', 'wgLook', 'wgReset'],   // without the plan the ones already placed say so (widgetData)
     analytics: ['openInsights', 'openReview', 'reviewInsights', 'insKind', 'insShift', 'insDay', 'reviewAuto', 'reviewKind', 'exportInsights'],
     coach: ['coachDeload', 'coachDays', 'coachSplit', 'coachAddVol', 'coachSwap'],   // ending a deload stays open to everyone
     records: ['recFilter'],

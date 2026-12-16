@@ -10,6 +10,18 @@
 
 const RELEASES = [
   {
+    v: '1.32.0', date: '2026-12-16',
+    title: 'Make the widgets yours',
+    intro: 'The habit widgets now have a Customize tab, on a rounder glass. You need the newest Galeo app on Android.',
+    items: [
+      ['new', 'Customize your habit widgets', 'Color, black or light glass, how much you see through it, squares or circles, and what it shows. Me → Settings → Widgets → Customize.'],
+      ['new', 'See it before you leave', 'The preview is your real widget, with your habits, on the colors of your wallpaper.'],
+      ['new', 'Days that shine with your streak', 'Each day in a row is a little brighter. On the fifth it reaches full color.'],
+      ['improved', 'Rounder glass', 'Every glass widget has softer corners, and light that runs along its edge.'],
+      ['fixed', 'Graphite is gray again', 'With the Graphite palette the widgets looked purple. Now they are black and gray.'],
+    ],
+  },
+  {
     v: '1.31.0', date: '2026-12-15',
     title: 'Galeo on your home screen',
     intro: 'Four glass widgets for Android, part of Basic. You need the newest Galeo app to add them.',

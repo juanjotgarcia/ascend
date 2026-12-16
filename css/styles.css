@@ -161,7 +161,7 @@ b.big { font-size: var(--fs-5); font-weight: 800; }
 .card-head h3 .ic { color: var(--text-2); }
 
 /* ---------- Buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 999px; font-weight: 600; font-size: var(--fs-3); transition: transform .15s cubic-bezier(.2, .8, .2, 1), opacity .15s, background-color .2s; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 999px; font-weight: 600; font-size: var(--fs-3); text-decoration: none; transition: transform .15s cubic-bezier(.2, .8, .2, 1), opacity .15s, background-color .2s; white-space: nowrap; }
 .btn:active { transform: scale(.96); }
 .btn.primary { color: var(--on-ink); background: var(--ink);   }
 .btn.primary:hover { background: #fff; }
@@ -1812,6 +1812,14 @@ button.nrow.lock { width: 100%; text-align: left; }
 .wg-card + .wg-card { margin-top: 12px; }
 .wg-pic { display: block; width: 100%; max-height: 190px; object-fit: contain; padding: 16px; border-radius: var(--r-s); background: var(--fill); }
 .wg-pick { display: grid; gap: 8px; }
+.wg-tabs { margin: 0 auto 16px; }
+/* Customize: the widget stays in sight while you choose. Behind it, the colors of the person's wallpaper */
+.wg-top { position: sticky; z-index: 5; top: calc(var(--safe-t) + 50px); margin: 0 -16px 12px; padding: 8px 16px 12px; background: var(--bg); }   /* 50px: #topbar */
+@media (max-height: 640px) { .wg-top { position: static; } }
+.wg-stage { aspect-ratio: 1.8; padding: 16px; margin-bottom: 12px; border-radius: var(--r); display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 78% 12%, var(--w2, #6e6e73), transparent 58%), radial-gradient(circle at 12% 92%, var(--w3, #48484a), transparent 55%), var(--w1, #2c2c2e); }
+.wg-stage img { display: block; width: 100%; }
+.wg-set .field + .field, .wg-set .field + .nrow { margin-top: 16px; }
 .wg-pick .choice { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; width: 100%; margin: 0; }
 .wg-pick .choice .ic { color: var(--tc); flex: none; }
 .wg-pick .choice b { min-width: 0; text-align: left; }
