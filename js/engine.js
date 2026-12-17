@@ -61,7 +61,8 @@ function sessionsOf(key, excludeId, limit = 9999) {
     for (const e of w.entries) {
       if (entryKey(e) !== key) continue;
       const ds = doneSets(e);
-      if (ds.length) out.push({ date: w.date, sets: ds, effort: e.effort || 0, kg: Math.max(0, ...ds.map(s => s.kg || 0)) });
+      if (ds.length) out.push({ date: w.date, sets: ds, effort: e.effort || 0, kg: Math.max(0, ...ds.map(s => s.kg || 0)),
+        status: e.status || '', planned: e.sets.length, pk: e.pk, rest: e.rest || 0, w, e });   // what Galeo asked for that day, and the times (progression.js)
     }
   }
   return out;
@@ -74,14 +75,6 @@ function bestEver(key, excludeId) {
 }
 function bestLoad(key, excludeId) { return Math.max(0, ...sessionsOf(key, excludeId).map(x => x.kg)); }
 
-/* This week vs last week for one exercise variant */
-function weekStats(key) {
-  const t = today(), w1 = addDays(t, -6), w2 = addDays(t, -13), BW = latestWeight() || 61;
-  const all = sessionsOf(key, null, 60), ex = getEx(parseKey(key).ex);
-  const vol = list => sum(list.map(x => sum(x.sets.map(st => setVol(ex, st, BW)))));
-  const cur = all.filter(x => x.date >= w1), prev = all.filter(x => x.date >= w2 && x.date < w1);
-  return { all, cur: cur.length, prev: prev.length, vol: vol(cur), volPrev: vol(prev) };
-}
 /* How much weight takes you from your current reps down to `targetReps` (Epley estimate) */
 function kgStep(ex, vals, kg, targetReps) {
   const BW = latestWeight() || 61, f = FAM_BW[ex.fam] ?? 0.7;
@@ -89,61 +82,7 @@ function kgStep(ex, vals, kg, targetReps) {
   return clamp(Math.round((L2 - L1) / 1.25) * 1.25, 1.25, 10);
 }
 
-/* ---------- Smart progressive overload ----------
-   Reads the last session (reps, load, effort) and the last two weeks, then decides:
-   new → start point · deload → stalled 3× at hard effort · load → exact kg to add ·
-   levelup → next exercise · hold → repeat after a max effort · build / progress → reps */
-function recommend(key, opt = {}) {
-  const exId = parseKey(key).ex, ex = getEx(exId);
-  if (!ex) return { status: 'new', targets: [5, 5, 5], kg: 0, text: '' };
-  if (ex.gym) return recommendGym(key, opt);
-  const r = recommendCal(key, ex, exId, opt);
-  if (isDeload() && r.status !== 'new') {
-    const t = r.targets.map(v => Math.max(1, Math.round(v * .75))), n = Math.max(2, t.length - 1), kg = r.kg ? roundLoad(ex, r.kg * .8) : 0;
-    return { ...r, status: 'deload', next: null, targets: t.slice(0, n), kg, text: `Deload week: ${n} × ${t[0]}${unitOf(ex)}${kg ? ` @ +${kg} kg` : ''}, smooth and easy. Recover now, climb next week.` };
-  }
-  return r;
-}
-function recommendCal(key, ex, exId, opt) {
-  const u = unitOf(ex), step = ex.kind === 'hold' ? 5 : 1, n = opt.sets || 3;
-  const ws = weekStats(key), last = ws.all[0];
-  if (!last) {
-    const max = key === exId && S.placement && S.placement[exId];
-    const start = max ? Math.round(clamp(max * 0.7, ex.lo, ex.hi)) : ex.lo;
-    return { status: 'new', targets: Array(n).fill(start), kg: 0, text: `First time${max ? ` (from your ${max}-rep test)` : ''}: ${n} × ${start}${u}. Leave 1–2 reps in the tank and rate the effort.` };
-  }
-  const vals = last.sets.map(x => x.v), kg = last.kg, eff = last.effort || 0;
-  const base = Array.from({ length: n }, (_, i) => vals[i] ?? vals[vals.length - 1]);
-  const kgTxt = kg ? ` @ +${kg} kg` : '', effTxt = eff ? `, ${EFFORT[eff].toLowerCase()}` : '';
-  const change = ws.volPrev ? Math.round((ws.vol / ws.volPrev - 1) * 100) : null;
-  const trend = ws.cur ? ` · This week: ${ws.cur} session${ws.cur > 1 ? 's' : ''}${change !== null ? `, volume ${change >= 0 ? '+' : ''}${change}% vs last week` : ''}.` : '';
-  const lastTxt = `Last: ${vals.join(' · ')}${u}${kgTxt}${effTxt}`;
-  const ladder = ex.fam ? FAMILIES[ex.fam].ladder : null, next = ladder ? ladder[ex.step + 1] : null;
-  const canLevel = next && familyLevel(ex.fam) === ex.step && key === exId;
-
-  const recent = ws.all.slice(0, 3);
-  if (recent.length === 3 && recent.every(x => (x.effort || 0) >= 3) && sum(recent[0].sets.map(x => x.v)) <= sum(recent[2].sets.map(x => x.v)) && recent[0].kg <= recent[2].kg) {
-    const t = base.map(v => Math.max(1, Math.round(v * 0.8)));
-    return { status: 'deload', targets: t.slice(0, 2), kg, text: `3 sessions with no progress at hard effort → recovery day: 2 × ${t[0]}${u}${kgTxt}, smooth reps. You'll bounce back stronger${trend}` };
-  }
-  if (vals.length >= n && vals.every(v => v >= ex.hi) && eff !== 4) {
-    if (ex.load && ex.kind !== 'hold') {
-      const goal = Math.max(ex.lo, Math.min(ex.hi - 2, ex.lo + 3)), add = kgStep(ex, vals, kg, goal);
-      return { status: 'load', next: canLevel ? next.id : null, targets: Array(n).fill(goal), kg: kg + add,
-        text: `${lastTxt}. You own ${ex.hi}${u || ' reps'}. Add ${add} kg (≈ ${add} L of water in a backpack, ${kg + add} kg total) → aim for ${n} × ${goal}${canLevel ? `, or level up to ${next.name}` : ''}${trend}` };
-    }
-    if (canLevel) return { status: 'levelup', next: next.id, targets: base.map(v => v + step), kg,
-      text: `${lastTxt}. Mastered ${n}+ sets at ${ex.hi}${u} — you're ready for ${next.name}${trend}` };
-    return { status: 'top', targets: base.map(v => v + step), kg, text: `${lastTxt}. Top of the range: keep adding ${ex.kind === 'hold' ? 'seconds' : 'reps'} or slow the lowering to 3 s${trend}` };
-  }
-  if (eff === 4) return { status: 'hold', targets: base, kg, text: `${lastTxt}. That was max effort — repeat these targets with cleaner form; the strength shows up next week${trend}` };
-  if (Math.max(...vals) < ex.lo) return { status: 'build', targets: base.map(v => Math.min(ex.lo, v + step)), kg, text: `${lastTxt}. Building toward ${ex.lo}${u}: add ${step}${u || ' rep'} per set${trend}` };
-  let targets;
-  if (eff === 1) targets = base.map(v => Math.min(ex.hi, v + 2 * step));                       // easy → +2
-  else if (eff === 3) { targets = [...base]; const i = targets.indexOf(Math.min(...targets)); targets[i] = Math.min(ex.hi, targets[i] + step); }   // hard → only the weakest set
-  else targets = base.map(v => Math.min(ex.hi, v + step));                                      // solid / unrated → +1 each
-  return { status: 'progress', targets, kg, text: `${lastTxt} → aim for ${targets.join(' · ')}${u}${kgTxt}${trend}` };
-}
+/* What to do next on an exercise: recommend() in progression.js */
 
 /* Exercise that hasn't improved over its last 3 sessions */
 function stalled() {
@@ -184,60 +123,57 @@ const gymMode = () => S.profile.discipline === 'gym';
 function nextTemplate() {
   if (gymMode()) { const r = nextRoutine(); if (r) return 'r:' + r.id; }
   const rot = (ROTATIONS[S.profile.trainDays] || ROTATIONS[Math.min(6, Math.max(3, S.profile.trainDays))] || ROTATIONS[4]).filter(t => t !== 'skill' || can('skills'));
-  // The one left the longest (never done first, then rotation order). Counting sessions suggested Pull right after a
+  // The one left the longest whose muscles are ready (pickDay). Counting sessions suggested Pull right after a
   // Pull done in Push's place, and Push never came back.
-  const last = t => S.workouts.findLastIndex(w => w.tpl === t);
-  return rot.reduce((a, b) => last(b) < last(a) ? b : a);
+  return pickDay([...new Set(rot)], t => S.workouts.findLastIndex(w => w.tpl === t), t => TEMPLATES[t].fams.map(f => currentEx(f).id));
 }
 function goalSkill() { return S.goal && S.goal.type === 'skill' ? S.goal.skill : null; }
 
-/* Minutes a session takes: the same estimate routines use */
-const workoutMinutes = w => Math.round(6 + sum(w.entries.map(e => e.sets.length * ((e.rest || S.settings.restSec) + 40) / 60 + 1.5)));
+/* Minutes a session takes: sets and rests, at the speed this person really trains */
+const workoutMinutes = w => Math.round(workoutEst(w) * paceFactor());
 /* Name, icon and blurb for a template id or a routine ("r:<id>") */
 function tplInfo(tpl) {
   if (tpl && tpl.startsWith('r:')) { const r = routineById(tpl.slice(2)); if (r) return { name: r.name, icon: r.icon || 'train', desc: r.desc || `${r.items.length} exercises · ~${routineMinutes(r)} min`, routine: r }; }
   return TEMPLATES[tpl] || TEMPLATES.custom;
 }
+/* One exercise of a workout with its targets. item: how a routine asks for it ({ sets, lo, hi, rest }).
+   Saved with the workout: pk (the weight asked for), rest, status and the target of each set, so the next
+   recommendation can compare what was asked with what was done. */
 function makeEntry(id, grip, width, item) {
   const ex = getEx(id), pref = (S.variants || {})[id] || {};
-  if (ex && ex.gym) {
-    const rg = item && item.lo ? { lo: item.lo, hi: item.hi } : gymRange(ex), sets = (item && item.sets) || gymSets(ex);
-    const r = recommendGym(id, { ...rg, sets });
-    return { ex: id, rec: r.text, why: r.why, status: r.status, next: null, lo: rg.lo, hi: rg.hi, rest: (item && item.rest) || gymRest(ex),
-      sets: r.targets.map(t => ({ t, v: t, kg: r.kg || 0, done: false })) };
-  }
   if (ex && ex.vary) {
     grip = [grip, pref.grip].find(g => GRIPS[g] && ex.vary.includes('grip')) || 'over';
     width = [width, pref.width].find(v => WIDTHS[v]) || 'medium';
   } else { grip = width = undefined; }
-  const r = recommend(keyOf(id, grip, width), item ? { sets: item.sets } : {});
-  const e = { ex: id, rec: r.text, status: r.status, next: r.next || null, sets: r.targets.map(t => ({ t, v: t, kg: r.kg || 0, done: false })) };
+  const r = recommend(keyOf(id, grip, width), item || {});
+  const e = { ex: id, rec: r.say, why: r.why, status: r.status, next: r.next || null, lo: r.lo, hi: r.hi, rest: r.rest, pk: r.kg || 0, sets: r.targets.map(t => ({ t, v: t, kg: r.kg || 0, done: false })) };
   if (ex && ex.vary) { e.grip = grip; e.width = width; }
-  if (item && item.rest) e.rest = item.rest;
   return e;
 }
 function buildWorkout(tpl) {
-  let ids = [];
+  let items = [];
+  const R = tpl && tpl.startsWith('r:') ? routineById(tpl.slice(2)) : null;
   if (tpl === 'skill') {
     const sk = goalSkill() || 'handstand';
     const st = Math.min(S.skills[sk] || 0, SKILLS[sk].steps.length - 1);
-    if (st > 0) ids.push(`sk:${sk}:${st - 1}`);
-    ids.push(`sk:${sk}:${st}`);
-    const support = { muscleup: ['vpull', 'dip'], handstand: ['vpush', 'core'], frontlever: ['hrow', 'core'], planche: ['hpush', 'dip'], lsit: ['core', 'dip'], pistol: ['squat', 'hinge'], backlever: ['hrow', 'core'], flag: ['vpull', 'core'] }[sk] || ['core'];
-    ids.push(...support.map(f => currentEx(f).id));
-  } else if (tpl && tpl.startsWith('r:')) {
-    const r = routineById(tpl.slice(2));
-    if (r) return { id: uid(), tpl, routine: r.id, disc: r.items.some(it => getEx(it.ex)?.gym) ? 'gym' : 'cal', name: r.name, start: Date.now(), date: today(), entries: r.items.filter(it => getEx(it.ex)).map(it => makeEntry(it.ex, null, null, it)) };
-  } else if (TEMPLATES[tpl]) {
-    ids = TEMPLATES[tpl].fams.map(f => currentEx(f).id);
-  }
-  return { id: uid(), tpl, disc: tpl === 'custom' && gymMode() ? 'gym' : 'cal', name: TEMPLATES[tpl] ? TEMPLATES[tpl].name : 'Workout', start: Date.now(), date: today(), entries: ids.map(id => makeEntry(id)) };
+    if (st > 0) items.push({ ex: `sk:${sk}:${st - 1}` });
+    items.push({ ex: `sk:${sk}:${st}` });
+    items.push(...(GOAL_SUPPORT[sk] || ['core']).map(famEx).filter(Boolean).map(ex => ({ ex: ex.id })));
+  } else if (R) {
+    // A routine somebody wrote keeps the rests they chose; the days Galeo plans follow what it learns
+    items = R.items.filter(it => getEx(it.ex)).map(it => ({ ...it, fixedRest: !R.plan || !!R.edited }));
+  } else if (TEMPLATES[tpl]) items = calDay(tpl);
+  const w = { id: uid(), tpl, ...(R ? { routine: R.id } : {}), disc: R ? (items.some(it => getEx(it.ex).gym) ? 'gym' : 'cal') : tpl === 'custom' && gymMode() ? 'gym' : 'cal',
+    name: R ? R.name : TEMPLATES[tpl] ? TEMPLATES[tpl].name : 'Workout', start: Date.now(), date: today(), entries: items.map(it => makeEntry(it.ex, null, null, it)) };
+  w.aim = dayAim(w);
+  return w;
 }
 
 /* ---------- Finishing a workout: PRs, XP, skill logs ---------- */
 function finalizeWorkout(w) {
   w.entries = w.entries.filter(e => doneSets(e).length);
-  w.mins = Math.max(1, Math.round((Date.now() - w.start) / 60000));
+  const secs = (Date.now() - w.start) / 1000, last = Math.max(0, ...w.entries.flatMap(e => e.sets.map(s => s.at || 0)));
+  w.mins = Math.max(1, Math.round((last && secs - last > 1200 ? last + 120 : secs) / 60));   // left open for hours after the last set: that time isn't training
   w.prs = [];
   const skillHits = [];
   for (const e of w.entries) {
@@ -261,7 +197,8 @@ function finalizeWorkout(w) {
   }
   const sets = sum(w.entries.map(e => doneSets(e).length));
   w.xp = Math.min(220, 50 + sets * 3 + w.prs.length * 25);
-  delete w.start;
+  delete w.start; delete w.go; delete w.aim;
+  for (const e of w.entries) { delete e.rec; delete e.why; }   // only for the screen: they can be worked out again
   return { sets, skillHits };
 }
 function workoutVolume(w) {
@@ -497,9 +434,9 @@ function coachReply(input) {
   if (has('what should', 'today', 'train', 'workout', /\bplan\b/, 'routine', 'session', 'que entreno', 'que hago', 'hoy', 'entren', 'rutina', 'sesion')) {
     if (S.active) return { text: `You've got **${S.active.name}** in progress. Finish strong — head to Train.`, chips: ['Motivate me'] };
     const tpl = nextTemplate(), w = buildWorkout(tpl);
-    const lines = w.entries.map(e => { const ex = getEx(e.ex); return `• **${entryName(e)}** — ${e.sets.map(s => s.t).join(' · ')}${unitOf(ex)}${e.sets[0].kg ? ` @ ${kgLabel(ex, e.sets[0].kg)}` : ''}`; });
+    const lines = w.entries.map(e => { const ex = getEx(e.ex); return `• **${entryName(e)}** — ${setsTxt(e.sets.map(s => s.t))}${unitOf(ex)}${e.sets[0].kg ? ` @ ${kgLabel(ex, e.sets[0].kg)}` : ''}, rest ${restTxt(e.rest)}`; });
     const done = workoutsOn(today()).length;
-    return { text: `${done ? 'You already trained today 💪 If you want more, here\'s the next session:' : isTrainingDay() ? 'Today is a training day. Next up:' : 'Scheduled rest day — but if you feel fresh, here\'s the next session:'} **${w.name}**\n${lines.join('\n')}\n\n${isDeload() ? 'Deload week: everything is a little lighter on purpose. ' : ''}Targets come from your last session (progressive overload).`, chips: ['Start workout', 'I\'m sore'], action: done ? null : { label: `Start ${w.name}`, act: 'start', tpl } };
+    return { text: `${done ? 'You already trained today 💪 If you want more, here\'s the next session:' : isTrainingDay() ? 'Today is a training day. Next up:' : 'Scheduled rest day — but if you feel fresh, here\'s the next session:'} **${w.name}**\n${lines.join('\n')}\n\n${w.aim}`, chips: ['Start workout', 'I\'m sore'], action: done ? null : { label: `Start ${w.name}`, act: 'start', tpl } };
   }
 
   // Reviews: "how was my week?", "¿cómo me fue este mes?" (insights.js)

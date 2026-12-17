@@ -6,8 +6,12 @@
 
 const COACH_RULES = [
   ['Double progression', 'Work inside your rep range. When every set reaches the top of the range, add the smallest weight step (never more than about 10%) and start again at the bottom.'],
-  ['Stalls', 'Three sessions in a row without a better estimated 1-rep max, at hard effort, count as a stall: reset about 10% lighter and build back, or swap to a similar exercise.'],
-  ['Missed reps', 'Below the range on most sets once → repeat the weight. Twice in a row → 5–8% lighter.'],
+  ['Growing', 'Only when the last target was met with even sets: about 5–10% more for the whole exercise, not a rep on every set. More if it felt easy, less if it was hard.'],
+  ['Even sets', 'If a later set falls more than 30%, the next session spreads the same reps evenly and rests longer, before adding anything.'],
+  ['Stalls', 'Three hard sessions in a row without progress count as a stall. Gym lifts reset about 10% lighter; bodyweight moves get a light day first.'],
+  ['Missed targets', 'Missed by a little once → same target. Twice in a row, or by a lot → the next one starts from what you really did, or with less weight.'],
+  ['Breaks', 'After 2 weeks away from a movement you restart at about 90%, after 4 weeks at 80%, after 8 at 65%.'],
+  ['Rest times', 'Galeo measures the time between your sets. If you usually need more, the timer learns it; if your sets fall apart, it goes up.'],
   ['Weekly sets per muscle', 'Main muscles count 1 set, helping muscles ½ a set. Big groups aim for about 8–12 hard sets a week as a beginner, 10–16 intermediate and 12–20 advanced, scaled for your goal and the muscle\'s size.'],
   ['Frequency', 'Spreading a muscle\'s weekly sets over 2 or more days usually builds more than one big day.'],
   ['Balance', 'More than 1.5 pushing sets for every pulling set, or quads trained 2.5× more than hamstrings, gets flagged for joint health.'],
@@ -149,6 +153,9 @@ function buildReport() {
       why: [`Best ${x.gym ? 'estimated max' : 'set'} before: ${fmt1(x.gym ? x.from : x.from)}${x.gym ? ' kg' : ''}; recent 3 sessions did not beat the earlier best.`, 'Rule: 3 sessions without a better best → stall.'],
       act: x.ex && !x.ex.cal ? { label: 'See substitutes', act: 'coachSwap', ex: x.ex.id } : null });
   });
+  const uneven = trends.map(x => ({ ...x, r: sessionsOf(x.key, null, 3).map(h => readSession(h, x.ex)) })).filter(x => x.r.length >= 2 && x.r.filter(r => r.shape !== 'even').length >= 2);
+  if (uneven.length) ins.push({ id: 'uneven', kind: 'warn', pri: 2.6, icon: 'target', title: `Your sets fall apart on ${keyName(uneven[0].key)}`, body: 'You start strong and the next sets collapse. Stop the first set with 2 or 3 reps left and rest longer: the total goes up, and that is what builds strength.',
+    why: uneven.slice(0, 3).map(x => `${keyName(x.key)}: ${x.r.map(r => r.reps.join(' · ')).reverse().join(' → ')}.`) });
   if (ready.length) ins.push({ id: 'ready', kind: 'good', pri: 3.5, icon: 'up', title: `Ready to progress: ${ready.length} exercise${ready.length === 1 ? '' : 's'}`,
     body: ready.slice(0, 4).map(x => { const ex = getEx(parseKey(x.k).ex); return `${keyName(x.k)} → ${x.r.status === 'levelup' ? EX[x.r.next].name : `${x.r.kg} kg${isGym(ex) ? '' : ' added'}`}`; }).join(' · '),
     why: ['You reached the top of the range on every set last time.', 'Double progression: add the smallest step, restart at the bottom of the range.'] });

@@ -305,7 +305,7 @@ function viewHabits() {
    On a rest day it says what comes next, without pushing. Once you train it is a normal habit row again. */
 const firstUp = memoState(() => {   // read only: building the workout on every render would be wasteful
   const e = buildWorkout(nextTemplate()).entries[0];
-  return e && e.sets.length ? `Starts with ${entryName(e)}, ${e.sets.length} × ${e.sets[0].t}${unitOf(getEx(e.ex))}` : 'You choose the exercises';
+  return e && e.sets.length ? `Starts with ${entryName(e)}, ${setsTxt(e.sets.map(s => s.t)).replace(/ /g, '\u00a0')}${unitOf(getEx(e.ex))}` : 'You choose the exercises';
 });
 function trainRow(h, k, i) {
   const st = habitStreak(h), on = !!S.active, train = isTrainingDay(k), tpl = nextTemplate();

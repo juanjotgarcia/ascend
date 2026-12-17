@@ -1,5 +1,5 @@
 /* GALEO — gym training: muscles, equipment, the exercise library, training splits, the plan builder
-   and the double-progression engine. Calisthenics moves from data.js join the library as bodyweight
+   and loads (what to do next on an exercise is in progression.js). Calisthenics moves from data.js join the library as bodyweight
    exercises, so one history, one coach and one set of records cover both disciplines. */
 
 /* ---------- Muscle groups & muscles ---------- */
@@ -312,6 +312,7 @@ const EX_META = {
   diamond_pushup: { g: 'triceps', p: ['triceps'], s: ['chest'] }, bench_dip: { g: 'triceps', p: ['triceps'], s: ['chest', 'front_delt'], needs: [] },
   glute_bridge: { g: 'glutes', p: ['glutes'], s: ['hamstrings'], pat: 'thrust' }, sl_glute_bridge: { g: 'glutes', p: ['glutes'], s: ['hamstrings'], pat: 'thrust' },
   nordic_neg: { pat: 'kflex', p: ['hamstrings'], s: [] }, nordic: { pat: 'kflex', p: ['hamstrings'], s: [] },
+  incline_row: { needs: [] },   // a sturdy table works
   plank: { s: ['obliques'] }, hkr: { p: ['abs', 'hip_flexors'], s: ['grip'], needs: ['pullbar'] }, hlr: { p: ['abs', 'hip_flexors'], s: ['grip'], needs: ['pullbar'] }, ttb: { needs: ['pullbar'] },
   bulgarian: { pat: 'lunge' }, assisted_pistol: { pat: 'lunge' }, box_pistol: { pat: 'lunge' }, pistol: { pat: 'lunge' },
   sb_dip: { needs: ['pullbar'] }, pp_pushup: { p: ['front_delt', 'chest'], s: ['triceps', 'abs'] },
@@ -363,6 +364,7 @@ function gymRange(ex) {
   const R = REPS[S.profile.focus] || REPS.hypertrophy;
   if (ex.kind === 'hold') return { lo: 30, hi: 60 };
   let [lo, hi] = R[ex.mech === 'C' ? 'C' : 'I'];
+  if (S.profile.careful || S.profile.age < 16) { lo = Math.max(lo, 8); hi = Math.max(hi, 12); }   // no very heavy sets
   if (['lunge', 'core', 'calf'].includes(ex.pat) || ex.id === 'g_kb_swing') { lo = Math.max(lo, 8); hi = Math.max(hi, lo + 4); }   // single-leg, core and swings: never heavy triples
   return { lo, hi };
 }
@@ -410,65 +412,6 @@ function platesFor(kg, bar = 20) {
 }
 const isDeload = () => !!(S.deload && today() <= S.deload.until);
 
-/* ---------- Double progression for gym lifts ----------
-   Every rule is explained in the returned text so the athlete can see exactly why. */
-function recommendGym(key, opt = {}) {
-  const ex = getEx(parseKey(key).ex), rg = opt.lo ? { lo: opt.lo, hi: opt.hi } : gymRange(ex), n = opt.sets || gymSets(ex);
-  const u = ex.kind === 'hold' ? 's' : '', unit = ex.kind === 'hold' ? 'seconds' : 'reps';
-  const hist = sessionsOf(key, null, 6), last = hist[0], step = loadStep(ex), why = [];
-  if (!last) {
-    const g = startGuess(ex), t = Math.max(rg.lo, Math.min(rg.hi, rg.hi - 2));
-    return { status: 'new', targets: Array(n).fill(t), kg: g, why,
-      text: `First time: ${n} × ${t}${u}. ${g ? `Cautious starting guess ≈ ${g} kg — do a lighter warm-up set first and adjust.` : 'Pick a weight you could lift about 2–3 more times than the target.'} Rate how many reps you had left; Galeo takes it from there.` };
-  }
-  const W = last.kg, ws = last.sets.filter(s => (s.kg || 0) === W), reps = ws.map(s => s.v), eff = last.effort || 0;
-  const lastTxt = `Last: ${W ? `${W} kg × ` : ''}${last.sets.map(s => s.v).join(' · ')}${u}${eff ? ` (${RIR[eff].toLowerCase()})` : ''}`;
-  const e1 = h => Math.max(0, ...h.sets.map(s => e1rm(s.kg || 0, s.v)));
-  const base = Array.from({ length: n }, (_, i) => reps[i] ?? reps[reps.length - 1] ?? rg.lo);
-  why.push(`Your range for this lift is ${rg.lo}–${rg.hi} ${unit} (${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name.toLowerCase()}).`);
-
-  if (isDeload()) {
-    const kg = roundLoad(ex, W * .9);
-    return { status: 'deload', targets: Array(Math.max(2, n - 1)).fill(Math.min(rg.hi, Math.max(rg.lo, base[0]))), kg, why: [...why, 'Deload week: about 10% lighter and one set fewer, so fatigue drops and strength shows up.'],
-      text: `${lastTxt}. Deload week → ${kg} kg, ${Math.max(2, n - 1)} easy sets. Leave 3+ reps in the tank.` };
-  }
-  // stalled: three exposures without a better estimated max, at hard effort
-  if (hist.length >= 3 && W > 0) {
-    const a = e1(hist[0]), c = e1(hist[2]), hard = hist.slice(0, 2).every(h => (h.effort || 0) >= 3);
-    if (a <= c * 1.005 && e1(hist[1]) <= c * 1.005 && hard) {
-      const kg = roundLoad(ex, W * .9);
-      return { status: 'stall', targets: Array(n).fill(rg.lo + 1), kg, why: [...why, `Estimated max stuck around ${Math.round(c)} kg for 3 sessions at hard effort.`, 'A 10% reset lets you build momentum back with better reps.'],
-        text: `${lastTxt}. Stalled 3 sessions → reset to ${kg} kg for ${n} × ${rg.lo + 1} and build back up. If it stalls again, try a substitute exercise.` };
-    }
-  }
-  const allTop = reps.length >= n && reps.every(v => v >= rg.hi), failed = reps.filter(v => v < rg.lo).length >= Math.ceil(reps.length / 2);
-  if (failed && eff >= 3) {
-    const prevFailed = hist[1] && hist[1].kg === W && hist[1].sets.filter(s => s.v < rg.lo).length >= Math.ceil(hist[1].sets.length / 2);
-    if (prevFailed || W === 0) {
-      const kg = roundLoad(ex, W * .92);
-      return { status: 'reduce', targets: Array(n).fill(rg.lo), kg, why: [...why, `Below ${rg.lo} ${unit} on most sets two sessions in a row at ${W} kg.`],
-        text: `${lastTxt}. Two sessions under ${rg.lo}${u || ' reps'} → drop to ${kg} kg and own ${n} × ${rg.lo} with clean reps.` };
-    }
-    return { status: 'hold', targets: base.map(v => Math.max(v, rg.lo)), kg: W, why: [...why, `Under ${rg.lo} ${unit} once — repeat before changing anything.`],
-      text: `${lastTxt}. Under the range once → same ${W} kg, aim for ${rg.lo}+ on every set. One bad day is not a trend.` };
-  }
-  if (allTop && eff !== 4) {
-    let add = step * (eff === 1 ? 2 : 1);
-    if (W >= 20) add = Math.min(add, Math.max(step, roundLoad(ex, W * .1)));   // never more than ~10% at once
-    const kg = roundLoad(ex, W + add), big = W > 0 && (kg - W) / W > .125;
-    why.push(`All ${n} sets reached ${rg.hi} ${unit}${eff ? ` with ${RIR[eff].toLowerCase()}` : ''} → double progression says add weight.`);
-    return { status: 'load', targets: Array(n).fill(rg.lo), kg, why,
-      text: `${lastTxt}. You hit ${rg.hi}${u || ' reps'} on every set → add ${R1n(kg - W)} kg (${kg} kg) and restart at ${n} × ${rg.lo}.${big ? ` If that jump is too much, keep ${W} kg and push to ${rg.hi + 3} reps first.` : ''}` };
-  }
-  if (eff === 4) return { status: 'hold', targets: base, kg: W, why: [...why, 'Last session went to failure — repeating lets you recover and own those reps.'],
-    text: `${lastTxt}. That went to failure → repeat ${W} kg for the same reps with cleaner form.` };
-  const plus = eff === 1 ? 2 : 1;
-  const targets = eff === 3 ? (() => { const t = [...base]; const i = t.indexOf(Math.min(...t)); t[i] = Math.min(rg.hi, t[i] + 1); return t; })() : base.map(v => Math.min(rg.hi, Math.max(rg.lo, v + plus)));
-  why.push(`Inside the range → add reps at the same weight until every set reaches ${rg.hi}, then the weight goes up.`);
-  return { status: 'progress', targets, kg: W, why, text: `${lastTxt} → same ${W} kg, aim for ${targets.join(' · ')}${u}. At ${rg.hi} on all sets the weight goes up.` };
-}
-const R1n = n => Math.round(n * 100) / 100;
-
 /* ---------- Splits & plan builder ---------- */
 const SPLITS = {
   fb:    { name: 'Full Body', days: ['fbA', 'fbB', 'fbC'], best: [2, 3], blurb: 'Every muscle 2–3× a week in short sessions. Ideal for beginners and busy weeks.' },
@@ -502,9 +445,9 @@ const MAIN_PATS = ['hpress', 'ipress', 'vpress', 'hpull', 'squat', 'hinge', 'thr
 /* Best exercise for a slot: available equipment, level, favorites, history, variety */
 function pickFor(pat, used = [], opts = {}) {
   const lv = expLv(), recent = new Set(S.workouts.slice(-30).flatMap(w => w.entries.map(e => e.ex)));
-  const pool = libraryIds('gym').map(getEx).filter(ex => ex && ex.pat === pat && hasKit(ex) && !isAvoid(ex.id) && (ex.lvl || 1) <= lv + 1 && !(opts.exclude || []).includes(ex.id));
+  const pool = libraryIds('gym').map(getEx).filter(ex => ex && ex.pat === pat && fitsMe(ex) && (ex.lvl || 1) <= lv + 1 && !(opts.exclude || []).includes(ex.id));
   const order = libraryIds('gym');
-  const score = ex => (isFav(ex.id) ? 60 : 0) + (recent.has(ex.id) ? 18 : 0) - (used.includes(ex.id) ? 40 : 0)
+  const score = ex => (isFav(ex.id) ? 60 : 0) + (S.goal && S.goal.ex === ex.id ? 50 : 0) + (recent.has(ex.id) ? 18 : 0) - (used.includes(ex.id) ? 40 : 0)
     + (ex.cal ? (S.profile.discipline === 'gym' ? -6 : 4) : 0)
     + (lv === 1 && ['machine', 'dumbbell', 'cable'].includes(ex.kit) ? 6 : 0) + (lv >= 2 && ex.kit === 'barbell' && MAIN_PATS.includes(pat) ? 6 : 0)
     - ((ex.lvl || 1) > lv ? 4 : 0) - order.indexOf(ex.id) * .01;
@@ -537,18 +480,21 @@ const routineById = id => (S.routines || []).find(r => r.id === id);
 const routineOpen = r => !!r && (!!r.plan || can('routines'));
 function ensurePlan() { if (!S.plan || !(S.plan.days || []).length || !S.plan.days.every(id => routineById(id)) || !S.plan.days.some(id => routineOpen(routineById(id)))) rebuildPlan(); return S.plan; }
 function planRoutines() { ensurePlan(); return S.plan.days.map(routineById).filter(routineOpen); }
+const lastOfRoutine = r => S.workouts.findLastIndex(w => w.routine === r.id);
 function nextRoutine() {
   const days = planRoutines(); if (!days.length) return null;
-  for (let i = S.workouts.length - 1; i >= 0; i--) { const j = days.findIndex(r => r.id === S.workouts[i].routine); if (j >= 0) return days[(j + 1) % days.length]; }
-  return days[0];
+  return pickDay(days, lastOfRoutine, r => r.items.map(it => it.ex));
 }
 function routineMinutes(r) { return Math.round(6 + sum(r.items.map(it => { const ex = getEx(it.ex); return ex ? it.sets * ((it.rest || 90) + 40) / 60 + 1.5 : 0; }))); }
+
+/* An exercise as the gym plan asks for it */
+function planItemFor(id) { for (const r of (S.plan ? planRoutines() : [])) { const it = r.items.find(x => x.ex === id); if (it) return it; } return null; }
 
 /* Substitutes: same movement pattern first, then same main muscle; only what your equipment allows */
 function substitutes(id, n = 6) {
   const ex = getEx(id); if (!ex) return [];
   const main = exMuscles(id).prim.map(groupOf);
-  return libraryIds('gym').filter(x => x !== id).map(getEx).filter(x => x && hasKit(x) && !isAvoid(x.id) && !x.skill)
+  return libraryIds('gym').filter(x => x !== id).map(getEx).filter(x => x && fitsMe(x) && !x.skill)
     .map(x => ({ x, s: (x.pat === ex.pat ? 10 : 0) + (exMuscles(x.id).prim.map(groupOf).some(g => main.includes(g)) ? 4 : 0) + (x.group === ex.group ? 2 : 0) + (x.mech === ex.mech ? 1 : 0) + (isFav(x.id) ? 1 : 0) }))
     .filter(o => o.s >= 6).sort((a, b) => b.s - a.s).slice(0, n).map(o => o.x.id);
 }

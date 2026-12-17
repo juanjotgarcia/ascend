@@ -105,7 +105,7 @@ const Native = {
     const next = ns && !ns.done ? `Set ${ns.n}/${ns.of} · ${ns.name}${ns.t ? ` · ${ns.t}${ns.u}` : ''}${ns.kg ? ` · ${ns.kgTxt}` : ''}` : 'All sets done — finish when ready';
     const done = sum(S.active.entries.map(e => doneSets(e).length));
     const data = { action: 'update', title: tr(S.active.name), next: tr(next), sub: tr(`${done} set${done === 1 ? '' : 's'} done`), startedAt: S.active.start,
-      restEndsAt: rest ? Math.round(rest.end) : 0, restSec: S.settings.restSec, accent: themeColors().accent,
+      restEndsAt: rest ? Math.round(rest.end) : 0, restSec: (ns && ns.rest) || S.settings.restSec, accent: themeColors().accent,
       // Words the notification writes by itself (older APKs ignore them and stay in English)
       tOver: tr('Rest over — next set'), tRest: tr('Rest'), tReady: tr('Get ready for your next set'), tNext: tr('Next: {}'), tSkip: tr('Skip rest'), tGoing: tr('Workout in progress'), tDone: tr('Set done') + ' ✓' };
     const sig = JSON.stringify(data);
@@ -135,14 +135,11 @@ const Native = {
   },
   apply(a) {
     if (!S.active) return;
-    if (a.a === 'skip') rest = null;
+    if (a.a === 'skip') { stampGo(S.active, a.t); rest = null; }
     else if (a.a === 'rest+15') { if (rest) { rest.end += 15000; rest.total += 15; } }
     else if (a.a === 'setDone') {
-      for (const e of S.active.entries) {
-        const s = e.sets.find(x => !x.done);
-        if (s) { s.done = true; if (!(s.v > 0)) s.v = s.t || 1; break; }
-      }
-      const e = S.active.entries.find(x => x.sets.some(s => s.done)) || {}, rs = e.rest || S.settings.restSec, end = (a.t || Date.now()) + rs * 1000;
+      const e = S.active.entries.find(x => x.sets.some(s => !s.done)); if (!e) return;
+      const when = a.t || Date.now(), rs = checkSet(S.active, e, e.sets.find(s => !s.done), when), end = when + rs * 1000;
       rest = end > Date.now() ? { end, total: rs } : null;
       save();
     }

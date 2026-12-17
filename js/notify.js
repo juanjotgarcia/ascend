@@ -284,6 +284,7 @@ function remindersFor(k) {
 /* One exercise, what it was last time and what to aim for: a number to beat says more than "time to train" */
 function trainNudge(tpl) {
   for (const e of buildWorkout(tpl).entries) {
+    if (e.status === 'even') return `${entryName(e)}: ${e.sets.map(s => s.t).join(' · ')}. Even sets today.`;
     const last = lastPerformance(entryKey(e)), ex = getEx(e.ex), s = e.sets[0]; if (!last || !s) continue;
     const top = last.sets.reduce((a, b) => ((b.kg || 0) - (a.kg || 0) || b.v - a.v) > 0 ? b : a);   // heaviest, then most reps
     const say = x => `${x.v}${unitOf(ex) || ' reps'}${x.kg ? ` · ${kgLabel(ex, x.kg)}` : ''}`;

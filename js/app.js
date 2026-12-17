@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -159,7 +159,7 @@ function viewToday() {
 function questCard() {
   const g = S.goal;
   if (!g) return card(`${cardHead('Main Quest', '', 'target')}<p class="muted">Everything in Galeo points to one goal. Choose yours.</p><button class="btn primary wide mt" data-act="pickGoal">Choose Main Quest</button>`, 'quest-card');
-  const gp = goalProgress(), dl = goalDaysLeft();
+  const gp = goalProgress(), dl = goalDaysLeft(), ms = goalNext();
   const action = g.type === 'skill' ? `<button class="btn soft" data-act="openSkill" data-skill="${g.skill}">Open skill tree ${lockTag('skills')}</button>`
     : g.type === 'reps' ? `<button class="btn soft" data-act="maxTest">Log a max test</button>`
     : g.type === 'lift' ? `<button class="btn soft" data-act="exInfo" data-ex="${g.ex}">Open lift</button>`
@@ -172,6 +172,7 @@ function questCard() {
         <h2 class="quest-title">${esc(g.title)}</h2>
         <p class="muted">${esc(gp.label)}</p>
         ${gp.next ? `<p class="small mt-s">Next: <b>${esc(gp.next.name)}</b> · ${gp.next.target}${gp.next.kind === 'hold' ? ' s' : ' reps'}</p>` : ''}
+        ${ms && g.type !== 'skill' ? `<p class="small mt-s">Next milestone: <b>${ms.v} ${g.type === 'reps' ? 'reps' : 'kg'}</b> · ${fmtDate(ms.date, { month: 'short', day: 'numeric' })}</p>` : ''}
         ${g.why ? `<p class="why">“${esc(g.why)}”</p>` : ''}
       </div>
     </div>
@@ -276,12 +277,13 @@ function calWorkoutsTab() {
   const rec = nextTemplate();
   return `<div class="grid mt">
     ${deloadBanner()}
-    ${card(`${cardHead('Start a workout', '', 'play')}
+    ${todayCard()}
+    ${trainWeekStrip()}
+    ${card(`${cardHead('Choose another workout', '', 'play')}
       <div class="tpl-grid">${Object.entries(TEMPLATES).map(([id, T]) => `
         <button class="tpl glass-btn ${id === rec ? 'rec' : ''}" data-act="start" data-tpl="${id}">
           <span class="tpl-ic">${icon(T.icon)}</span><b>${esc(T.name)}</b><span class="tiny muted">${id === rec ? 'Recommended' : esc(T.desc)}</span>${id === 'skill' ? lockTag('skills') : ''}</button>`).join('')}
       </div>`, 'span2')}
-    ${trainWeekStrip()}
     ${weeklyCoachCard()}
     ${progressionsCard()}
     ${routinesCard()}
@@ -311,10 +313,11 @@ function viewActive() {
   const w = S.active;
   const exOptions = (sel = '', forEntry = null) => exOptionsHTML(sel, forEntry);
   return `<header class="sticky-head live-head">${liveBarHTML('head')}</header>
+    ${w.aim ? `<p class="w-aim">${esc(w.aim)}</p>` : ''}
     ${faithOn() ? `<section class="card glass dedicate"><p class="small"><b>Dedicate this session.</b> <i>“${esc(VERSES[15].text)}” — ${VERSES[15].ref}</i></p></section>` : ''}
     ${w.entries.map((e, ei) => {
       const ex = getEx(e.ex); if (!ex) return '';
-      const u = unitOf(ex), loadable = ex.load, gym = isGym(ex), rest = e.rest || S.settings.restSec;
+      const u = unitOf(ex), loadable = ex.load, gym = isGym(ex), rest = restOf(e), live = liveRead(e);
       const plates = gym && ex.kit === 'barbell' && ex.mech === 'C' && e.sets[0] && e.sets[0].kg >= 20 ? platesFor(e.sets[0].kg) : '';
       return `<section class="card glass ex-card" id="ex-${ei}">
         <div class="ex-top">
@@ -324,7 +327,8 @@ function viewActive() {
           <button class="icon-btn" data-act="removeEx" data-e="${ei}" aria-label="Remove exercise">${icon('x', 'sm')}</button>
         </div>
         ${variantChips(e, ei)}
-        <p class="rec ${e.status}">${icon(e.status === 'levelup' ? 'up' : e.status === 'load' ? 'plus' : e.status === 'deload' || e.status === 'stall' ? 'moon' : 'target', 'xs')} ${esc(e.rec)}</p>
+        ${recHTML(e.status, e.rec)}
+        ${whyHTML(e.why)}
         ${ex.how ? '' : `<p class="cue">${esc(ex.cue || '')}</p>`}
         <div class="row gap-s wrap mt-s ex-meta">${e.lo ? `<span class="chip xs">${icon('target', 'xs')} ${e.lo}–${e.hi}${u || ' reps'}</span>` : ''}<button class="chip xs chip-tap" data-act="cycleRest" data-e="${ei}">${icon('timer', 'xs')} Rest ${rest >= 60 ? `${Math.floor(rest / 60)}:${pad(rest % 60)}` : rest + 's'}</button>${plates ? `<span class="chip xs">${esc(plates)}</span>` : ''}</div>
         ${warmupTip(e, ei)}
@@ -338,6 +342,7 @@ function viewActive() {
             <button class="set-done" data-act="setDone" data-e="${ei}" data-s="${si}" aria-label="Complete set">${icon('check', 'sm')}</button>
           </div>`).join('')}
         </div>
+        ${live ? `<p class="rec live mt-s">${icon('timer', 'xs')} <span class="grow">${esc(live.say)}</span></p>` : ''}
         <div class="row gap mt-s"><button class="btn ghost sm" data-act="addSet" data-e="${ei}">${icon('plus', 'xs')} Add set</button>${e.sets.length > 1 ? `<button class="btn ghost sm" data-act="delSet" data-e="${ei}">${icon('minus', 'xs')} Remove set</button>` : ''}</div>
         ${doneSets(e).length ? `<div class="effort mt-s"><span class="tiny muted">${gym ? 'Reps left in the tank?' : 'How did it feel?'}</span><div class="seg sm">${[1, 2, 3, 4].map(n => `<button class="${e.effort === n ? 'on' : ''}" data-act="setEffort" data-e="${ei}" data-v="${n}">${gym ? RIR[n] : EFFORT[n]}</button>`).join('')}</div></div>` : ''}
       </section>`;
@@ -357,16 +362,17 @@ function variantChips(e, ei) {
 function recShort(r, ex) {
   const u = unitOf(ex);
   if (isGym(ex)) {
+    if (r.status === 'even') return `Even sets: ${r.kg ? `${r.kg} kg × ` : ''}${r.targets.join('·')}${u}`;
     if (r.status === 'load') return `Weight up → ${r.kg} kg × ${r.targets[0]}${u}`;
     if (r.status === 'stall') return `Stalled — reset to ${r.kg} kg`;
     if (r.status === 'reduce') return `Lighter: ${r.kg} kg × ${r.targets[0]}`;
-    if (r.status === 'deload') return `Deload: ${r.kg} kg`;
+    if (r.status === 'deload' || r.status === 'recover') return r.kg ? `Light day: ${r.kg} kg` : 'Recovery day — lighter sets';
     if (r.status === 'new') return `Start ${r.targets.length} × ${r.targets[0]}${r.kg ? ` @ ~${r.kg} kg` : ''}`;
     return `Next: ${r.kg ? `${r.kg} kg × ` : ''}${r.targets.join('·')}${u}`;
   }
   if (r.status === 'load') return `Add weight → +${r.kg} kg × ${r.targets[0]}${u}${r.next ? ' · or level up' : ''}`;
-  if (r.status === 'deload') return 'Recovery day — lighter sets';
-  if (r.status === 'hold') return `Repeat ${r.targets.join('·')}${u}, cleaner`;
+  if (r.status === 'even') return `Even sets: ${r.targets.join('·')}${u}`;
+  if (r.status === 'deload' || r.status === 'recover') return 'Recovery day — lighter sets';
   if (r.status === 'levelup') return `Ready for ${EX[r.next].name}`;
   if (r.status === 'new') return `Start ${r.targets.length} × ${r.targets[0]}${u}`;
   return `Next: ${r.targets.join('·')}${u}${r.kg ? ` @ +${r.kg} kg` : ''}`;
@@ -614,8 +620,10 @@ function finishOnboarding(d) {
   const gym = d.discipline === 'gym', days = +d.trainDays || 4, pu = +d.pullups || 0;
   Object.assign(S.profile, { name: d.name.trim(), heightCm: +d.height || 171, age: +d.age || 22, sex: d.sex, trainDays: days, bodyGoal: d.bodyGoal,
     discipline: d.discipline, schedule: [...(TRAIN_PATTERNS[days] || TRAIN_PATTERNS[4])],
-    experience: gym ? d.experience : pu >= 15 ? 'advanced' : pu >= 5 ? 'intermediate' : 'beginner', focus: gym ? d.focus : 'general',
-    sessionMin: gym ? +d.sessionMin || 60 : 45, equipment: gym ? [...EQUIP_PRESETS[d.kit].list] : ['pullbar', 'dipbars'] });
+    experience: d.experience, focus: d.focus,
+    sessionMin: +d.sessionMin || 45, equipment: [...EQUIP_PRESETS[d.kit] ? EQUIP_PRESETS[d.kit].list : d.bars], mix: !gym && d.bars.includes('dumbbell'),
+    limits: [...d.limits], careful: !!d.careful });
+  S.flags.care = true;
   S.placement = { pullup: pu, pushup: +d.pushups || 0, dip: +d.dips || 0 };
   S.levels = placeLevels(d);
   logWeight(+d.weight);
@@ -650,13 +658,14 @@ const goalLocked = id => (GOAL_PRESETS.find(g => g.id === id) || {}).type === 's
 function goalPicker(d) {
   const disc = S.profile.discipline, presets = GOAL_PRESETS.filter(g => !g.disc || g.disc === disc);
   const sel = presets.find(g => g.id === d.goal) || presets[0];
-  const defTarget = sel.type === 'reps' ? sel.target : sel.type === 'lift' ? liftTarget(sel, +d.weight || latestWeight() || 65) : sel.type === 'weight' ? Math.round(((+d.weight || latestWeight() || 61) + 4)) : '';
+  const defTarget = goalTarget(sel, +d.weeks || 13), start = goalStart(sel);
   return `<h2>Choose your Main Quest</h2><p class="muted">One clear goal. Missions, workouts and the coach will all point you toward it.</p>
     <div class="goal-grid mt">${presets.map(g => `<button class="goal-opt glass-btn ${g.id === sel.id ? 'on' : ''}" data-act="goalSet" data-k="goal" data-v="${g.id}">
       <span>${icon(g.type === 'skill' ? 'star' : g.type === 'reps' ? 'bolt' : g.type === 'lift' ? 'dumbbell' : 'scale')}</span><b>${esc(g.title)}</b><small class="muted">${g.type === 'skill' ? `${SKILLS[g.skill].steps.length}-step skill tree` : g.type === 'reps' ? 'Max reps in one set' : g.type === 'lift' ? 'Estimated 1-rep max' : 'Bodyweight target'}</small>${g.type === 'skill' ? lockTag('skills') : ''}</button>`).join('')}</div>
     <div class="form-grid mt">
-      ${sel.type !== 'skill' ? `<label class="field"><span>${sel.type === 'reps' ? 'Target reps' : sel.type === 'lift' ? 'Target (kg, est. 1-rep max)' : 'Target weight (kg)'}</span><input class="inp" type="number" inputmode="decimal" name="target" value="${esc(d.target || defTarget)}" data-input="goalForm"></label>` : ''}
-      <label class="field ${sel.type === 'skill' ? 'span2' : ''}"><span>Deadline</span><div class="seg">${[8, 12, 16, 24].map(n => `<button class="${+d.weeks === n ? 'on' : ''}" data-act="goalSet" data-k="weeks" data-v="${n}">${n} wk</button>`).join('')}</div></label>
+      ${sel.type !== 'skill' ? `<label class="field"><span>${sel.type === 'reps' ? 'Target reps' : sel.type === 'lift' ? 'Target (kg, est. 1-rep max)' : 'Target weight (kg)'}</span><input class="inp" type="number" inputmode="decimal" name="target" value="${esc(d.target || defTarget)}" data-input="goalForm">
+        <span class="tiny muted">${start ? `You're at ${start}${sel.type === 'reps' ? ' reps' : ' kg'} now. ` : ''}${sel.type === 'weight' ? `A healthy pace gets you to about ${defTarget} kg by then.` : `About ${defTarget}${sel.type === 'reps' ? ' reps' : ' kg'} is realistic by then.`}</span></label>` : ''}
+      <label class="field span2"><span>By when?</span><div class="seg">${HORIZONS.map(([n, l]) => `<button class="${+d.weeks === n ? 'on' : ''}" data-act="goalSet" data-k="weeks" data-v="${n}">${l}</button>`).join('')}</div></label>
       <label class="field span2"><span>Why does this matter to you?</span><input class="inp" name="why" value="${esc(d.why)}" data-input="goalForm" placeholder="e.g. To honor God with a strong body"></label>
     </div>`;
 }
@@ -671,27 +680,34 @@ function placeLevels(d) {
   L.hinge = 1; L.core = pu === 0 ? 0 : pu < 8 ? 1 : pu < 15 ? 2 : 3; L.calves = 0;
   return L;
 }
-function liftTarget(p, bw) { return Math.max(p.target, Math.round(bw * p.bw / 5) * 5); }
+/* Where the person is today in a goal, and the target that is realistic by the date (dayplan.js) */
+function goalStart(p) {
+  if (p.type === 'reps') return Math.max(bestEver(p.ex)?.v || 0, (S.placement && S.placement[p.ex]) || 0);
+  if (p.type === 'lift') { const rec = exRecords().find(r => r.ex === p.ex); return rec ? Math.round(rec.e1 * 2) / 2 : 0; }
+  return p.type === 'weight' ? latestWeight() || 61 : 0;
+}
+function goalTarget(p, weeks) {
+  if (p.type === 'weight') return weightReach(goalStart(p), S.profile.bodyGoal, weeks);
+  return p.type === 'skill' ? '' : goalReach(p.type, p.ex, goalStart(p), weeks);
+}
 function setGoalFrom(d) {
   const p = GOAL_PRESETS.find(g => g.id === d.goal) || GOAL_PRESETS[0];
   if (S.goal) S.pastGoals.push({ ...S.goal, ended: today(), completed: false });
-  const g = { presetId: p.id, type: p.type, title: p.title, start: today(), deadline: addDays(today(), (+d.weeks || 12) * 7), why: (d.why || '').trim(), tests: [] };
+  const g = { presetId: p.id, type: p.type, title: p.title, start: today(), deadline: addDays(today(), (+d.weeks || 13) * 7), why: (d.why || '').trim(), tests: [] };
   if (p.type === 'skill') { g.skill = p.skill; g.target = SKILLS[p.skill].steps.length; g.startValue = S.skills[p.skill] || 0; }
   if (p.type === 'reps') {
-    g.ex = p.ex; g.target = Math.max(1, Math.round(+d.target || p.target));
-    g.startValue = Math.max(bestEver(p.ex)?.v || 0, (S.placement && S.placement[p.ex]) || 0);
+    g.ex = p.ex; g.startValue = goalStart(p); g.target = Math.max(1, Math.round(+d.target || goalTarget(p, +d.weeks || 13)));
     if (g.target <= g.startValue) g.target = g.startValue + 5;
     g.title = p.title.replace(/^\d+/, g.target);
   }
   if (p.type === 'lift') {
-    const rec = exRecords().find(r => r.ex === p.ex);
-    g.ex = p.ex; g.startValue = rec ? Math.round(rec.e1 * 2) / 2 : 0;
-    g.target = Math.max(1, Math.round(+d.target || liftTarget(p, latestWeight() || 65)));
+    g.ex = p.ex; g.startValue = goalStart(p);
+    g.target = Math.max(1, Math.round((+d.target || goalTarget(p, +d.weeks || 13)) * 2) / 2);
     if (g.target <= g.startValue) g.target = Math.round(g.startValue * 1.1);
     g.title = `${getEx(p.ex).name.replace(/^Barbell /, '')} ${g.target} kg`;
   }
   if (p.type === 'weight') {
-    g.startValue = latestWeight() || 61; g.target = Math.round((+d.target || g.startValue + 4) * 10) / 10;
+    g.startValue = latestWeight() || 61; g.target = Math.round((+d.target || goalTarget(p, +d.weeks || 13)) * 10) / 10;
     g.title = `${g.target > g.startValue ? 'Build lean muscle' : 'Reach'} → ${g.target} kg`;
   }
   S.goal = g;
@@ -846,12 +862,12 @@ const ACT = {
   start: d => startWorkout(d.tpl),
   startSkill: d => startWorkout('skill', d.skill),
   pickGoal: d => {
-    const g = { goal: d.preset || S.goal?.presetId || 'g_muscleup', target: '', weeks: 12, why: S.goal?.why || '' };
+    const g = { goal: d.preset || S.goal?.presetId || 'g_muscleup', target: '', weeks: 13, why: S.goal?.why || '' };
     if (goalLocked(g.goal)) g.goal = 'g_pullups';
     ACT._goalDraft = g;
     openSheet(`${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`, { cls: 'tall' });
   },
-  goalSet: d => { if (d.k === 'goal' && goalLocked(d.v) && !requirePlan('skills')) return; const g = ACT._goalDraft; g[d.k] = d.v; if (d.k === 'goal') g.target = ''; sheetEl().innerHTML = `<div class="grabber"></div>${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`; },
+  goalSet: d => { if (d.k === 'goal' && goalLocked(d.v) && !requirePlan('skills')) return; const g = ACT._goalDraft; g[d.k] = d.v; if (d.k === 'goal' || d.k === 'weeks') g.target = ''; sheetEl().innerHTML = `<div class="grabber"></div>${goalPicker(g)}<div class="row gap mt"><button class="btn ghost grow" data-act="closeSheet">Cancel</button><button class="btn primary grow" data-act="saveGoal">Set Main Quest</button></div>`; },
   saveGoal: () => { if (goalLocked(ACT._goalDraft.goal) && !requirePlan('skills')) return; setGoalFrom(ACT._goalDraft); addXP(`goalset:${S.goal.start}:${S.goal.presetId}`, 30, 'New Main Quest'); closeSheet(); toast(`${icon('target', 'xs')} Main Quest: ${esc(S.goal.title)}`); refresh(); },
   completeGoal: () => {
     const g = S.goal;
@@ -901,10 +917,10 @@ const ACT = {
   setInc: d => { const s = S.active.entries[d.e].sets[d.s]; s.v = Math.max(0, (+s.v || 0) + +d.d); save(); render(); },
   setDone: d => {
     const e = S.active.entries[d.e], s = e.sets[d.s];
-    s.done = !s.done; if (s.done && !(s.v > 0)) s.v = s.t || 1;
+    const sec = checkSet(S.active, e, s);
     if (s.done) { SFX.play('set'); fx(`[data-sid="${d.e}-${d.s}"]`, 'pop'); } else SFX.play('toggleOff');
     save(); render(); haptic(15);
-    if (s.done) { const ex = getEx(e.ex), r = e.rest || S.settings.restSec; startRest(ex && ex.kind === 'hold' && !isGym(ex) ? Math.min(r, 75) : r); }
+    if (s.done) startRest(sec);
   },
   addSet: d => { const e = S.active.entries[d.e], l = e.sets[e.sets.length - 1]; e.sets.push({ t: l ? l.t : null, v: l ? l.v : 0, kg: l ? l.kg : 0, done: false }); save(); render(); },
   delSet: d => { S.active.entries[d.e].sets.pop(); save(); render(); },
@@ -914,7 +930,7 @@ const ACT = {
     const grip = d.k === 'grip' ? d.v : e.grip, width = d.k === 'width' ? d.v : e.width;
     S.variants = S.variants || {}; S.variants[e.ex] = { grip, width };
     if (!doneSets(e).length) { const n = makeEntry(e.ex, grip, width); n.effort = e.effort; S.active.entries[d.e] = n; }
-    else { const r = recommend(keyOf(e.ex, grip, width)); Object.assign(e, { grip, width, rec: r.text, status: r.status, next: r.next || null }); }   // (variants exist on bodyweight moves only)
+    else { const r = recommend(keyOf(e.ex, grip, width)); Object.assign(e, { grip, width, rec: r.say, why: r.why, status: r.status, next: r.next || null }); }   // (variants exist on bodyweight moves only)
     SFX.play('tap'); save(); render();
   },
   setEffort: d => { const e = S.active.entries[d.e]; e.effort = e.effort === +d.v ? 0 : +d.v; SFX.play('tap'); haptic(10); save(); render(); },
@@ -922,9 +938,9 @@ const ACT = {
     const e = d.e != null && S.active ? S.active.entries[d.e] : null;
     openSheet(exGuideSheet(e ? e.ex : d.ex, e ? e.grip : d.g, e ? e.width : d.w, e), { cls: 'tall' });
   },
-  cycleRest: d => { const e = S.active.entries[d.e], opts = [45, 60, 90, 120, 150, 180, 240], cur = e.rest || S.settings.restSec; e.rest = opts.find(x => x > cur) || opts[0]; SFX.play('tap'); save(); render(); },
+  cycleRest: d => { const e = S.active.entries[d.e], opts = [45, 60, 90, 120, 150, 180, 240], cur = restOf(e); e.rest = opts.find(x => x > cur) || opts[0]; SFX.play('tap'); save(); render(); },
   restAdd: d => { if (rest) { const s = +(d.d || 15); rest.end = Math.max(Date.now() + 1000, rest.end + s * 1000); rest.total = Math.max(5, rest.total + s); tick(); } },
-  restSkip: () => { rest = null; islandSig = ''; tick(); },
+  restSkip: () => { if (rest) { stampGo(S.active); save(); } rest = null; islandSig = ''; tick(); },
   discard: () => askConfirm('Discard workout?', 'Sets from this session will not be saved.', 'Discard', () => { S.active = null; rest = null; save(); render(); }),
   finish: () => {
     const any = S.active.entries.some(e => doneSets(e).length);
@@ -936,15 +952,18 @@ const ACT = {
     refresh(false);
     const vol = workoutVolume(w), v = dailyLine(w.id);
     const ups = w.entries.filter(e => getEx(e.ex)?.fam).map(e => ({ e, r: recommend(entryKey(e)) })).filter(x => x.r.next && (x.r.status === 'levelup' || x.r.status === 'load'));
-    const loads = w.entries.filter(e => isGym(getEx(e.ex))).map(e => ({ e, r: recommendGym(entryKey(e), { lo: e.lo, hi: e.hi, sets: e.sets.length }) })).filter(x => x.r.status === 'load');
+    // What the session changed: the decisions that matter most first
+    const order = ['load', 'levelup', 'even', 'reduce', 'stall', 'recover', 'adjust', 'ease', 'progress', 'build'], at = x => order.indexOf(x.r.status) + 1 || 99;
+    const next = w.entries.filter(e => getEx(e.ex)).map(e => ({ e, r: recommend(entryKey(e), getEx(e.ex).gym ? { lo: e.lo, hi: e.hi, sets: e.sets.length } : {}) })).sort((a, b) => at(a) - at(b)).slice(0, 4);
+    const rested = median(w.entries.flatMap(e => entryRests(w, e)));
     const big = vol.kg || vol.reps || vol.secs, ask = askReminders();
     openSheet(`<div class="summary"><div class="win-pic">${Helm.img(worn, 96)}</div>
       <div class="win-num" data-count="${big}" data-ck="win">${fmtN(big)}</div><p class="muted">${vol.kg ? 'kg lifted' : vol.reps ? 'reps' : 'seconds held'}</p>
       <h2 class="win-say">${winSay(w, vol)}</h2>
-      <p class="win-meta"><span>${w.mins} min</span><span>${sets} sets</span><span class="gold">+${w.xp} XP</span></p>
+      <p class="win-meta"><span>${w.mins} min</span><span>${sets} sets</span>${rested ? `<span>Rest ${restTxt(Math.round(rested / 5) * 5)}</span>` : ''}<span class="gold">+${w.xp} XP</span></p>
       <p class="muted small mt-s">${esc(nextSession())}</p>
       ${w.prs.length ? `<h4 class="mt">${icon('trophy', 'sm gold')} Personal records</h4><ul class="pr-list">${w.prs.map(p => `<li>${esc(p.name || getEx(p.ex).name)} <b>${esc(prText(p))}</b></li>`).join('')}</ul>` : ''}
-      ${loads.length ? `<h4 class="mt">${icon('plus', 'sm gold')} Weight goes up next time</h4><ul class="pr-list">${loads.map(x => `<li>${esc(entryName(x.e))} <b>${x.r.kg} kg</b></li>`).join('')}</ul>` : ''}
+      ${next.length ? `<h4 class="mt">${icon('target', 'sm')} Next time</h4><ul class="pr-list next-up">${next.map(x => `<li><span>${esc(entryName(x.e))}</span><b>${esc(recShort(x.r, getEx(x.e.ex)))}</b></li>`).join('')}</ul>` : ''}
       ${ups.length && !can('progressions') ? `<div class="mt">${lockRow('progressions')}</div>` : ups.length ? `<h4 class="mt">${icon('up', 'sm gold')} Ready to level up</h4>${ups.map(x => `<div class="row center between up-row"><span class="small">${esc(entryName(x.e))} → <b>${esc(EX[x.r.next].name)}</b></span><button class="btn claim sm" data-act="famLevel" data-fam="${getEx(x.e.ex).fam}" data-d="1" data-close="1">Level up</button></div>`).join('')}` : ''}
       ${skillHits.length ? `<h4 class="mt">${icon('star', 'sm gold')} Skill target hit</h4>${skillHits.map(h => `<div class="row center between up-row"><span class="small">${esc(SKILLS[h.skill].steps[h.step].name)}</span><button class="btn claim sm" data-act="openSkill" data-skill="${h.skill}">Unlock</button></div>`).join('')}` : ''}
       ${faithOn() ? lineHTML(v, 'mt') : ''}${ask}

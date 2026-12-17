@@ -5,13 +5,41 @@
 let libQ = '', libGroup = '', libKit = '', libMech = '', libFav = false, recFilter = 'all';
 let rtDraft = null, rtPicking = false, rtPickQ = '', rtPickGroup = '';
 let setupDraft = null;
-const WEEKDAYS = [[1, 'M'], [2, 'T'], [3, 'W'], [4, 'T'], [5, 'F'], [6, 'S'], [0, 'S']];
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map(n => [n, new Date(2024, 0, 7 + n).toLocaleDateString(LOCALE, { weekday: 'narrow' })]);   // 7 January 2024 was a Sunday
 const dots = n => `<span class="lv-dots" title="${LEVELS[n] || ''}">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 const groupChip = g => GROUPS[g] ? `<span class="chip xs" style="--gc:${col(GROUPS[g].color)}"><i class="gdot"></i>${GROUPS[g].name}</span>` : '';
 function prText(p) {
   if (p.kind === 'kg') return getEx(p.ex)?.gym ? `${p.v} kg${p.reps ? ` × ${p.reps}` : ''}` : `+${p.v} kg`;
   if (p.kind === 'e1rm') return `est. max ${p.v} kg${p.set ? ` (${p.set})` : ''}`;
   return `${p.v}${p.kind === 'hold' ? 's' : ' reps'}`;
+}
+
+/* ---------- What to do and why: the same words everywhere a recommendation shows ---------- */
+/* rec: the sentences of the engine, each in its own span so each one finds its translation (old saves: one text) */
+const recText = rec => Array.isArray(rec) ? rec.map(x => `<span>${esc(x)}</span>`).join(' ') : esc(rec || '');
+const REC_ICON = { levelup: 'up', load: 'plus', deload: 'moon', recover: 'moon', stall: 'moon' };
+const recHTML = (status, rec, cls = '') => `<p class="rec ${status} ${cls}">${icon(REC_ICON[status] || 'target', 'xs')} <span class="grow">${recText(rec)}</span></p>`;
+const whyHTML = why => why && why.length ? `<details class="whyd"><summary class="tiny">Why this target?</summary><ul>${why.map(w => `<li class="tiny muted">${esc(w)}</li>`).join('')}</ul></details>` : '';
+/* One exercise of a workout that hasn't started: what, how much, how long to rest, and the reason */
+function dayRow(e) {
+  const ex = getEx(e.ex), kg = e.sets[0].kg, say = e.rec || [], fact = say.length > 1 && /^(Last time|First time)/.test(say[0]) ? say[0] : '';
+  const u = ex.kind === 'hold' ? ' s' : ' reps';
+  return `<li><button class="fig-tile xs" data-act="exGuide" data-ex="${e.ex}" ${e.grip ? `data-g="${e.grip}" data-w="${e.width}"` : ''} aria-label="How to do ${esc(ex.name)}">${figureSVG(e.ex, 40, e)}</button>
+    <div class="grow"><p class="small"><b>${esc(entryName(e))}</b></p>
+      <p class="day-n"><b>${setsTxt(e.sets.map(s => s.t))}</b><span>${u}</span>${kg ? ` <b>${kgLabel(ex, kg)}</b>` : ''} <span class="muted">· Rest ${restTxt(e.rest)}</span></p>
+      <p class="tiny muted">${recText(fact ? say.slice(1, 2) : say.slice(0, 1))}</p>
+      <details class="whyd"><summary class="tiny">Why?</summary><ul>${[fact, ...(fact ? say.slice(2) : say.slice(1)), ...(e.why || [])].filter(Boolean).map(w => `<li class="tiny muted">${esc(w)}</li>`).join('')}</ul></details></div></li>`;
+}
+/* Today's workout, ready before pressing Start (the button is in the hero: one white button per screen) */
+const plannedWorkout = memoState(() => buildWorkout(nextTemplate()));
+function todayCard() {
+  const w = plannedWorkout(), done = workoutsOn(today()).length, now = !done && isTrainingDay();
+  const tired = now && !dayRested(w.entries.map(e => e.ex));
+  return card(`${cardHead(now ? "Today's workout" : 'Next workout', `<span class="tiny muted">~${workoutMinutes(w)} min</span>`, 'target')}
+    <p class="day-aim">${esc(w.aim)}</p>
+    ${tired ? '<p class="tiny orange-t mt-s">These muscles worked hard yesterday. A rest day would help more than another session.</p>' : ''}
+    <ul class="next-list day-list">${w.entries.map(dayRow).join('')}</ul>
+    ${S.flags.care ? '' : `<div class="day-ask"><p class="small">Does anything hurt, or is there something you can't use? Galeo changes the exercises.</p><button class="btn soft sm" data-act="trainSetup">Tell Galeo</button></div>`}`, 'span2');
 }
 
 /* ---------- Hero with the discipline switch ---------- */
@@ -47,7 +75,7 @@ function deloadBanner() {
 function trainWeekStrip() {
   const wk = weekKey(), t = today(), gym = gymMode();
   let queue = [];
-  if (gym) { const days = planRoutines(), nx = nextRoutine(); if (nx) { const i = days.indexOf(nx); queue = [...days.slice(i), ...days.slice(0, i)]; } }
+  if (gym) { const days = planRoutines(), nx = nextRoutine(); if (nx) queue = [nx, ...days.filter(r => r !== nx).sort((a, b) => lastOfRoutine(a) - lastOfRoutine(b))]; }
   let qi = 0;
   const cells = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(wk, i), done = workoutsOn(d), train = isTrainingDay(d), isT = d === t;
@@ -68,7 +96,7 @@ function routineRow(r, next) {
     <div class="grow"><p class="h-title">${esc(r.name)} ${next ? '<span class="chip blue xs">Next</span>' : ''}</p>
       <p class="tiny muted">${r.items.length} exercises · ~${routineMinutes(r)} min</p>
       <div class="row gap-s wrap mt-xs">${groups.map(groupChip).join('')}</div></div>
-    <div class="col gap-s"><button class="btn ${next ? 'primary' : 'soft'} sm" data-act="start" data-tpl="r:${r.id}">${icon(open || r.plan ? 'play' : 'lock', 'xs')} Start</button>
+    <div class="col gap-s"><button class="btn soft sm" data-act="start" data-tpl="r:${r.id}">${icon(open || r.plan ? 'play' : 'lock', 'xs')} Start</button>
       <button class="btn ghost sm" data-act="editRoutine" data-id="${r.id}">${open ? icon('edit', 'xs') : ''} Edit ${open ? '' : planTag('routines')}</button></div></li>`;
 }
 function planCard() {
@@ -98,6 +126,7 @@ function gymWorkoutsTab() {
   const top = can('coach') ? coachFocus()[0] : null;
   return `<div class="grid mt">
     ${deloadBanner()}
+    ${todayCard()}
     ${top ? card(`<div class="row center gap"><span class="m-ic ${top.kind}">${icon(top.icon)}</span><div class="grow"><p class="tiny muted">Coach Caleb</p><b class="small">${esc(top.title)}</b></div><button class="btn ghost sm" data-act="trainTab" data-v="coach">Why ${icon('right', 'xs')}</button></div>`, 'span2 coach-peek') : ''}
     ${trainWeekStrip()}
     ${planCard()}
@@ -124,7 +153,8 @@ function coachTab() {
       </div>
       ${coachFocus(R).length ? `<p class="small mt-s"><b>Focus next:</b> ${coachFocus(R).map(i => esc(i.title)).join(' · ')}</p>` : ''}`, 'span2')}
     ${nx ? card(`${cardHead('Next workout', `<span class="chip blue xs">${esc(T.name)}</span>`, 'play')}
-      <ul class="next-list">${nx.entries.map(e => { const ex = getEx(e.ex); return `<li><span class="fig-tile xs">${figureSVG(e.ex, 40, e)}</span><div class="grow"><p class="small"><b>${esc(entryName(e))}</b> <span class="muted">${e.sets.length} × ${e.lo ? `${e.sets[0].t} (${e.lo}–${e.hi})` : e.sets[0].t}${unitOf(ex)}${e.sets[0].kg ? ` @ ${kgLabel(ex, e.sets[0].kg)}` : ''}</span></p><p class="tiny muted">${esc(e.rec)}</p></div></li>`; }).join('')}</ul>
+      <p class="day-aim">${esc(nx.aim)}</p>
+      <ul class="next-list day-list">${nx.entries.map(dayRow).join('')}</ul>
       <button class="btn primary wide mt" data-act="start" data-tpl="${R.nextTpl}">${icon('play', 'sm')} Start ${esc(T.name)}</button>`, 'span2') : ''}
     ${card(`${cardHead('Insights', `<span class="tiny muted">${R.insights.length}</span>`, 'chat')}
       <ul class="insights">${R.insights.map(i => `<li class="ins ${i.kind}">
@@ -172,18 +202,15 @@ function libraryTab() {
 }
 
 /* ---------- Exercise detail (library, workouts, history) ---------- */
-function planItemFor(id) { for (const r of (S.plan ? planRoutines() : [])) { const it = r.items.find(x => x.ex === id); if (it) return it; } return null; }
 function exGuideSheet(exId, grip, width, entry) {
   const ex = getEx(exId); if (!ex) return '';
   grip = grip || 'over'; width = width || 'medium';
   const key = keyOf(exId, grip, width), gym = isGym(ex), u = unitOf(ex);
-  const it = !entry && gym ? planItemFor(exId) : null;
-  const r = entry && entry.rec ? { text: entry.rec, status: entry.status, why: entry.why, kg: entry.sets[0] && entry.sets[0].kg } : recommend(key, it ? { lo: it.lo, hi: it.hi, sets: it.sets } : {});
+  const r = entry && entry.rec ? { say: entry.rec, status: entry.status, why: entry.why, kg: entry.sets[0] && entry.sets[0].kg, rest: restOf(entry), targets: entry.sets, lo: entry.lo, hi: entry.hi } : recommend(key);
   const hist = sessionsOf(key, null, 6), best = can('records') ? bestEver(key) : null, m = exMuscles(exId);   // best sets and the 1-rep max chart are Records
   const F = ex.fam ? FAMILIES[ex.fam] : null;
   const tips = ex.vary ? [ex.vary.includes('grip') ? `<li><b>${GRIPS[grip]} grip:</b> ${GRIP_TIPS[grip]}</li>` : '', `<li><b>${WIDTHS[width]} width:</b> ${WIDTH_TIPS[width]}</li>`].join('') : '';
-  const rg = entry && entry.lo ? { lo: entry.lo, hi: entry.hi } : it ? { lo: it.lo, hi: it.hi } : gym ? gymRange(ex) : { lo: ex.lo, hi: ex.hi };
-  const sets = entry ? entry.sets.length : it ? it.sets : gym ? gymSets(ex) : 3, rest = (entry && entry.rest) || (it && it.rest) || (gym ? gymRest(ex) : S.settings.restSec);
+  const rg = r.lo ? { lo: r.lo, hi: r.hi } : rangeOf(ex), sets = r.targets.length, rest = r.rest || restBase(ex);
   const series = gym && ex.kind !== 'hold' ? e1Series(key).map(p => ({ x: fmtDate(p.date, { month: 'short', day: 'numeric' }), y: Math.round(p.v * 2) / 2 })) : [];
   const subs = ex.skill ? [] : substitutes(exId, 5);
   const steps = ex.how || (ex.cue ? [ex.cue] : []);
@@ -196,13 +223,13 @@ function exGuideSheet(exId, grip, width, entry) {
     ${steps.length ? `<h4 class="mt">How to do it</h4><ol class="how">${steps.map(s => `<li class="small">${esc(s)}</li>`).join('')}</ol>` : ''}
     ${ex.how && ex.cue ? `<p class="small cue mt-s">💡 <span>${esc(ex.cue)}</span></p>` : ''}
     ${tips ? `<ul class="guide-tips mt-s">${tips}</ul>` : ''}
-    ${rg.lo ? `<div class="presc mt"><div><b>${sets}</b><span class="tiny muted">sets</span></div><div><b>${rg.lo}–${rg.hi}</b><span class="tiny muted">${ex.kind === 'hold' ? 'seconds' : 'reps'}</span></div><div><b>${rest >= 60 ? `${Math.floor(rest / 60)}:${pad(rest % 60)}` : rest + 's'}</b><span class="tiny muted">rest</span></div><div><b>${r.kg ? kgLabel(ex, r.kg) : gym ? '—' : 'BW'}</b><span class="tiny muted">${gym ? 'weight' : 'load'}</span></div></div>
+    ${rg.lo ? `<div class="presc mt"><div><b>${sets}</b><span class="tiny muted">sets</span></div><div><b>${rg.lo}–${rg.hi}</b><span class="tiny muted">${ex.kind === 'hold' ? 'seconds' : 'reps'}</span></div><div><b>${restTxt(rest)}</b><span class="tiny muted">rest</span></div><div><b>${r.kg ? kgLabel(ex, r.kg) : gym ? '—' : 'BW'}</b><span class="tiny muted">${gym ? 'weight' : 'load'}</span></div></div>
       <p class="tiny muted mt-s">For your goal (${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name}) and level.${ex.load && !gym ? ' Add weight with a backpack once the top of the range is easy.' : ''}</p>` : ''}
-    ${r.text ? `<p class="rec ${r.status} mt">${icon(r.status === 'load' ? 'plus' : r.status === 'levelup' ? 'up' : r.status === 'deload' || r.status === 'stall' ? 'moon' : 'target', 'xs')} ${esc(r.text)}</p>` : ''}
-    ${r.why && r.why.length ? `<details class="whyd mt-s"><summary class="tiny">Why this target?</summary><ul>${r.why.map(w => `<li class="tiny muted">${esc(w)}</li>`).join('')}</ul></details>` : ''}
+    ${r.say && r.say.length ? recHTML(r.status, r.say, 'mt') : ''}
+    ${whyHTML(r.why)}
     ${series.length < 2 ? '' : can('records') ? `<h4 class="mt">Estimated 1-rep max</h4>${lineChart(series, { unit: ' kg', h: 120, color: 'var(--accent)' })}` : `<div class="mt">${lockRow('records')}</div>`}
     ${hist.length ? `<h4 class="mt">Recent sessions${best ? ` <span class="tiny muted">· best ${gym && best.kg ? `${best.kg} kg × ${best.v}` : `${best.v}${u}${best.kg ? ` @ +${best.kg} kg` : ''}`}</span>` : ''}</h4>
-      <ul class="h-sets">${hist.map(h => `<li><span>${relDay(h.date)}${h.effort ? ` <i class="tiny muted">· ${gym ? RIR[h.effort] : EFFORT[h.effort]}</i>` : ''}</span><span class="muted">${h.sets.map(s => setLabel(ex, s)).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="tiny muted mt">Not logged yet.</p>'}
+      <ul class="h-sets">${hist.map(h => `<li><span>${relDay(h.date)}${h.effort ? ` <i class="tiny muted">· ${gym ? RIR[h.effort] : EFFORT[h.effort]}</i>` : ''}${entryRests(h.w, h.e).length ? ` <i class="tiny muted">· Rest ${restTxt(Math.round(median(entryRests(h.w, h.e)) / 5) * 5)}</i>` : ''}</span><span class="muted">${h.sets.map(s => setLabel(ex, s)).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="tiny muted mt">Not logged yet.</p>'}
     ${subs.length ? `<h4 class="mt">${icon('swap', 'xs')} Substitutes</h4><div class="chip-row mt-s">${subs.map(id => `<button class="chip-btn sm" data-act="exInfo" data-ex="${id}">${esc(getEx(id).name)}</button>`).join('')}</div>` : ''}
     ${ex.skill ? '' : `<div class="row gap mt wrap"><button class="btn ${isFav(exId) ? 'primary' : 'soft'} sm" data-act="exFav" data-ex="${exId}">${icon('star', 'xs')} ${isFav(exId) ? 'Favorite' : 'Add to favorites'}</button>
       <button class="btn ${isAvoid(exId) ? 'danger' : 'ghost'} sm" data-act="exAvoid" data-ex="${exId}">${icon('ban', 'xs')} ${isAvoid(exId) ? 'Avoided' : 'Avoid'}</button>
@@ -289,17 +316,23 @@ function setupHTML() {
       <label class="field"><span>Experience</span>${seg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']])}</label>
       <p class="tiny muted">Beginner: under ~1 year of steady training. Advanced: several years, progress now comes slowly.</p>
       <div class="field"><span>Training days <em>${d.schedule.length}/week</em></span><div class="days-pick">${WEEKDAYS.map(([n, l]) => `<button class="${d.schedule.includes(n) ? 'on' : ''}" data-act="setupDay" data-v="${n}" aria-label="${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][n]}">${l}</button>`).join('')}</div></div>
+      <div class="field"><span>Anything to work around?</span><div class="kit-pick">${Object.entries(LIMITS).map(([k, L]) => `<button class="${d.limits.includes(k) ? 'on' : ''}" data-act="setupLimit" data-v="${k}">${d.limits.includes(k) ? icon('check', 'xs') : ''}${L.name}</button>`).join('')}<button class="${d.careful ? 'on' : ''}" data-act="setupCareful">${d.careful ? icon('check', 'xs') : ''}My doctor says take it easy</button></div></div>
+      <p class="tiny muted">Galeo leaves out the moves that load those joints. Sharp pain, chest pain or dizziness: stop and see a doctor. This isn't medical advice.</p>
       <label class="field"><span>Session length</span>${seg('sessionMin', [[30, '30'], [45, '45'], [60, '60'], [75, '75'], [90, '90 min']])}</label>
       ${gym ? `<div class="field"><span>Split</span><div class="choice-list sm">${[['auto', { name: `Automatic — ${SPLITS[auto].name}`, blurb: `Best match for ${d.schedule.length} days a week.` }], ...Object.entries(SPLITS)].map(([v, Sp]) => `<button class="choice glass-btn ${d.split === v ? 'on' : ''}" data-act="setupSet" data-k="split" data-v="${v}"><b>${Sp.name}</b><span class="tiny muted">${Sp.blurb}</span></button>`).join('')}</div></div>
       <div class="field"><span>Equipment you have</span><div class="chip-row">${Object.entries(EQUIP_PRESETS).map(([k, P]) => `<button class="chip-btn sm" data-act="setupKitPreset" data-v="${k}">${P.name}</button>`).join('')}</div>
         <div class="kit-pick mt-s">${Object.entries(EQUIP).map(([k, n]) => `<button class="${d.equipment.includes(k) ? 'on' : ''}" data-act="setupKit" data-v="${k}">${d.equipment.includes(k) ? icon('check', 'xs') : ''}${n}</button>`).join('')}</div></div>
-      <p class="tiny muted">${(S.profile.prefer || []).length} favorite and ${(S.profile.avoid || []).length} avoided exercises — set them from the Library. Favorites are picked first; avoided ones never appear.</p>` : ''}
+      ` : `<div class="field"><span>Equipment you have</span><div class="kit-pick">${['pullbar', 'dipbars', 'dumbbell'].map(k => { const on = k === 'dumbbell' ? d.mix : d.equipment.includes(k); return `<button class="${on ? 'on' : ''}" data-act="setupKit" data-v="${k}">${on ? icon('check', 'xs') : ''}${EQUIP[k]}</button>`; }).join('')}</div></div>
+      <p class="tiny muted">With dumbbells, pull, push and full body days get one exercise with weights.</p>`}
+      ${!gym ? `<p class="tiny muted">${(S.profile.avoid || []).length} avoided exercises. Open any exercise in the Library and tap Avoid to leave it out.</p>` : `<p class="tiny muted">${(S.profile.prefer || []).length} favorite and ${(S.profile.avoid || []).length} avoided exercises — set them from the Library. Favorites are picked first; avoided ones never appear.</p>`}
     </div>
     <button class="btn primary wide mt" data-act="setupSave">${gym ? 'Save & build my plan' : 'Save'}</button>`;
 }
 function openSetup() {
   const p = S.profile;
-  setupDraft = { discipline: p.discipline, focus: p.focus || 'hypertrophy', experience: p.experience || 'intermediate', schedule: [...trainWeekdays()], sessionMin: p.sessionMin || 60, split: p.split || 'auto', equipment: [...(p.equipment || [])] };
+  setupDraft = { discipline: p.discipline, focus: p.focus || 'hypertrophy', experience: p.experience || 'intermediate', schedule: [...trainWeekdays()], sessionMin: p.sessionMin || 60, split: p.split || 'auto', equipment: [...(p.equipment || [])],
+    limits: [...(p.limits || [])], careful: !!p.careful, mix: !!p.mix };
+  if (!S.flags.care) { S.flags.care = true; save(); }   // asked once; the answer lives here
   if (setupDraft.discipline === 'gym' && !setupDraft.equipment.some(k => ['barbell', 'dumbbell', 'cable', 'machine'].includes(k))) setupDraft.equipment = [...EQUIP_PRESETS.gym.list];
   openSheet(setupHTML(), { cls: 'tall' });
 }
@@ -338,11 +371,15 @@ const TRAIN_ACT = {
   trainSetup: () => openSetup(),
   setupSet: d => { setupDraft[d.k] = d.k === 'sessionMin' ? +d.v : d.v; rerenderSetup(); },
   setupDay: d => { const n = +d.v, s = setupDraft.schedule; setupDraft.schedule = s.includes(n) ? (s.length > 1 ? s.filter(x => x !== n) : s) : [...s, n].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)); rerenderSetup(); },
-  setupKit: d => { const e = setupDraft.equipment; setupDraft.equipment = e.includes(d.v) ? e.filter(x => x !== d.v) : [...e, d.v]; rerenderSetup(); },
+  setupLimit: d => { const l = setupDraft.limits; setupDraft.limits = l.includes(d.v) ? l.filter(x => x !== d.v) : [...l, d.v]; rerenderSetup(); },
+  setupCareful: () => { setupDraft.careful = !setupDraft.careful; rerenderSetup(); },
+  setupKit: d => {
+    if (d.v === 'dumbbell' && setupDraft.discipline !== 'gym') { setupDraft.mix = !setupDraft.mix; if (setupDraft.mix && !setupDraft.equipment.includes('dumbbell')) setupDraft.equipment.push('dumbbell'); rerenderSetup(); return; }
+    const e = setupDraft.equipment; setupDraft.equipment = e.includes(d.v) ? e.filter(x => x !== d.v) : [...e, d.v]; rerenderSetup(); },
   setupKitPreset: d => { setupDraft.equipment = [...EQUIP_PRESETS[d.v].list]; rerenderSetup(); },
   setupSave: () => {
-    const d = setupDraft, p = S.profile, gymChanged = ['focus', 'experience', 'sessionMin', 'split'].some(k => String(p[k]) !== String(d[k])) || p.schedule?.length !== d.schedule.length || d.equipment.join() !== (p.equipment || []).join();
-    Object.assign(p, { discipline: d.discipline, focus: d.focus, experience: d.experience, schedule: d.schedule, trainDays: d.schedule.length, sessionMin: d.sessionMin, split: d.split, equipment: d.equipment });
+    const d = setupDraft, p = S.profile, gymChanged = ['focus', 'experience', 'sessionMin', 'split'].some(k => String(p[k]) !== String(d[k])) || p.schedule?.length !== d.schedule.length || ['equipment', 'limits'].some(k => d[k].join() !== (p[k] || []).join()) || d.careful !== !!p.careful;
+    Object.assign(p, { discipline: d.discipline, focus: d.focus, experience: d.experience, schedule: d.schedule, trainDays: d.schedule.length, sessionMin: d.sessionMin, split: d.split, equipment: d.equipment, limits: d.limits, careful: d.careful, mix: d.mix });
     S.flags.gymSetup = true;
     const apply = () => { if (d.discipline === 'gym' && (gymChanged || !S.plan)) rebuildPlan(); closeSheet(); trainTab = 'workouts'; refresh(); toast(`${icon('check', 'xs')} ${d.discipline === 'gym' ? `Plan ready: ${esc(SPLITS[S.plan.split]?.name || 'Custom')}` : 'Saved'}`); };
     if (d.discipline === 'gym' && gymChanged && S.plan && planRoutines().some(r => r.edited)) askConfirm('Rebuild your plan?', 'You edited some plan days. Rebuilding with the new settings replaces them (your own routines stay).', 'Rebuild', apply, false);

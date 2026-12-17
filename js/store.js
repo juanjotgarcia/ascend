@@ -23,11 +23,14 @@ function defaultState() {
     created: today(),
     profile: { name: '', heightCm: 171, age: 22, sex: 'm', trainDays: 4, bodyGoal: 'gain', activity: 1.7,
       discipline: 'cal', focus: 'hypertrophy', experience: 'intermediate', equipment: ['pullbar', 'dipbars'], sessionMin: 60,
-      split: 'auto', schedule: null, prefer: [], avoid: [] },
+      split: 'auto', schedule: null, prefer: [], avoid: [],
+      limits: [],          // what to work around: keys of LIMITS (dayplan.js)
+      careful: false,      // told by a doctor to take care: slower progress, nothing very heavy
+      mix: false },        // calisthenics with one dumbbell exercise on some days
     goal: null,            // { presetId, type, title, skill?, ex?, target, startValue, start, deadline, why }
     pastGoals: [],
     levels: {},            // family -> ladder index
-    workouts: [],          // { id, date, tpl, name, mins, entries:[{ex, sets:[{v, kg, done}]}], prs:[], xp }
+    workouts: [],          // { id, date, tpl, name, mins, entries:[{ex, status, pk, rest, effort, sets:[{t, v, kg, done, at, go}]}], prs:[], xp } (at, go: seconds, progression.js)
     active: null,          // in-progress workout
     skills: {},            // skillId -> number of steps achieved
     skillLog: [],          // { date, skill, step, value }
@@ -113,6 +116,7 @@ function migrate(s) {
   s.settings.theme = { ...d.settings.theme, ...(s.settings.theme || {}) };
   if (!THEMES[s.settings.theme.preset]) s.settings.theme.preset = THEME_DEFAULTS.preset;   // a palette that no longer exists (Focus and Quiet, removed in v1.19)
   s.profile = { ...d.profile, ...s.profile };
+  for (const k of ['limits', 'prefer', 'avoid', 'equipment']) if (!Array.isArray(s.profile[k])) s.profile[k] = d.profile[k];
   s.habitVals = s.habitVals || {};
   for (const h of s.habits) {
     const def = DEFAULT_HABITS.find(x => x.id === h.id);

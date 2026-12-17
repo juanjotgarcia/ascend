@@ -8,16 +8,16 @@
    written as text nodes (so half-typed words never hit the dictionary) and each piece goes through tr() first.
 
    Saved when it finishes: the usual S.profile / S.levels / S.goal (finishOnboarding in app.js) plus S.intro:
-   { source, trainStyle, ageRange, lastWeekDays, progressScore, struggles[], firstGoal, account, secondsToFinish, at }
+   { source, trainStyle, ageRange, lastWeekDays, progressScore, struggles[], firstGoal, goalWeeks, account, secondsToFinish, at }
    which syncs to Firestore with the rest of S when signed in. */
 
 const Intro = {
   el: null, step: 0, how: 0, dir: 1, timers: [], picking: false, a: null,
 
   fresh() {
-    return { name: S.profile.name || '', source: '', style: '', lastWeek: null, progress: 5, struggles: [], goal: '',
+    return { name: S.profile.name || '', source: '', style: '', lastWeek: null, progress: 5, struggles: [], goal: '', weeks: 13, limits: [],
       sex: 'm', age: '', height: '', weight: '', pullups: 0, pushups: 0, dips: 0, pistol: 'no',
-      experience: 'beginner', sessionMin: 60, kit: 'gym', startedAt: Date.now() };
+      experience: 'beginner', sessionMin: 0, kit: 'gym', bars: 'both', days: 0, startedAt: Date.now() };
   },
   show() {
     if (this.el) return;
@@ -80,21 +80,21 @@ const Intro = {
     if (z === 'next') return this.next();
     if (z === 'pick') {
       if (this.picking) return;
-      const k = b.dataset.k; a[k] = k === 'lastWeek' ? +b.dataset.v : b.dataset.v;
+      const k = b.dataset.k; a[k] = k === 'lastWeek' || k === 'weeks' ? +b.dataset.v : b.dataset.v;
       this.picking = true; haptic(8);
       b.parentElement.querySelectorAll('.z-opt').forEach(o => o.classList.toggle('on', o === b));
       setTimeout(() => { this.picking = false; this.next(); }, 320);   // single choice moves on by itself
       return;
     }
     if (z === 'multi') {
-      const v = b.dataset.v, i = a.struggles.indexOf(v);
-      i < 0 ? a.struggles.push(v) : a.struggles.splice(i, 1);
+      const v = b.dataset.v, list = a[b.dataset.k || 'struggles'], i = list.indexOf(v);
+      i < 0 ? list.push(v) : list.splice(i, 1);
       b.classList.toggle('on', i < 0); haptic(6);
-      this.q('[data-z=next]').textContent = tr(a.struggles.length ? 'Continue' : 'None of these');
+      this.q('[data-z=next]').textContent = tr(list.length ? 'Continue' : 'None of these');
       return;
     }
     if (z === 'seg') {   // segmented choice that stays on the screen
-      const k = b.dataset.k; a[k] = k === 'sessionMin' ? +b.dataset.v : b.dataset.v; haptic(6);
+      const k = b.dataset.k; a[k] = k === 'sessionMin' || k === 'days' ? +b.dataset.v : b.dataset.v; haptic(6);
       b.parentElement.querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
       this.validate(); return;
     }
@@ -119,12 +119,26 @@ const Intro = {
   },
 
   /* ---------- What the answers turn into ---------- */
-  recDays() { const d = this.a.lastWeek ?? 3; return d <= 1 ? 3 : d <= 3 ? d + 1 : d <= 5 ? d : 5; },
+  recDays() { if (this.a.days) return this.a.days; const d = this.a.lastWeek ?? 3; return d <= 1 ? 3 : d <= 3 ? d + 1 : d <= 5 ? d : 5; },
   gym() { return this.a.style === 'gym'; },
   questId() {
     const g = this.a.goal, gym = this.gym();
     // A skill quest needs the Skills plan, and new people start on Free: their strength quest is one they can climb today
-    return g === 'muscle' ? 'g_mass' : g === 'strong' ? (gym ? 'g_bench' : can('skills') ? 'g_muscleup' : 'g_pullups') : g === 'fat' ? 'g_pullups' : (gym ? 'g_pullups' : 'g_pushups');
+    return g === 'muscle' ? 'g_mass' : g === 'strong' ? (gym ? 'g_bench' : can('skills') ? 'g_muscleup' : 'g_pullups') : g === 'fat' ? 'g_pullups' : (gym ? 'g_pullups' : 'g_pushups');   // endurance, fitness, discipline
+  },
+  /* Bodyweight level from the pull-ups; the gym asks for it */
+  level() { const pu = +this.a.pullups || 0; return this.gym() ? this.a.experience : pu >= 15 ? 'advanced' : pu >= 5 ? 'intermediate' : 'beginner'; },
+  minutes() { return this.a.sessionMin || (this.gym() ? 60 : 45); },
+  /* What the quest can realistically reach by the date, worked out as if these answers were already saved */
+  questTarget() {
+    const a = this.a, keep = S;
+    S = { ...S, workouts: [], bodyweight: [{ date: today(), kg: +a.weight }], placement: { pullup: +a.pullups || 0, pushup: +a.pushups || 0, dip: +a.dips || 0 },
+      profile: { ...S.profile, experience: this.level(), sex: a.sex, bodyGoal: 'gain' } };
+    try { return goalTarget(GOAL_PRESETS.find(g => g.id === this.questId()), a.weeks); } finally { S = keep; }
+  },
+  questTitle() {
+    const p = GOAL_PRESETS.find(g => g.id === this.questId()), t = this.questTarget();
+    return p.type === 'reps' ? p.title.replace(/^\d+/, t) : p.type === 'lift' ? `${getEx(p.ex).name.replace(/^Barbell /, '')} ${t} kg` : p.type === 'weight' ? `Build lean muscle → ${t} kg` : p.title;
   },
   ageRange() { const n = +this.a.age; return n < 18 ? 'u18' : n < 25 ? '18-24' : n < 35 ? '25-34' : n < 45 ? '35-44' : '45+'; },
   finish(account) {
@@ -132,11 +146,12 @@ const Intro = {
     const d = { name: a.name.trim(), height: a.height, weight: a.weight, age: a.age, sex: a.sex,
       pullups: a.pullups, pushups: a.pushups, dips: a.dips, pistol: a.pistol, trainDays: this.recDays(),
       bodyGoal: a.goal === 'muscle' ? 'gain' : a.goal === 'fat' ? 'cut' : 'maintain',
-      goal: this.questId(), target: '', weeks: 12, why: '', discipline: gym ? 'gym' : 'cal',
-      experience: a.experience, focus: { muscle: 'hypertrophy', strong: 'strength', fat: 'general', habits: 'general' }[a.goal] || 'general',
-      kit: a.kit, sessionMin: a.sessionMin };
+      goal: this.questId(), target: this.questTarget(), weeks: a.weeks, why: '', discipline: gym ? 'gym' : 'cal',
+      experience: this.level(), focus: { muscle: 'hypertrophy', strong: 'strength', fat: 'general', endure: 'endurance', fit: 'general', habits: 'general' }[a.goal] || 'general',
+      kit: gym ? a.kit : '', bars: { both: ['pullbar', 'dipbars'], bar: ['pullbar'], none: [] }[a.bars].concat(a.style === 'both' ? 'dumbbell' : []), sessionMin: this.minutes(),
+      limits: a.limits.filter(x => x !== 'careful'), careful: a.limits.includes('careful') };
     S.intro = { source: a.source, trainStyle: a.style, ageRange: this.ageRange(), lastWeekDays: a.lastWeek, progressScore: a.progress,
-      struggles: [...a.struggles], firstGoal: a.goal, account, secondsToFinish: Math.round((Date.now() - a.startedAt) / 1000), at: new Date().toISOString() };
+      struggles: [...a.struggles], firstGoal: a.goal, goalWeeks: a.weeks, account, secondsToFinish: Math.round((Date.now() - a.startedAt) / 1000), at: new Date().toISOString() };
     finishOnboarding(d);
     if (account === 'google') Cloud.signIn();
   },
@@ -161,7 +176,7 @@ const Z_IC = {
 
 /* ---------- Words that build sentences (the recap and the plan) ---------- */
 const Z_STRUGGLES = [['quit', 'I start strong, then quit after a few weeks'], ['plan', "I don't know what to train each day"], ['stuck', "I'm stuck. My numbers stopped going up"], ['food', "I don't know how much to eat"], ['motiv', 'My motivation comes and goes'], ['time', "I don't have much time"]];
-const Z_GOALS = [['muscle', 'Build muscle'], ['strong', 'Get strong & learn skills'], ['fat', 'Lose fat'], ['habits', 'Build discipline']];
+const Z_GOALS = [['muscle', 'Build muscle'], ['strong', 'Get strong & learn skills'], ['fat', 'Lose fat'], ['endure', 'Improve endurance'], ['fit', 'Get fit overall'], ['habits', 'Build discipline']];
 // What the first screen promises has to be in the Free plan (plans.js)
 const Z_FIXES = { quit: 'Habits and streaks to keep you coming back', plan: "Today's workout, ready when you open the app", stuck: 'Targets that tell you when to add reps or weight', food: 'Weigh-ins that show if you are eating enough', motiv: 'XP, ranks and badges for every session', time: 'Short sessions that fit your day', none: 'A plan that adapts as you get stronger' };
 
@@ -177,7 +192,7 @@ function zRecap(a) {
   const P = { quit: 'you start strong, then drop off after a few weeks', plan: "you don't always know what to train each day", stuck: 'your numbers have stopped going up', food: "you're not sure how much to eat", motiv: 'your motivation comes and goes', time: 'time is tight' };
   const s = a.struggles.slice(0, 2);
   if (s.length) out.push([['And '], [P[s[0]], 1], ...(s[1] ? [[', and '], [P[s[1]], 1]] : []), ['.']]);
-  const G = { muscle: 'build muscle', strong: 'get strong and learn skills', fat: 'lose fat', habits: 'build discipline' };
+  const G = { muscle: 'build muscle', strong: 'get strong and learn skills', fat: 'lose fat', endure: 'improve your endurance', fit: 'get fit overall', habits: 'build discipline' };
   out.push([['You want to '], [G[a.goal] || G.muscle, 1], [", but without a plan that adapts to you, it's guesswork."]]);
   out.push([["That's not a willpower problem. "], ["It's a plan problem.", 1]]);
   return out.map(p => p.map(([t, h]) => [tr(t), h]));
@@ -240,6 +255,11 @@ const Z_SCREENS = [
       return `<div class="z-scroll"><h2 class="z-q">What do you want to achieve first?</h2>
       <div class="z-opts">${Z_GOALS.map(([v, l], i) => zOpt('goal', v, l, i, this.a.goal)).join('')}</div></div>`; } },
 
+  { id: 'weeks', html() {
+      return `<div class="z-scroll"><h2 class="z-q">By when?</h2><p class="z-hint">Galeo turns it into small steps with a date. You can change it later.</p>
+      <div class="z-opts">${[[13, '90 days', 'A first clear result'], [26, '6 months', 'A change people notice'], [52, '12 months', 'A different level']]
+        .map(([v, l, s], i) => zOpt('weeks', v, `${l}<span class="z-sub">${s}</span>`, i, this.a.weeks)).join('')}</div></div>`; } },
+
   { id: 'body', html() {
       const a = this.a, f = (k, label, ph, unit) => `<label class="z-field"><span>${label}</span><div class="z-num"><input name="${k}" type="number" inputmode="decimal" value="${esc(a[k])}" placeholder="${ph}"><em>${unit}</em></div></label>`;
       return `<div class="z-scroll"><h2 class="z-q">A few numbers about you</h2><p class="z-hint">They set your starting point. Not sure of your weight? A best guess is fine.</p>
@@ -248,12 +268,18 @@ const Z_SCREENS = [
       <div class="z-foot"><button class="z-btn white" data-z="next" disabled>Continue</button></div>`; },
     mount() { this.validate(); } },
 
+  { id: 'care', html() {
+      return `<div class="z-scroll"><h2 class="z-q">Anything to work around?</h2><p class="z-hint">Galeo leaves out the moves that load it. Pick all that apply.</p>
+      <div class="z-opts">${[...Object.entries(LIMITS).map(([k, L]) => [k, L.name]), ['careful', `My doctor says take it easy<span class="z-sub">Smaller steps, nothing very heavy</span>`]]
+        .map(([v, l], i) => `<button class="z-opt ${this.a.limits.includes(v) ? 'on' : ''}" style="--i:${i}" data-z="multi" data-k="limits" data-v="${v}"><span>${l}</span><span class="z-tick">${Z_IC.check}</span></button>`).join('')}</div>
+      <p class="z-note">Chest pain, dizziness or a recent injury? See a doctor before you start. Galeo isn't medical advice.</p></div>
+      <div class="z-foot"><button class="z-btn white" data-z="next">${this.a.limits.length ? 'Continue' : 'None of these'}</button></div>`; } },
+
   { id: 'level', html() {
       const a = this.a;
       if (this.gym()) return `<div class="z-scroll"><h2 class="z-q">Your gym setup</h2><p class="z-hint">This shapes your plan, rep ranges and how fast Galeo adds weight.</p>
         <div class="z-form">
           <div class="z-field"><span>Experience</span>${zSeg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']], a.experience)}</div>
-          <div class="z-field"><span>Session length</span>${zSeg('sessionMin', [[45, '45 min'], [60, '60 min'], [75, '75 min'], [90, '90 min']], a.sessionMin)}</div>
           <div class="z-field"><span>Where do you train?</span>${zSeg('kit', [['gym', 'Full gym'], ['home', 'Home gym'], ['db', 'Dumbbells']], a.kit)}</div>
         </div></div>
         <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`;
@@ -261,6 +287,16 @@ const Z_SCREENS = [
       return `<div class="z-scroll"><h2 class="z-q">Your starting level</h2><p class="z-hint">Max strict reps in one set. A best guess is fine; Galeo adjusts as you log.</p>
         <div class="z-form">${st('pullups', 'Pull-ups')}${st('pushups', 'Push-ups')}${st('dips', 'Dips')}
           <div class="z-field"><span>Pistol squat?</span>${zSeg('pistol', [['no', 'No'], ['assisted', 'Assisted'], ['yes', 'Yes']], a.pistol)}</div></div></div>
+        <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
+
+  { id: 'time', html() {
+      const a = this.a, gym = this.gym();
+      return `<div class="z-scroll"><h2 class="z-q">Your week</h2><p class="z-hint">A plan you can keep beats a perfect one.</p>
+        <div class="z-form">
+          <div class="z-field"><span>Days a week</span>${zSeg('days', [2, 3, 4, 5, 6].map(n => [n, n]), this.recDays())}</div>
+          <div class="z-field"><span>Minutes per workout</span>${zSeg('sessionMin', [30, 45, 60, 90].map(n => [n, n]), this.minutes())}</div>
+          ${gym ? '' : `<div class="z-field"><span>What can you use?</span>${zSeg('bars', [['both', 'Pull-up & dip bars'], ['bar', 'Pull-up bar'], ['none', 'Nothing yet']], a.bars)}</div>`}
+        </div></div>
         <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
 
   { id: 'recap', bar: false, auto: true, html() {
@@ -294,12 +330,11 @@ const Z_SCREENS = [
       const a = this.a, rd = this.recDays(), last = a.lastWeek ?? 3, st = a.style || 'cal';
       const fixes = (a.struggles.length ? [...a.struggles] : ['plan']).slice(0, 3);
       if (fixes.length < 3) fixes.push('none');
-      const quest = GOAL_PRESETS.find(g => g.id === this.questId());
       return `<div class="z-scroll z-plan"><h2>${this.nm()}, your plan is ready</h2>
-        <div class="z-card z-quest"><small>Your Main Quest</small><b>${esc(quest.title)}</b></div>
+        <div class="z-card z-quest"><small>Your Main Quest</small><b>${esc(this.questTitle())}</b></div>
         <div class="z-stats">
           <div class="z-card z-stat" style="animation-delay:.2s"><small>Training days</small><b>${rd} days a week</b><span>${last <= 1 ? 'Easy to keep. Start here.' : rd > last ? 'One more than last week.' : rd < last ? 'Room to recover and grow.' : 'Same rhythm, smarter plan.'}</span></div>
-          <div class="z-card z-stat" style="animation-delay:.3s"><small>Style</small><b>${{ cal: 'Calisthenics', gym: 'Gym', both: 'Calisthenics', new: 'Calisthenics' }[st]}</b><span>${{ cal: 'Bodyweight progressions', gym: 'Weights and machines', both: 'Add the gym any time in Train', new: 'No equipment needed' }[st]}</span></div>
+          <div class="z-card z-stat" style="animation-delay:.3s"><small>Style</small><b>${{ cal: 'Calisthenics', gym: 'Gym', both: 'Calisthenics', new: 'Calisthenics' }[st]}</b><span>${{ cal: 'Bodyweight progressions', gym: 'Weights and machines', both: 'Add the gym any time in Train', new: a.bars === 'none' ? 'No equipment needed' : 'Bodyweight progressions' }[st]}</span></div>
         </div>
         <div class="z-built"><h4>Built for you</h4>${fixes.map((f, i) => `<div style="animation-delay:${.45 + i * .12}s"><i>${Z_IC.check}</i><span>${Z_FIXES[f]}</span></div>`).join('')}</div>
         <p class="z-note">You can change your Main Quest and training days any time.</p>

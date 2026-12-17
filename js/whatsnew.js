@@ -10,6 +10,19 @@
 
 const RELEASES = [
   {
+    v: '1.34.0', date: '2026-12-17',
+    title: 'Galeo learns how you train',
+    intro: 'The part that decides your next workout is new. It reads the whole session, not set by set. Your history stays as it was, and it already learns from it.',
+    items: [
+      ['new', 'Today\'s workout, ready to read', 'Open Train and see every exercise, the reps for each set, the weight, the rest and the reason, before you start.'],
+      ['improved', 'Targets that make sense', 'Did 15, 2 and 5? You no longer get 16, 3 and 6. Galeo spreads the same reps evenly and gives you more rest.'],
+      ['improved', 'More only when you are ready', 'If you miss a target, go to the limit, get weaker or come back from a break, the next workout adapts. Gym and calisthenics each follow their own rules.'],
+      ['new', 'Rest that learns from you', 'Galeo measures how long you really rest. If you usually need 3 minutes, that becomes your timer.'],
+      ['new', 'Something hurts?', 'Train → the gear button: choose shoulders, elbows, knees or back, and those moves stay out. Without a bar, the workout changes too.'],
+      ['new', 'Goals with a date', 'Choose 90 days, 6 or 12 months. Galeo suggests a target you can reach and shows the next step.'],
+    ],
+  },
+  {
     v: '1.33.0', date: '2026-12-16',
     title: 'Start from Today',
     intro: 'Today now knows which workout is yours, and the first helmet is earned by training.',
