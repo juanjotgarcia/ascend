@@ -431,8 +431,9 @@ button.lvl:active { transform: scale(.98); }
 .rec.build { background: color-mix(in srgb, var(--streak) 10%, transparent); color: color-mix(in srgb, var(--streak) 40%, #fff); border-color: color-mix(in srgb, var(--streak) 25%, transparent); }
 .cue { margin-top: 8px; font-size: var(--fs-2); color: var(--text-3); }
 .sets { margin-top: 12px; display: grid; gap: 8px; }
-.set-row { display: grid; grid-template-columns: 30px 52px 1fr 66px 46px; align-items: center; gap: 8px; padding: 6px; border-radius: var(--r-s); transition: background .25s; }
-.set-row.head { padding-top: 0; padding-bottom: 0; font-size: var(--fs-1); font-weight: 700; color: var(--text-3); }
+.set-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 44px; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px 0 8px; border-radius: var(--r-s); transition: background-color .25s; }
+.set-val { font-size: var(--fs-3); font-variant-numeric: tabular-nums; min-width: 0; }
+.set-row.later { opacity: .7; }
 .set-row.done { background: color-mix(in srgb, var(--success) 10%, transparent); }
 .set-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); font-size: var(--fs-2); font-weight: 700; }
 .set-row.done .set-n { background: color-mix(in srgb, var(--success) 25%, transparent); color: var(--success); }
@@ -440,8 +441,7 @@ button.lvl:active { transform: scale(.98); }
 .num-step button { width: 36px; height: 100%; display: grid; place-items: center; color: var(--text-2); flex: none; }
 .num-step button:active { background: var(--fill-2); }
 .num-step input { width: 100%; min-width: 0; height: 100%; text-align: center; background: transparent; border: 0; outline: none; font-size: var(--fs-4); font-weight: 700; }
-.set-row input.kg { height: 42px; width: 100%; text-align: center; border-radius: 999px; background: rgba(255, 255, 255, .045); border: 1px solid var(--stroke); outline: none; font-size: var(--fs-3); }
-.set-done { width: 44px; height: 42px; border-radius: 999px; display: grid; place-items: center; background: var(--fill-2); border: 1px solid var(--stroke); color: var(--text-3); transition: transform .2s, background-color .2s, border-color .2s, color .2s, box-shadow .2s, opacity .2s; }
+.set-done { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: var(--fill-2); border: 1px solid var(--stroke); color: var(--text-3); transition: transform .2s, background-color .2s, border-color .2s, color .2s, box-shadow .2s, opacity .2s; }
 .set-row.done .set-done { background: var(--success); color: var(--on-success); border-color: var(--success); }
 
 /* Rest timer pill */
@@ -815,7 +815,6 @@ button.lvl:active { transform: scale(.98); }
   h1 { font-size: var(--fs-6); }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .stats.mini { grid-template-columns: repeat(4, 1fr); }
-  .set-row { grid-template-columns: 26px 40px 1fr 54px 42px; gap: 8px; }
   .num-step button { width: 30px; }
   .form-grid { grid-template-columns: 1fr; } .form-grid .span2 { grid-column: auto; }
 }
@@ -1185,6 +1184,23 @@ button.fig-tile:hover { border-color: var(--stroke-hi); }
 .ins-t { font-weight: 700; margin-bottom: 2px; }
 details.whyd summary { cursor: pointer; color: var(--accent-hi); margin-top: 6px; list-style: none; display: inline-flex; gap: 4px; font-weight: 600; }
 details.whyd summary::-webkit-details-marker { display: none; }
+details.form-d summary { cursor: pointer; color: var(--text-2); margin-top: 8px; min-height: 32px; list-style: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+details.form-d summary::-webkit-details-marker { display: none; }
+details.form-d summary::before { content: "\203A"; transition: transform .2s; display: inline-block; }
+details.form-d[open] summary::before { transform: rotate(90deg); }
+/* The live workout: the set you are on is the big thing (audit H4) */
+.set-now { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-s); background: var(--fill); border: 1px solid var(--stroke); }
+.set-now.next { border-color: var(--stroke-hi); }
+.set-now-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0; font-size: var(--fs-3); }
+.set-now-ctrl { display: flex; gap: 8px; align-items: stretch; }
+.num-step.big { flex: 1; min-width: 0; height: 56px; }
+.num-step.big button { width: 56px; color: var(--text); }
+.num-step.big input { font-size: var(--fs-6); font-weight: 800; font-variant-numeric: tabular-nums; }
+.kg-field { flex: 0 0 104px; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, .045); border: 1px solid var(--stroke); }
+.kg-field input { width: 100%; min-width: 0; height: 100%; background: transparent; border: 0; outline: none; text-align: right; font-size: var(--fs-4); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kg-field span { color: var(--text-3); font-size: var(--fs-2); font-weight: 600; }
+.set-go { min-height: 52px; font-size: var(--fs-4); }
+.ex-meta .chip-tap { min-height: 32px; padding: 4px 12px; }
 details.whyd summary::before { content: "\203A"; transition: transform .2s; display: inline-block; }
 details.whyd[open] summary::before { transform: rotate(90deg); }
 details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 4px; list-style: disc; }

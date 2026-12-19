@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.35.1';
+const VERSION = '1.36.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -312,6 +312,7 @@ function progressionsCard() {
 function viewActive() {
   const w = S.active;
   const exOptions = (sel = '', forEntry = null) => exOptionsHTML(sel, forEntry);
+  const ns = nextSet() || { done: true };   // the set Galeo expects next: the only white button on the screen (audit H4)
   return `<header class="sticky-head live-head">${liveBarHTML('head')}</header>
     ${w.aim ? `<p class="w-aim">${esc(w.aim)}</p>` : ''}
     ${faithOn() ? `<section class="card glass dedicate"><p class="small"><b>Dedicate this session.</b> <i>“${esc(VERSES[15].text)}” — ${VERSES[15].ref}</i></p></section>` : ''}
@@ -326,21 +327,12 @@ function viewActive() {
             <label class="ex-swap">${icon('swap', 'xs')}<select data-change="swapEx" data-e="${ei}" aria-label="Swap exercise"><option value="${e.ex}" selected>${esc(ex.name)}</option>${exOptions('', ex.skill ? null : e.ex)}</select><span class="ex-name">${esc(entryName(e))}</span></label></div>
           <button class="icon-btn" data-act="removeEx" data-e="${ei}" aria-label="Remove exercise">${icon('x', 'sm')}</button>
         </div>
-        ${variantChips(e, ei)}
         ${recHTML(e.status, e.rec)}
         ${whyHTML(e.why)}
-        ${ex.how ? '' : `<p class="cue">${esc(ex.cue || '')}</p>`}
+        ${formFold(e, ei, ex)}
         <div class="row gap-s wrap mt-s ex-meta">${e.lo ? `<span class="chip xs">${icon('target', 'xs')} ${e.lo}–${e.hi}${u || ' reps'}</span>` : ''}<button class="chip xs chip-tap" data-act="cycleRest" data-e="${ei}">${icon('timer', 'xs')} Rest ${rest >= 60 ? `${Math.floor(rest / 60)}:${pad(rest % 60)}` : rest + 's'}</button>${plates ? `<span class="chip xs">${esc(plates)}</span>` : ''}</div>
         ${warmupTip(e, ei)}
-        <div class="sets">
-          <div class="set-row head"><span data-i18n="col">Set</span><span data-i18n="col">Target</span><span data-i18n="col">${ex.kind === 'hold' ? 'Seconds' : 'Reps'}</span>${loadable ? `<span>${gym ? 'kg' : '+kg'}</span>` : '<span></span>'}<span></span></div>
-          ${e.sets.map((s, si) => `<div class="set-row ${s.done ? 'done' : ''}" data-sid="${ei}-${si}">
-            <span class="set-n">${si + 1}</span>
-            <span class="muted">${s.t ?? '—'}${u}</span>
-            <span class="num-step"><button data-act="setInc" data-e="${ei}" data-s="${si}" data-d="-${ex.kind === 'hold' ? 5 : 1}" aria-label="Less">${icon('minus', 'xs')}</button><input type="number" inputmode="numeric" min="0" value="${s.v ?? ''}" data-change="setVal" data-e="${ei}" data-s="${si}" data-f="v" aria-label="Value"><button data-act="setInc" data-e="${ei}" data-s="${si}" data-d="${ex.kind === 'hold' ? 5 : 1}" aria-label="More">${icon('plus', 'xs')}</button></span>
-            ${loadable ? `<input class="kg" type="number" inputmode="decimal" step="0.5" min="0" value="${s.kg || ''}" placeholder="0" data-change="setVal" data-e="${ei}" data-s="${si}" data-f="kg" aria-label="Added kg">` : '<span></span>'}
-            <button class="set-done" data-act="setDone" data-e="${ei}" data-s="${si}" aria-label="Complete set">${icon('check', 'sm')}</button>
-          </div>`).join('')}
+        <div class="sets">${setsHTML(e, ei, ex, ns)}
         </div>
         ${live ? `<p class="rec live mt-s">${icon('timer', 'xs')} <span class="grow">${esc(live.say)}</span></p>` : ''}
         <div class="row gap mt-s"><button class="btn ghost sm" data-act="addSet" data-e="${ei}">${icon('plus', 'xs')} Add set</button>${e.sets.length > 1 ? `<button class="btn ghost sm" data-act="delSet" data-e="${ei}">${icon('minus', 'xs')} Remove set</button>` : ''}</div>
@@ -350,7 +342,38 @@ function viewActive() {
     <section class="card glass">
       <label class="field"><span>Add exercise</span><select data-change="addEx"><option value="">Choose…</option>${exOptions()}</select></label>
     </section>
-    <div class="row gap mt mb-xl"><button class="btn ghost grow danger-text" data-act="discard">Discard</button><button class="btn primary grow2" data-act="finish">${icon('check', 'sm')} Finish workout</button></div>`;
+    <div class="row gap mt mb-xl"><button class="btn ghost grow danger-text" data-act="discard">Discard</button><button class="btn ${ns.done ? 'primary' : 'soft'} grow2" data-act="finish">${icon('check', 'sm')} Finish workout</button></div>`;
+}
+/* The sets of one exercise (H4). Its first open set is the big row: one large number with − and +, the added kg, and
+   "Done · rest 1:30". That button is white only on the set Galeo expects next (ns), so the screen has one white button;
+   the other exercises' open set gets a soft one (supersets, any order). Done and later sets are one quiet line each:
+   a done set shows what was logged and its ✓ undoes it, which makes it the big row again to correct the number. */
+function setsHTML(e, ei, ex, ns) {
+  const u = unitOf(ex), unit = u || ' reps', step = ex.kind === 'hold' ? 5 : 1, cur = e.sets.findIndex(s => !s.done);
+  const rest = restOf(e), restTxt = rest >= 60 ? `${Math.floor(rest / 60)}:${pad(rest % 60)}` : `${rest} s`;
+  return e.sets.map((s, si) => {
+    const kg = s.kg ? ` <span class="muted">· ${kgLabel(ex, s.kg)}</span>` : '';
+    if (si !== cur) return `<div class="set-row ${s.done ? 'done' : 'later'}" data-sid="${ei}-${si}">
+      <span class="set-n">${si + 1}</span>
+      <span class="set-val">${s.done ? `<b>${s.v ?? 0}${unit}</b>` : `<span class="muted">${s.t ?? '—'}${unit}</span>`}${kg}</span>
+      ${s.done ? `<button class="set-done" data-act="setDone" data-e="${ei}" data-s="${si}" aria-label="Undo set">${icon('check', 'sm')}</button>` : '<span></span>'}
+    </div>`;
+    const next = !ns.done && ns.ei === ei;
+    return `<div class="set-now ${next ? 'next' : ''}" data-sid="${ei}-${si}">
+      <p class="set-now-head"><b>Set ${si + 1} of ${e.sets.length}</b>${s.t != null ? `<span class="muted"><span>Target</span> ${s.t}${unit}</span>` : ''}</p>
+      <div class="set-now-ctrl">
+        <span class="num-step big"><button data-act="setInc" data-e="${ei}" data-s="${si}" data-d="-${step}" aria-label="Less">${icon('minus', 'sm')}</button><input type="number" inputmode="numeric" min="0" value="${s.v ?? ''}" data-change="setVal" data-e="${ei}" data-s="${si}" data-f="v" aria-label="${ex.kind === 'hold' ? 'Seconds' : 'Reps'}"><button data-act="setInc" data-e="${ei}" data-s="${si}" data-d="${step}" aria-label="More">${icon('plus', 'sm')}</button></span>
+        ${ex.load ? `<label class="kg-field"><input type="number" inputmode="decimal" step="0.5" min="0" value="${s.kg || ''}" placeholder="0" data-change="setVal" data-e="${ei}" data-s="${si}" data-f="kg" aria-label="${isGym(ex) ? 'Weight in kg' : 'Added kg'}"><span>${isGym(ex) ? 'kg' : '+kg'}</span></label>` : ''}
+      </div>
+      <button class="btn ${next ? 'primary' : 'soft'} wide set-go" data-act="setDone" data-e="${ei}" data-s="${si}">${icon('check', 'sm')} <span>Done · rest ${restTxt}</span></button>
+    </div>`;
+  }).join('');
+}
+/* Grip, width and the form cue, folded: the sets come first (H4). Open by default only before the exercise's first set. */
+function formFold(e, ei, ex) {
+  const chips = variantChips(e, ei), cue = ex.how ? '' : (ex.cue || '');
+  if (!chips && !cue) return '';
+  return `<details class="form-d"><summary class="tiny">${ex.vary ? 'Grip, width and form' : 'Form tip'}</summary>${chips}${cue ? `<p class="cue">${esc(cue)}</p>` : ''}</details>`;
 }
 
 /* ---------- Training helpers: variants, guide sheet, weekly coach ---------- */

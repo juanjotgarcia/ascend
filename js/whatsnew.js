@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.36.0', date: '2026-12-19',
+    title: 'The set you\'re on, front and center',
+    intro: 'Logging a workout is now about one thing: the set you\'re doing.',
+    items: [
+      ['improved', 'One big set', 'The set you\'re on has large − and + buttons and one white "Done" that starts your rest. Easier to hit with tired, sweaty hands.'],
+      ['improved', 'Quiet rows for the rest', 'Finished and upcoming sets take one line each. Made a mistake? Tap the ✓ to reopen a set.'],
+      ['improved', 'Tips when you want them', 'Grip, width and form tips are folded under each exercise.'],
+      ['improved', 'Finish when you\'re done', '"Finish" turns white once every set is done.'],
+    ],
+  },
+  {
     v: '1.35.1', date: '2026-12-19',
     title: 'A cleaner Galeo',
     intro: 'Small things that were out of place are back where they belong, and Me now starts with you.',

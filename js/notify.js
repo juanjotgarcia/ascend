@@ -102,7 +102,7 @@ function liveBarHTML(where) {
         ${resting ? `<b class="lb-count" data-lb-left>${mmss(Math.ceil(c.left))}</b>` : '<i class="lb-dot"></i>'}</span>
       <span class="lb-main"><span class="lb-eye"><b data-lb-elapsed>${mmss(c.el)}</b> · ${esc(w.name)}</span>
         <b class="lb-title">${esc(title)}</b><span class="lb-sub">${esc(sub)}</span></span>
-      ${head ? '<button class="btn primary lb-finish" data-act="finish">Finish</button>' : ''}
+      ${head ? `<button class="btn ${ns.done ? 'primary' : 'soft'} lb-finish" data-act="finish">Finish</button>` : ''}
     </div>
     <div class="lb-panel glass" aria-hidden="${!islandOpen}">
       ${target && !resting ? `<p class="lb-target">${icon('target', 'xs')} Target <b>${esc(target)}</b></p>` : ''}
