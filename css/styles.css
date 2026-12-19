@@ -1186,6 +1186,18 @@ details.whyd summary { cursor: pointer; color: var(--accent-hi); margin-top: 6px
 details.whyd summary::-webkit-details-marker { display: none; }
 details.form-d summary { cursor: pointer; color: var(--text-2); margin-top: 8px; min-height: 32px; list-style: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 details.form-d summary::-webkit-details-marker { display: none; }
+/* Train (H5): four tabs that fit at 360 px, folds for "Other workouts" and the full records list */
+.seg.tabs.train-tabs { display: flex; overflow: visible; max-width: none; }
+.seg.tabs.train-tabs button { flex: 1 1 auto; min-width: 0; min-height: 40px; justify-content: center; padding-inline: 6px; font-size: var(--fs-2); }   /* 13 px, like a segmented control: four names fit at 360 px in Spanish too */
+.seg.tabs.train-tabs button span { overflow: hidden; text-overflow: ellipsis; }
+details.fold > summary { list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .card-head { margin-bottom: 0; }
+details.fold > summary .card-head .ic { transition: transform .2s; }
+details.fold[open] > summary { margin-bottom: 12px; }
+details.more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--text-2); font-weight: 600; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more[open] > summary { display: none; }
 details.form-d summary::before { content: "\203A"; transition: transform .2s; display: inline-block; }
 details.form-d[open] summary::before { transform: rotate(90deg); }
 /* The live workout: the set you are on is the big thing (audit H4) */

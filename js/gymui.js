@@ -60,10 +60,13 @@ function trainHero() {
   </section>`;
 }
 function trainTabs() {
-  const gym = gymMode(), paid = ['skills', 'coach', 'records'];   // tab id = feature id in FEATURES
-  const tabs = [['workouts', 'train', 'Workouts'], ...(gym ? [] : [['skills', 'star', 'Skills']]), ['coach', 'chat', 'Coach'], ['library', 'book', 'Library'], ['records', 'trophy', 'Records']];
+  // Four questions, four tabs (audit H5): what now, am I improving, which skill, how is it done. Gym has no Skills.
+  // The old Coach and Records tabs live in Progress; a link that still says 'coach' or 'records' lands there.
+  const gym = gymMode();
+  if (trainTab === 'coach' || trainTab === 'records') trainTab = 'progress';
+  const tabs = [['workouts', 'train', 'Workouts'], ['progress', 'chart', 'Progress'], ...(gym ? [] : [['skills', 'star', 'Skills']]), ['library', 'book', 'Library']];
   if (!tabs.some(t => t[0] === trainTab)) trainTab = 'workouts';
-  return `<div class="seg tabs scroll mt">${tabs.map(([id, ic, l]) => `<button class="${trainTab === id ? 'on' : ''}" data-act="trainTab" data-v="${id}">${icon(ic, 'sm')} ${l}${paid.includes(id) && !can(id) ? planTag(id) : ''}</button>`).join('')}</div>`;
+  return `<div class="seg tabs train-tabs mt" role="tablist">${tabs.map(([id, ic, l]) => `<button class="${trainTab === id ? 'on' : ''}" role="tab" aria-selected="${trainTab === id}" data-act="trainTab" data-v="${id}"><span data-i18n="trainTab">${l}</span>${id === 'skills' && !can(id) ? planTag(id) : ''}</button>`).join('')}</div>`;
 }
 
 /* ---------- Gym workouts tab ---------- */
@@ -111,15 +114,30 @@ function routinesCard() {
     ${mine.length ? `<ul class="rt-list">${mine.map(r => routineRow(r, false)).join('')}</ul>` : '<p class="tiny muted">Build your own workout — pick exercises, sets, reps and rest. Gym and bodyweight moves can be mixed.</p>'}
     <div class="row gap mt-s wrap"><button class="btn soft" data-act="newRoutine">${icon('plus', 'sm')} New routine</button><button class="btn ghost" data-act="start" data-tpl="custom">${icon('play', 'sm')} Empty workout</button></div>`);
 }
+let histAll = false;   // "See all" on the history card; the screen shows the last 3 until then (H5)
 function historyCard() {
-  const hist = [...S.workouts].reverse().slice(0, 25);
-  return card(`${cardHead('History', `<span class="tiny muted">${S.workouts.length} total</span>`, 'calendar')}
+  const hist = [...S.workouts].reverse().slice(0, histAll ? 25 : 3);
+  return card(`${cardHead('Recent', `<span class="tiny muted">${S.workouts.length} total</span>`, 'calendar')}
     ${hist.length ? `<ul class="history">${hist.map(w => {
       const vol = workoutVolume(w);
       return `<li><details><summary><div class="grow"><p class="h-title">${esc(w.name)} ${(w.prs || []).length ? `<span class="chip gold xs">${w.prs.length} PR</span>` : ''}</p><p class="tiny muted">${relDay(w.date)} · ${w.mins} min · ${sum(w.entries.map(e => doneSets(e).length))} sets · ${vol.kg ? `${fmtN(vol.kg)} kg lifted` : `${vol.reps} reps`}${vol.secs ? ` · ${vol.secs}s holds` : ''}</p></div><span class="xp-tag">+${w.xp}</span></summary>
         <ul class="h-sets">${w.entries.map(e => { const ex = getEx(e.ex); return `<li><span>${esc(ex ? entryName(e) : e.ex)}${e.effort ? ` <i class="tiny muted">· ${isGym(ex) ? RIR[e.effort] : EFFORT[e.effort]}</i>` : ''}</span><span class="muted">${doneSets(e).map(s => setLabel(ex, s)).join(' · ')}</span></li>`; }).join('')}</ul>
         <button class="btn ghost sm danger-text mt-s" data-act="delWorkout" data-id="${w.id}">${icon('trash', 'xs')} Delete</button></details></li>`;
-    }).join('')}</ul>` : '<p class="muted">No workouts yet. Your first one is the most important.</p>'}`);
+    }).join('')}</ul>${!histAll && S.workouts.length > 3 ? `<button class="btn ghost sm mt-s" data-act="histAll">See all ${icon('right', 'xs')}</button>` : ''}` : '<p class="muted">No workouts yet. Your first one is the most important.</p>'}`);
+}
+/* ---------- Progress tab (H5): this week, readiness and Caleb's reading, the ladders, records ----------
+   It joins what were three places (Weekly coach and Progressions on Workouts, the Coach and Records tabs). Each part keeps
+   its own plan: what's locked shows as a row with the plan's name, never an empty screen. */
+function progressTab() {
+  const gym = gymMode();
+  return `<div class="grid mt">
+    ${weeklyCoachCard()}
+    ${can('coach') ? coachCards() : ''}
+    ${gym ? '' : progressionsCard()}
+    ${can('records') ? recordsCards() : ''}
+    ${lockedRows(...(gym ? [] : ['progressions']), 'weekly', 'coach', 'records')}
+    ${!S.workouts.length ? card('<p class="muted">Your progress shows up here after your first workout.</p>') : ''}
+  </div>`;
 }
 function gymWorkoutsTab() {
   ensurePlan();
@@ -127,23 +145,20 @@ function gymWorkoutsTab() {
   return `<div class="grid mt">
     ${deloadBanner()}
     ${todayCard()}
-    ${top ? card(`<div class="row center gap"><span class="m-ic ${top.kind}">${icon(top.icon)}</span><div class="grow"><p class="tiny muted">Coach Caleb</p><b class="small">${esc(top.title)}</b></div><button class="btn ghost sm" data-act="trainTab" data-v="coach">Why ${icon('right', 'xs')}</button></div>`, 'span2 coach-peek') : ''}
+    ${top ? card(`<div class="row center gap"><span class="m-ic ${top.kind}">${icon(top.icon)}</span><div class="grow"><p class="tiny muted">Coach Caleb</p><b class="small">${esc(top.title)}</b></div><button class="btn ghost sm" data-act="trainTab" data-v="progress">Why ${icon('right', 'xs')}</button></div>`, 'span2 coach-peek') : ''}
     ${trainWeekStrip()}
     ${planCard()}
     ${routinesCard()}
-    ${weeklyCoachCard()}
-    ${lockedRows('weekly')}
     ${historyCard()}
   </div>`;
 }
 
 /* ---------- Coach tab ---------- */
-function coachTab() {
+function coachCards() {
   const R = coachReport(), kinds = { alert: 'red', warn: 'orange', good: 'green', info: 'blue' };
-  const nx = R.nextTpl ? buildWorkout(R.nextTpl) : null, T = R.nextTpl ? tplInfo(R.nextTpl) : null;
   const load = R.acwr === null ? '—' : R.acwr >= 1.5 ? 'Spiking' : R.acwr >= 1.2 ? 'Rising' : R.acwr >= .8 ? 'Steady' : 'Low';
   const maxSets = Math.max(...R.groups.map(x => Math.max(x.sets, x.hi)), 1);
-  return `<div class="grid mt">
+  return `
     ${card(`${cardHead('Readiness', '<span class="tiny muted">From your log</span>', 'shield')}
       <div class="wk-stats">
         <div><b>${R.last7}</b><span class="tiny muted">sessions / 7 d</span></div>
@@ -152,10 +167,6 @@ function coachTab() {
         <div><b>${R.consec}</b><span class="tiny muted">days in a row</span></div>
       </div>
       ${coachFocus(R).length ? `<p class="small mt-s"><b>Focus next:</b> ${coachFocus(R).map(i => esc(i.title)).join(' · ')}</p>` : ''}`, 'span2')}
-    ${nx ? card(`${cardHead('Next workout', `<span class="chip blue xs">${esc(T.name)}</span>`, 'play')}
-      <p class="day-aim">${esc(nx.aim)}</p>
-      <ul class="next-list day-list">${nx.entries.map(dayRow).join('')}</ul>
-      <button class="btn primary wide mt" data-act="start" data-tpl="${R.nextTpl}">${icon('play', 'sm')} Start ${esc(T.name)}</button>`, 'span2') : ''}
     ${card(`${cardHead('Insights', `<span class="tiny muted">${R.insights.length}</span>`, 'chat')}
       <ul class="insights">${R.insights.map(i => `<li class="ins ${i.kind}">
         <span class="m-ic ${i.kind}">${icon(i.icon)}</span>
@@ -169,8 +180,7 @@ function coachTab() {
       <p class="tiny muted mt-s">Main muscle = 1 set, helper muscle = ½. Push ${R.push} : pull ${R.pull} sets in 14 days.</p>`)}
     ${card(`${cardHead('How Caleb decides', '', 'info')}
       <p class="tiny muted">No guesses and no randomness — only your logged sets, reps, weights, effort ratings and bodyweight, run through these rules:</p>
-      <dl class="rules">${COACH_RULES.map(([t, d]) => `<dt class="small">${esc(t)}</dt><dd class="tiny muted">${esc(d)}</dd>`).join('')}</dl>`)}
-  </div>`;
+      <dl class="rules">${COACH_RULES.map(([t, d]) => `<dt class="small">${esc(t)}</dt><dd class="tiny muted">${esc(d)}</dd>`).join('')}</dl>`)}`;
 }
 
 /* ---------- Library ---------- */
@@ -238,20 +248,19 @@ function exGuideSheet(exId, grip, width, entry) {
 }
 
 /* ---------- Records ---------- */
-function recordsTab() {
+function recordsCards(open = false) {
   const all = exRecords().filter(r => recFilter === 'all' || (recFilter === 'gym' ? isGym(getEx(r.ex)) : !isGym(getEx(r.ex))));
-  const prs = S.workouts.slice().reverse().flatMap(w => (w.prs || []).map(p => ({ ...p, date: w.date }))).slice(0, 12);
+  const prs = S.workouts.slice().reverse().flatMap(w => (w.prs || []).map(p => ({ ...p, date: w.date }))).slice(0, 5);
   const tonnage = totalTonnage();
-  return `<div class="grid mt">
+  return `
     <div class="stats span2"><div class="stat glass"><b>${sum(S.workouts.map(w => (w.prs || []).length))}</b><span>PRs total</span></div><div class="stat glass"><b>${exRecords().length}</b><span>Exercises</span></div>
       <div class="stat glass"><b>${fmtN(tonnage)}</b><span>kg lifted</span></div><div class="stat glass"><b>${fmtN(totalReps())}</b><span>Total reps</span></div></div>
     ${card(`${cardHead('Recent records', '', 'trophy')}${prs.length ? `<ul class="pr-list">${prs.map(p => `<li><span>${esc(p.name || getEx(p.ex)?.name || p.ex)} <span class="tiny muted">· ${relDay(p.date)}</span></span><b>${esc(prText(p))}</b></li>`).join('')}</ul>` : '<p class="tiny muted">Beat a previous best and it lands here.</p>'}`)}
     ${card(`${cardHead('Best per exercise', `<div class="seg sm">${[['all', 'All'], ['gym', 'Gym'], ['bw', 'Bodyweight']].map(([v, l]) => `<button class="${recFilter === v ? 'on' : ''}" data-act="recFilter" data-v="${v}">${l}</button>`).join('')}</div>`, 'chart')}
-      ${all.length ? `<ul class="rec-list">${all.map(r => { const ex = getEx(r.ex), gym = isGym(ex) && ex.kind !== 'hold', kp = parseKey(r.key);
+      ${all.length ? `<details class="more" ${open ? 'open' : ''}><summary class="small">${icon('down', 'xs')} <span>Show ${all.length} exercises</span></summary><ul class="rec-list">${all.map(r => { const ex = getEx(r.ex), gym = isGym(ex) && ex.kind !== 'hold', kp = parseKey(r.key);
         return `<li><button class="fig-tile xs" data-act="exGuide" data-ex="${kp.ex}" data-g="${kp.grip}" data-w="${kp.width}" aria-label="${esc(keyName(r.key))}">${figureSVG(kp.ex, 40, kp)}</button>
           <div class="grow"><p class="small"><b>${esc(keyName(r.key))}</b></p><p class="tiny muted">${r.sessions} session${r.sessions > 1 ? 's' : ''} · last ${relDay(r.last)}</p></div>
-          <div class="right-t"><p class="small"><b>${gym ? `${r.best.kg} kg × ${r.best.v}` : `${r.best.v}${unitOf(ex)}${r.best.kg ? ` +${r.best.kg}kg` : ''}`}</b></p>${gym && r.e1 ? `<p class="tiny muted">est. max ${Math.round(r.e1 * 2) / 2} kg</p>` : r.kg && !gym ? `<p class="tiny muted">max load +${r.kg} kg</p>` : ''}</div></li>`; }).join('')}</ul>` : '<p class="tiny muted">No records yet.</p>'}`, 'span2')}
-  </div>`;
+          <div class="right-t"><p class="small"><b>${gym ? `${r.best.kg} kg × ${r.best.v}` : `${r.best.v}${unitOf(ex)}${r.best.kg ? ` +${r.best.kg}kg` : ''}`}</b></p>${gym && r.e1 ? `<p class="tiny muted">est. max ${Math.round(r.e1 * 2) / 2} kg</p>` : r.kg && !gym ? `<p class="tiny muted">max load +${r.kg} kg</p>` : ''}</div></li>`; }).join('')}</ul></details>` : '<p class="tiny muted">No records yet.</p>'}`, 'span2')}`;
 }
 
 /* ---------- Routine editor ---------- */

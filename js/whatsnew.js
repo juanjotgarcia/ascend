@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.37.0', date: '2026-12-19',
+    title: 'Train in four tabs',
+    intro: 'Train is shorter and every tab answers one question: what now, am I improving, which skill, how is it done.',
+    items: [
+      ['improved', 'Everything fits', 'Workouts, Progress, Skills and Library fit on the screen. The big card with your next workout stays on Workouts.'],
+      ['new', 'Progress in one place', 'This week, readiness, your ladders and your records, together. Nothing was removed: Coach and Records moved here.'],
+      ['improved', 'A shorter Workouts', 'Other workouts are folded, and Recent shows your last three sessions. "See all" opens the rest.'],
+    ],
+  },
+  {
     v: '1.36.0', date: '2026-12-19',
     title: 'The set you\'re on, front and center',
     intro: 'Logging a workout is now about one thing: the set you\'re doing.',

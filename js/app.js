@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.36.0';
+const VERSION = '1.37.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -269,9 +269,10 @@ function waterMini() {
 function viewTrain() {
   if (S.active) return viewActive();
   const gym = gymMode(), tabs = trainTabs();
-  const body = trainTab === 'skills' ? planView('skills', skillsContent) : trainTab === 'coach' ? planView('coach', coachTab) : trainTab === 'library' ? libraryTab() : trainTab === 'records' ? planView('records', recordsTab)
+  const body = trainTab === 'skills' ? planView('skills', skillsContent) : trainTab === 'progress' ? progressTab() : trainTab === 'library' ? libraryTab()
     : gym ? gymWorkoutsTab() : calWorkoutsTab();
-  return trainHero() + tabs + body;
+  // The big "next workout" card belongs to Workouts only; the other tabs open with the screen's title (audit H5)
+  return (trainTab === 'workouts' ? trainHero() : head('Train', 'Workouts, progress and skills')) + tabs + body;
 }
 function calWorkoutsTab() {
   const rec = nextTemplate();
@@ -279,15 +280,12 @@ function calWorkoutsTab() {
     ${deloadBanner()}
     ${todayCard()}
     ${trainWeekStrip()}
-    ${card(`${cardHead('Choose another workout', '', 'play')}
+    ${card(`<details class="fold"><summary>${cardHead('Other workouts', icon('down', 'sm'), 'play')}</summary>
       <div class="tpl-grid">${Object.entries(TEMPLATES).map(([id, T]) => `
         <button class="tpl glass-btn ${id === rec ? 'rec' : ''}" data-act="start" data-tpl="${id}">
           <span class="tpl-ic">${icon(T.icon)}</span><b>${esc(T.name)}</b><span class="tiny muted">${id === rec ? 'Recommended' : esc(T.desc)}</span>${id === 'skill' ? lockTag('skills') : ''}</button>`).join('')}
-      </div>`, 'span2')}
-    ${weeklyCoachCard()}
-    ${progressionsCard()}
+      </div></details>`, 'span2')}
     ${routinesCard()}
-    ${lockedRows('progressions', 'weekly')}
     ${historyCard()}
   </div>`;
 }
@@ -858,7 +856,8 @@ const ACT = {
   confirmYes: () => { const cb = confirmCb; confirmCb = null; closeSheet(true); cb && cb(); },
   coach: () => openCoach(),
   missionTab: d => { missionTab = d.v; render(); },
-  trainTab: d => { trainTab = d.v; render(); },
+  trainTab: d => { trainTab = d.v; histAll = false; render(); },
+  histAll: () => { histAll = true; render(); },
   faithToggle: () => {
     S.settings.faith = !faithOn();
     if (S.settings.faith) {   // bring back prayer and Scripture habits for people who never had them
