@@ -1,7 +1,7 @@
 /* GALEO — Android app bridge (Capacitor). Everything here is a no-op on the web.
    • Live workout notification (native foreground service) mirrors the in-app island.
    • Buttons on that notification (+15s, Skip, Set done) are queued natively and applied here.
-   • Reminders are scheduled as exact Android notifications for the next 3 days.
+   • Reminders are scheduled as exact Android notifications for the next 3 days; opening Galeo clears the ones already shown.
    • Home-screen widgets get fresh data after every change (widgets.js), and habits checked on them are counted here.
    • Google sign-in and Spotify open in a secure Chrome tab and come back via ledger:// links.
    • Music colors from any player: LedgerPlugin.nowPlaying reads Android's media sessions (see music.js). */
@@ -39,7 +39,7 @@ const Native = {
     document.documentElement.classList.add('native');
     this.p.app.addListener('appUrlOpen', e => this.onUrl(e.url));
     this.p.app.getLaunchUrl().then(r => { if (r && r.url) this.onUrl(r.url); }).catch(() => { });
-    this.p.app.addListener('resume', () => { this.drain().then(() => this.checkExact()).then(() => this.sync(true)); });
+    this.p.app.addListener('resume', () => { this.clearShade(); this.drain().then(() => this.checkExact()).then(() => this.sync(true)); });
     this.p.ledger.addListener('workoutAction', () => this.drain());
     this.p.ledger.addListener('nowPlayingChanged', () => Music.phoneEvent());   // a music app started, stopped or skipped
     this.p.notif.addListener('localNotificationActionPerformed', e => { const to = e && e.notification && e.notification.extra && e.notification.extra.to; if (to) go(to); });
@@ -50,6 +50,7 @@ const Native = {
     });
     try { this.ticks = JSON.parse(localStorage.getItem('ledger.ticks') || '[]'); } catch (e) { }   // the app closed before counting them
     this.drain();
+    this.clearShade();
     this.checkExact();
     this.p.ledger.rendering({}).then(r => { this.renderMode = r.mode; if ((route === 'me' || route === 'settings')) render(); }).catch(() => { });
     setTimeout(() => this.sync(true), 1500);
@@ -85,6 +86,15 @@ const Native = {
     if (was !== null && was !== this.exact && (route === 'me' || route === 'settings')) render();
   },
   exactOn() { return this.exact === 'granted' || this.exact === 'na'; },
+  /* Once Galeo is open, the reminders already shown have done their job: take them out of the shade so they don't pile up
+     ("Galeo (4)" with yesterday's water). Only reminders (ids 100000–199999): the live workout and the rest alert stay. */
+  async clearShade() {
+    try {
+      const r = await this.p.notif.getDeliveredNotifications();
+      const ours = ((r && r.notifications) || []).filter(x => x.id >= 100000 && x.id < 200000).map(x => ({ id: x.id, tag: x.tag }));
+      if (ours.length) await this.p.notif.removeDeliveredNotifications({ notifications: ours });
+    } catch (e) { }   // an app without these calls: nothing to clear
+  },
   /* Opens Android's "Alarms & reminders" switch for Galeo, then reschedules with whatever the user chose */
   async allowExact() {
     try { await this.p.notif.changeExactNotificationSetting(); } catch (e) { }

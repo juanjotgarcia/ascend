@@ -510,7 +510,11 @@ const HABIT_ACT = {
     const base = d.id ? S.habits.find(h => h.id === d.id) : { id: 'h_' + uid(), created: today() };
     if ((!d.id && !habitFits()) || (d.type === 'quit' && base.type !== 'quit' && !requirePlan('quit'))) return;   // the real limit: whatever opened the editor
     Object.assign(base, { name, icon: d.icon, cat: d.cat, color: d.color || '', why: (d.why || '').trim(), tod: d.type === 'quit' ? 'any' : d.tod, remind: d.type === 'quit' ? '' : (d.remind || '') });
-    if (base.remind && !S.settings.notif.enabled) { S.settings.notif.enabled = true; askNotifPermission(); }
+    if (base.remind) {   // a time on one habit is a yes to habit reminders, not to water, workout and verse ones too
+      const n = S.settings.notif;
+      if (!n.enabled) { n.enabled = true; n.workout.on = false; n.water.on = false; n.verse.on = false; askNotifPermission(); }
+      n.habits = true;
+    }
     if (!d.auto) {
       if (base.type !== d.type) { delete base.quitStart; }
       base.type = d.type;

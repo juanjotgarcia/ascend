@@ -10,6 +10,18 @@
 
 const RELEASES = [
   {
+    v: '1.35.0', date: '2026-12-19',
+    title: 'Quieter reminders',
+    intro: 'Reminders were too many and always the same. Now Galeo writes less, and only when it has something to say.',
+    items: [
+      ['fixed', 'One reminder, not all of them', 'Giving a habit a time used to switch on water, workout and verse reminders too. Now it only turns on habit reminders.'],
+      ['improved', 'Water twice a day, at most', 'Water checks come at midday and in the afternoon, only if you\'re behind, and start from what you\'ve already had. No water logged in a week? They pause by themselves until your next glass.'],
+      ['improved', 'Reminders that fit the habit', 'Your streak, your own reason, how much is done, or a line for the time of day. Habits at about the same time arrive together.'],
+      ['improved', 'Three a day, at most', 'Galeo sends at most three reminders a day on its own. The habit times you set always ring.'],
+      ['fixed', 'No more pile-up', 'Opening Galeo clears the reminders it already showed you.'],
+    ],
+  },
+  {
     v: '1.34.0', date: '2026-12-17',
     title: 'Galeo learns how you train',
     intro: 'The part that decides your next workout is new. It reads the whole session, not set by set. Your history stays as it was, and it already learns from it.',

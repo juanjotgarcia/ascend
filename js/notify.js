@@ -249,8 +249,12 @@ function closeLbMenu() {
   m.classList.remove('on'); setTimeout(() => { if (!m.classList.contains('on')) m.innerHTML = ''; }, 300);
 }
 
-/* ---------- Reminders ---------- */
-const NOTIF_DEFAULTS = { enabled: false, workout: { on: true, time: '17:00' }, water: { on: true, every: 2, from: '08:00', to: '20:00' }, verse: { on: true, time: '07:00' }, habits: true };
+/* ---------- Reminders (v1.35.0: fewer, and never starting from what you haven't done) ----------
+   • At most DAY_MAX a day from Galeo itself. Water is the first to step aside; habit times the person set are never dropped.
+   • Habit reminders within half an hour of each other arrive as one.
+   • Water: two checks a day, only when behind, and only for someone who logs water (see waterListening). */
+const NOTIF_DEFAULTS = { enabled: false, workout: { on: true, time: '17:00' }, water: { on: false, every: 2, from: '08:00', to: '20:00' }, verse: { on: true, time: '07:00' }, habits: true };
+const DAY_MAX = 3, HABIT_MERGE = 30;
 const toMin = hm => { const [h, m] = String(hm || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 // toLocaleTimeString is slow (~0.2 ms a call) and the Me screen re-renders often: remember each answer.
 const fmtHMMemo = new Map();
@@ -267,17 +271,77 @@ function remindersFor(k) {
     const tpl = nextTemplate();
     out.push({ key: 'workout', at: toMin(n.workout.time), title: `Today: ${tplInfo(tpl).name}`, body: trainNudge(tpl), ic: 'bolt', tone: 'accent', to: 'train' });
   }
+  if (n.habits) out.push(...habitReminders(k, isToday));
   if (n.water.on && can('nutrition')) {
-    const t = targets(k), from = toMin(n.water.from), to = toMin(n.water.to), step = Math.max(30, n.water.every * 60);
-    for (let m = from + step; m <= to; m += step) {
-      const due = t.water * (m - from) / Math.max(1, to - from), have = dayTotals(k).water;
-      if (!isToday || have < due * 0.85) out.push({ key: `water${m}`, at: m, title: 'A glass of water?', body: `${fmtL(have)} of ${fmtL(t.water)} so far. One glass now keeps you on track.`, ic: 'drop', tone: 'water', to: 'habits' });
-    }
+    const room = Math.min(2, DAY_MAX - out.length);   // water steps aside first
+    if (room > 0) out.push(...waterReminders(k, isToday).slice(-room));   // with room for one, the later check matters more
   }
-  if (n.habits) for (const h of activeHabits()) {
+  return out;
+}
+/* Habits with a time. Those within HABIT_MERGE minutes of each other arrive together, at the first one's time. */
+function habitReminders(k, isToday) {
+  const due = [];
+  for (const h of activeHabits()) {
     if (!h.remind || !isDue(h, k) || h.type === 'quit' || habitDone(h, k)) continue;
-    const st = isToday && streakUnit(h) === 'day' ? habitStreak(h) : 0;   // a streak is only known today
-    out.push({ key: `h:${h.id}`, at: toMin(h.remind), title: h.name, body: st > 1 ? `${st} days in a row. Make it ${st + 1}.` : (h.why || 'Two minutes is enough to start.'), ic: h.icon || 'check', tone: habitColor(h), to: 'habits' });
+    if (h.sched.kind === 'weekly' && weekCount(h, weekKey(k)) >= h.sched.times) continue;   // this week's already done
+    due.push({ h, at: toMin(h.remind) });
+  }
+  due.sort((a, b) => a.at - b.at);
+  const out = [];
+  for (let i = 0; i < due.length;) {
+    let j = i + 1;
+    while (j < due.length && due[j].at - due[i].at <= HABIT_MERGE) j++;
+    const g = due.slice(i, j), h = g[0].h;
+    out.push(g.length === 1
+      ? { key: `h:${h.id}`, at: g[0].at, title: h.name, body: habitLine(h, k, isToday), ic: h.icon || 'check', tone: habitColor(h), to: 'habits' }
+      : { key: `hg:${g.map(x => x.h.id).join(',')}`, at: g[0].at, title: `${g.length} habits still open`, body: g.map(x => x.h.name).join(' · '), ic: 'check', tone: 'accent', to: 'habits' });
+    i = j;
+  }
+  return out;
+}
+/* What one habit's reminder says: its streak, the person's own reason, how much is done, a kind word after a missed day,
+   or a line for its time of day. Picked by the date, so re-planning keeps the same words and the next day can change them. */
+const HABIT_LINES = {
+  morning: ['Do it now and it\'s done for the day.', 'Before the day gets busy.'],
+  afternoon: ['Still open for today. There\'s plenty of day left.', 'Halfway through the day, and this one is still open.'],
+  evening: ['Still open, and the day isn\'t over yet.', 'One more thing before the day ends.'],
+  any: ['Still open for today.', 'Whenever it\'s done, check it off in Galeo.'],
+};
+function habitLine(h, k, isToday) {
+  const pick = a => a[hashStr(k + h.id) % a.length];
+  if (isToday && streakUnit(h) === 'day') {   // a streak and today's amount are only known today
+    const st = habitStreak(h), y = addDays(k, -1), y2 = addDays(k, -2);
+    if (!st && isDue(h, y) && !habitDone(h, y) && isDue(h, y2) && habitDone(h, y2)) return 'Yesterday slipped. Today counts just the same.';
+    const opts = [];
+    if (st > 1) opts.push(`${st} days in a row. Make it ${st + 1}.`);
+    if (h.why) opts.push(h.why);
+    if (h.type === 'count') { const v = habitValue(h, k), t = habitTarget(h, k); if (v > 0 && v < t) opts.push(`Already ${Math.round(v / t * 100)}% done today. Finish it when you can.`); }
+    if (opts.length) return pick(opts);
+  }
+  return h.why || pick(HABIT_LINES[h.tod] || HABIT_LINES.any);
+}
+/* Water talks only to someone who logs it: a glass in the last 7 days, or the reminder switched on in the last 7 days.
+   Otherwise it goes quiet by itself (Settings says so) and wakes up with the next glass. */
+function waterListening() {
+  const k = today(), since = S.settings.notif.water.since;
+  if (since && since > addDays(k, -7)) return true;
+  for (let i = 0; i < 7; i++) if (peekFoodDay(addDays(k, -i)).water > 0) return true;
+  return false;
+}
+/* Two checks, about 40% and 75% into the window, rounded to the quarter hour */
+function waterTimes() {
+  const w = S.settings.notif.water, from = toMin(w.from), to = toMin(w.to);
+  return [.4, .75].map(f => Math.round((from + (to - from) * f) / 15) * 15);
+}
+const hmOf = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+function waterReminders(k, isToday) {
+  if (!waterListening()) return [];
+  const w = S.settings.notif.water, from = toMin(w.from), to = toMin(w.to), goal = targets(k).water, have = isToday ? dayTotals(k).water : 0, out = [];
+  for (const m of waterTimes()) {
+    if (have >= goal * (m - from) / Math.max(1, to - from) * 0.85) continue;   // on pace: nothing to say
+    out.push({ key: `water${m}`, at: m, ic: 'drop', tone: 'water', to: 'habits', ...(have > 0
+      ? { title: 'How\'s the water going?', body: `${fmtL(have)} so far, ${Math.round(have / goal * 100)}% of today's goal. A glass now keeps you on pace.` }
+      : { title: 'Time for some water', body: `Start with one glass. Today's goal is ${fmtL(goal)}.` }) });
   }
   return out;
 }
@@ -311,7 +375,12 @@ function checkReminders(force) {
   }
   try { localStorage.setItem('ledger.fired', JSON.stringify(f)); } catch (e) { }
 }
-document.addEventListener('visibilitychange', () => checkReminders(true));
+document.addEventListener('visibilitychange', () => { checkReminders(true); if (!document.hidden) clearWebShade(); });
+/* Back in Galeo: the notifications it showed in the background have done their job (the Android app: Native.clearShade) */
+async function clearWebShade() {
+  if (Native.isApp || !('serviceWorker' in navigator)) return;
+  try { const reg = await navigator.serviceWorker.getRegistration(); if (reg && reg.getNotifications) (await reg.getNotifications()).forEach(x => x.close()); } catch (e) { }
+}
 
 /* Settings card (Me) */
 function notifCardHTML() {
@@ -322,7 +391,7 @@ function notifCardHTML() {
       <button class="switch ${n.enabled ? 'on' : ''}" data-act="notifToggle" data-k="enabled" role="switch" aria-checked="${n.enabled}" aria-label="Notifications"><i></i></button></div>
     ${n.enabled ? `<div class="nlist mt">
       ${row('Workout reminder', 'On training days, if you haven\'t trained yet', 'workout', n.workout.on, `<input class="inp time" type="time" value="${n.workout.time}" data-change="notifTime" data-k="workout">`)}
-      ${!can('nutrition') ? `<button class="nrow lock" data-act="openPlans" data-f="nutrition"><span class="grow"><b class="small">Water</b><span class="tiny muted">Reminders that only ring when you're behind</span></span>${lockTag('nutrition')}</button>` : row('Water', `Every ${n.water.every} h between ${fmtHM(n.water.from)} and ${fmtHM(n.water.to)}, only if you're behind`, 'water', n.water.on, `<select class="inp time" data-change="notifEvery">${[1, 1.5, 2, 3].map(h => `<option value="${h}" ${n.water.every == h ? 'selected' : ''}>${h} h</option>`).join('')}</select>`)}
+      ${!can('nutrition') ? `<button class="nrow lock" data-act="openPlans" data-f="nutrition"><span class="grow"><b class="small">Water</b><span class="tiny muted">Reminders that only ring when you're behind</span></span>${lockTag('nutrition')}</button>` : row('Water', n.water.on && !waterListening() ? 'Paused: no water logged in 7 days. Log a glass and it starts again.' : `At ${waterTimes().map(m => fmtHM(hmOf(m))).join(' and ')}, only if you're behind`, 'water', n.water.on)}
       ${!faithOn() ? '' : row('Verse of the day', 'Morning Scripture', 'verse', n.verse.on, `<input class="inp time" type="time" value="${n.verse.time}" data-change="notifTime" data-k="verse">`)}
       ${row('Habit reminders', habitsWithTimes.length ? habitsWithTimes.map(h => `${esc(h.name)} ${fmtHM(h.remind)}`).join(' · ') : 'Set a time on any habit (edit habit → Reminder)', 'habits', n.habits)}
       ${Native.isApp && (Native.exact === 'granted' || Native.exact === 'denied') ? `<div class="nrow"><div class="grow"><b class="small">Exact times</b><span class="tiny muted">${Native.exact === 'granted' ? 'Reminders arrive at the exact minute' : 'Off: Android may hold reminders a few minutes to save battery. Turn on in Alarms &amp; reminders'}</span></div><button class="switch ${Native.exact === 'granted' ? 'on' : ''}" data-act="notifExact" role="switch" aria-checked="${Native.exact === 'granted'}" aria-label="Exact times"><i></i></button></div>` : ''}
@@ -346,6 +415,7 @@ const NOTIF_ACT = {
     if (d.k === 'enabled') { if (!n.enabled) { await askNotifPermission(); n.enabled = true; } else n.enabled = false; }
     else if (d.k === 'habits') n.habits = !n.habits;
     else n[d.k].on = !n[d.k].on;
+    if (n.enabled && n.water.on && (d.k === 'water' || d.k === 'enabled')) n.water.since = today();   // a fresh yes: a week to log the first glass
     save(); render(); SFX.play('tap');
   },
   /* From the finished-workout screen: training days only. Water and the rest stay off until someone turns them on. */
@@ -365,5 +435,4 @@ const NOTIF_ACT = {
 };
 const NOTIF_CHG = {
   notifTime: el => { S.settings.notif[el.dataset.k].time = el.value; save(); },
-  notifEvery: el => { S.settings.notif.water.every = +el.value; save(); render(); },
 };
