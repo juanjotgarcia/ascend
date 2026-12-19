@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.35.0';
+const VERSION = '1.35.1';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -515,8 +515,11 @@ function viewMe() {
     </div>
     <button class="btn soft wide mt" data-go="path">${icon('crown', 'sm')} Path to King · ${esc(HELMETS[Math.min(HELMETS.length - 1, helmIndex(li.lvl) + 1)].name)} next</button>
   </section>
-  ${card(planCardHTML(), 'plan-card-me')}
-  ${accountCard()}
+  <div class="grid me-top">
+    ${questCard()}
+    ${missionsCard()}
+    ${lockedRows('missions')}
+  </div>
   <div class="stats">
     <div class="stat glass"><b>${S.workouts.length}</b><span>Workouts</span></div>
     <div class="stat glass"><b>${totalTonnage() ? fmtN(totalTonnage()) : fmtN(totalReps())}</b><span>${totalTonnage() ? 'kg lifted' : 'Total reps'}</span></div>
@@ -524,16 +527,14 @@ function viewMe() {
     <div class="stat glass"><b data-count="${li.xp}" data-ck="xptotal">${fmtN(li.xp)}</b><span>Total XP</span></div>
   </div>
   <div class="grid">
-    ${questCard()}
-    ${missionsCard()}
-    ${lockedRows('missions')}
     ${card(`${cardHead('Bodyweight', `<button class="btn soft sm" data-act="weighIn">${icon('plus', 'xs')} Log</button>`, 'scale')}${lineChart(bw, { unit: ' kg' })}
       ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`)}
     ${can('analytics') ? card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
       <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`) : lockedRows('analytics')}
     ${hzAllMap()}
-
-  </div>`;
+    ${card(planCardHTML(), 'plan-card-me')}
+    ${accountCard()}
+  </div>`;   // the person first (goal, missions, progress), the plan and the account last (audit M5)
 }
 
 /* =====================================================================

@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.35.1', date: '2026-12-19',
+    title: 'A cleaner Galeo',
+    intro: 'Small things that were out of place are back where they belong, and Me now starts with you.',
+    items: [
+      ['improved', 'You first on Me', 'Your Main Quest and missions open the screen. Your plan and your account moved to the end.'],
+      ['improved', 'Done habits stay readable', 'A finished habit is dimmed with its green check, no longer crossed out.'],
+      ['fixed', 'Sharper charts', 'The numbers of the weight chart are no longer squashed, and the goal line of Workouts per week stays inside its chart.'],
+      ['fixed', 'Small fixes', '"+10 XP" stays on one line, "Main Quest" no longer covers its skill, and the sign-in page looks like Galeo.'],
+    ],
+  },
+  {
     v: '1.35.0', date: '2026-12-19',
     title: 'Quieter reminders',
     intro: 'Reminders were too many and always the same. Now Galeo writes less, and only when it has something to say.',

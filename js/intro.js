@@ -438,7 +438,7 @@ function zHowVisual(i) {
   if (i === 1) return `<div class="z-card z-xp"><div class="z-row">${Helm.img(2, 84)}
       <div><b>${RANKS[1].title}</b><small>Level 3 · 720 / 1,000 XP</small></div></div>
       <div class="z-xpbar"><i></i></div>
-      <div class="z-chips"><span class="gold" style="--i:0">+40 XP</span><span class="fire" style="--i:1">🔥 5-day streak</span><span style="--i:2">✓ Habit done</span></div></div>`;
+      <div class="z-chips"><span class="gold" style="--i:0">+40 XP</span><span class="z-fire" style="--i:1">🔥 5-day streak</span><span style="--i:2">✓ Habit done</span></div></div>`;
   return `<div class="z-chat"><div class="z-bub me" style="animation-delay:.15s">What should I train today?</div>
     <div class="z-bub ai" style="animation-delay:.9s">Pull day, ${this.nm()}. Last time: 3 × 8. Today, go for 3 × 9.</div></div>`;
 }

@@ -270,7 +270,7 @@ function paywallHTML() {
   const planCard = (plan, title, sub) => {
     const id = `${plan}_${an ? 'annual' : 'monthly'}`, owned = cur === plan && !S.founder && !(S.sub && S.sub.lifetime), trial = Billing.trialDays(id);
     return `<section class="plan-card ${plan} ${plan === 'pro' ? 'best' : ''}">
-      ${plan === 'pro' ? '<span class="plan-flag">Most popular</span>' : ''}
+      ${plan === 'pro' ? '<span class="plan-flag">Everything included</span>' : ''}
       <div class="row between center"><div><h3>${title}</h3><p class="tiny muted">${sub}</p></div>
         <div class="plan-price"><b>${esc(Billing.price(id))}</b><span>/${an ? 'year' : 'month'}</span></div></div>
       ${an ? `<p class="tiny plan-save">Save ${saving(`${plan}_monthly`, id)}% vs monthly</p>` : ''}

@@ -200,7 +200,7 @@ const bar = (pct, color = 'var(--blue)', cls = '') => `<div class="bar ${cls}"><
 /* ---------- Charts (inline SVG) ---------- */
 function lineChart(pts, { h = 150, color = 'var(--teal)', unit = '' } = {}) {
   if (pts.length < 2) return `<div class="empty-chart">${pts.length ? `${pts[0].y}${unit} logged. Add another weigh-in to see the trend.` : 'No data yet.'}</div>`;
-  const W = 600, H = h, pad = { l: 34, r: 12, t: 14, b: 22 };
+  const W = 600, H = h, pad = { l: 6, r: 6, t: 14, b: 22 };   // the numbers on the left get their own 34 px column (.chart-plot)
   const ys = pts.map(p => p.y), mn = Math.min(...ys), mx = Math.max(...ys), span = Math.max(1, mx - mn);
   const lo = mn - span * 0.15, hi = mx + span * 0.15;
   const x = i => pad.l + (i / (pts.length - 1)) * (W - pad.l - pad.r);
@@ -209,19 +209,23 @@ function lineChart(pts, { h = 150, color = 'var(--teal)', unit = '' } = {}) {
   const area = `${d}L${x(pts.length - 1)},${H - pad.b}L${x(0)},${H - pad.b}Z`;
   const ticks = [lo + (hi - lo) * 0.2, lo + (hi - lo) * 0.5, lo + (hi - lo) * 0.8];
   const id = 'lc' + hashStr(JSON.stringify(pts) + color);   // stable, so in-place updates leave the chart alone
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${h}px">
+  // The drawing stretches to the card's width; the words sit on top as HTML so they keep their shape (they were squashed)
+  const top = v => (y(v) / H * 100).toFixed(2) + '%';
+  return `<div class="chart-box" style="height:${h}px"><div class="chart-plot"><svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${h}px">
     <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-    ${ticks.map(t => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(255,255,255,.06)"/><text x="4" y="${y(t) + 4}" class="tick">${t.toFixed(1)}</text>`).join('')}
+    ${ticks.map(t => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(255,255,255,.06)" vector-effect="non-scaling-stroke"/>`).join('')}
     <path d="${area}" fill="url(#${id})"/>
     <path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="3.5" fill="${color}"><title>${esc(p.x)}: ${p.y}${unit}</title></circle>`).join('')}
-    <text x="${pad.l}" y="${H - 5}" class="tick">${esc(pts[0].x)}</text><text x="${W - pad.r}" y="${H - 5}" class="tick" text-anchor="end">${esc(pts[pts.length - 1].x)}</text>
-  </svg>`;
+  </svg>
+    ${pts.map((p, i) => `<i class="chart-dot" style="left:${(x(i) / W * 100).toFixed(2)}%;top:${top(p.y)};background:${color}" title="${esc(p.x)}: ${p.y}${unit}"></i>`).join('')}
+    <span class="tick" style="left:0;bottom:0">${esc(pts[0].x)}</span><span class="tick" style="right:0;bottom:0">${esc(pts[pts.length - 1].x)}</span></div>
+    ${ticks.map(t => `<span class="tick y" style="top:${top(t)}">${t.toFixed(1)}</span>`).join('')}
+  </div>`;
 }
 function barChart(vals, labels, { h = 120, color = 'var(--blue)', goal = 0 } = {}) {
   const mx = Math.max(1, goal, ...vals);
   return `<div class="bars" style="height:${h}px">
-    ${goal ? `<div class="bars-goal" style="bottom:${(goal / mx) * 100}%"></div>` : ''}
+    ${goal ? `<div class="bars-goal" style="bottom:calc(20px + (100% - 38px) * ${(goal / mx).toFixed(3)})"></div>` : ''}
     ${vals.map((v, i) => `<div class="bars-col"><div class="bars-v">${v || ''}</div><div class="bars-b" style="height:${(v / mx) * 100}%;background:${goal && v >= goal ? 'var(--green)' : color}"></div><div class="bars-l">${esc(labels[i])}</div></div>`).join('')}
   </div>`;
 }
