@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.38.0', date: '2026-12-19',
+    title: 'Calmer and easier to tap',
+    intro: 'Small changes you will feel every day.',
+    items: [
+      ['improved', 'One tick, one signal', 'Checking a habit shows the XP rising from your finger, nothing more. Banners and the helmet\'s hop are for workouts, badges, perfect days and levels.'],
+      ['improved', 'Rewards where the badge points', 'When Me shows a red dot, the reward waiting is the first thing on Me, on the right tab.'],
+      ['improved', 'Easier to tap', 'Small buttons keep their look but catch your finger from further away. Screen readers hear which tab is open and start a sheet at its title.'],
+    ],
+  },
+  {
     v: '1.37.4', date: '2026-12-19',
     title: 'Fair XP for workouts',
     intro: 'XP rewards training, not tapping Finish.',

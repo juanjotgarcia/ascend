@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.37.4';
+const VERSION = '1.38.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -20,8 +20,13 @@ let foodServings = 1, foodMeal = 'Breakfast', foodQuery = '';
 let trainTab = 'workouts';
 
 /* ---------- XP hook (called by addXP) ---------- */
+/* One signal per thing (audit M8): a small tick (a habit, a meal, water) gets the XP rising from the finger and nothing
+   more. Banners, the glint in the level bar and the helmet's hop are for what's big: a workout, a badge, a perfect day,
+   a quest, a skill step, 50 XP or more. */
+const BIG_XP = /^(Badge|Perfect day|Quest|Unlocked|Progressed|New Main Quest|Weekly weigh-in|Max test)|complete$/;
 function onXP(amt, why, newLevel) {
-  if (amt > 0) { xpToast(amt, why); xpFloat(amt); fx('.lvl', 'gain'); Helm.cheer(); }
+  const big = amt >= 50 || BIG_XP.test(why || '') || !!newLevel;
+  if (amt > 0) { xpFloat(amt); if (big) { xpToast(amt, why); fx('.lvl', 'gain'); Helm.cheer(); } }
   if (amt > 0 && /^Badge/.test(why)) setTimeout(() => SFX.play('badge'), 350);
   if (newLevel) pendingLevelUp = Math.max(pendingLevelUp, newLevel);
 }
@@ -56,6 +61,7 @@ function go(target, fromHistory = false) {
   const [r, sec] = parseRoute(target);
   if (!fromHistory && navDepth > 0 && r !== 'settings') { pendingGo = target; const n = navDepth; navDepth = 0; history.go(-n); return; }
   if (r === 'habits' && route !== 'habits') habitDay = today();
+  if (r === 'me' && route !== 'me') missionTab = readyMissionTab() || missionTab;   // the badge's reward is the first thing on Me (M2)
   const same = route === r && settingsSec === sec;
   const deeper = !fromHistory && r === 'settings' && (route !== 'settings' || (!settingsSec && sec));
   route = r; settingsSec = sec; clearFx();
@@ -125,8 +131,8 @@ function renderNav() {
   morphHTML(nav, `
     <i class="nav-pill" aria-hidden="true"></i>
     <div class="brand">${logoSVG({ size: 34 })}<span>GALEO</span></div>
-    ${NAV.map(n => `<button class="nav-btn ${route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today') ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}">
-      <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'me' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`).join('')}
+    ${NAV.map(n => { const on = route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today'); return `<button class="nav-btn ${on ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}"${on ? ' aria-current="page"' : ''}>
+      <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'me' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`; }).join('')}
     <button class="nav-btn coach-side" data-act="coach"><span class="nav-ic">${icon('chat')}</span><span class="nav-l">Coach</span></button>`);
   document.getElementById('fab').style.display = S.onboarded ? '' : 'none';
 }
@@ -232,11 +238,17 @@ function missionRow(m) {
       ${m.max > 1 && !m.claimed ? `<div class="row center gap-s">${bar(pct, m.done ? 'var(--green)' : 'var(--blue)', 'thin')}<span class="tiny muted nowrap">${m.max < 500 ? `${fmtN(m.cur)} / ${fmtN(m.max)}` : m.icon === 'drop' ? `${fmtL(m.cur)} / ${fmtL(m.max)}` : `${fmtN(m.cur)} / ${fmtN(m.max)} kcal`}</span></div>` : ''}
     </div>${right}</li>`;
 }
+/* The tab whose reward is waiting (the red dot on Me counts these), or '' */
+function readyMissionTab() {
+  if (!S.onboarded || !can('missions')) return '';
+  const ready = l => l.some(m => m.done && !m.claimed);
+  return ready(dailyMissions()) ? 'daily' : ready(weeklyMissions()) ? 'weekly' : '';
+}
 function missionsCard() {
   if (!can('missions')) return '';
   const list = missionTab === 'daily' ? dailyMissions() : weeklyMissions();
   const done = list.filter(m => m.claimed).length;
-  return card(`${cardHead('Missions', `<div class="seg sm"><button class="${missionTab === 'daily' ? 'on' : ''}" data-act="missionTab" data-v="daily">Daily</button><button class="${missionTab === 'weekly' ? 'on' : ''}" data-act="missionTab" data-v="weekly">Weekly</button></div>`, 'target')}
+  return card(`${cardHead('Missions', `<div class="seg sm"><button class="${missionTab === 'daily' ? 'on' : ''}" aria-pressed="${missionTab === 'daily'}" data-act="missionTab" data-v="daily">Daily</button><button class="${missionTab === 'weekly' ? 'on' : ''}" aria-pressed="${missionTab === 'weekly'}" data-act="missionTab" data-v="weekly">Weekly</button></div>`, 'target')}
     <p class="tiny muted">${done}/${list.length} claimed ${missionTab === 'daily' ? '· resets at midnight' : '· resets Monday'}</p>
     <ul class="missions">${list.map(missionRow).join('')}</ul>`, 'missions-card');
 }
@@ -546,8 +558,7 @@ function viewMe() {
     <button class="btn soft wide mt" data-go="path">${icon('crown', 'sm')} Path to King · ${esc(HELMETS[Math.min(HELMETS.length - 1, helmIndex(li.lvl) + 1)].name)} next</button>
   </section>
   <div class="grid me-top">
-    ${questCard()}
-    ${missionsCard()}
+    ${claimableCount() ? missionsCard() + questCard() : questCard() + missionsCard()}
     ${lockedRows('missions')}
   </div>
   <div class="stats">

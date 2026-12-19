@@ -252,6 +252,10 @@ function openSheet(html, { cls = '', onClose, tc } = {}) {
   requestAnimationFrame(() => wrap.classList.add('in'));
   const first = wrap.querySelector('input:not([type=hidden]):not([data-noautofocus]),textarea');
   if (first && matchMedia('(pointer:fine)').matches) setTimeout(() => first.focus(), 250);
+  else {   // a screen reader starts reading the sheet at its title, not behind it (audit M9)
+    const h = wrap.querySelector('.sheet h1, .sheet h2, .sheet h3');
+    if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => h.focus({ preventScroll: true }), 250); }
+  }
   return wrap;
 }
 function closeSheet(instant) {

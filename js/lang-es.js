@@ -4031,4 +4031,12 @@ Object.assign(LANG_ES, {
   "Sets ticked all at once earn the base XP only. Ticking each set as you finish it also teaches Galeo your real rests.": "Las series marcadas todas a la vez solo ganan el XP base. Marcar cada serie al terminarla también le enseña a Galeo tus descansos reales.",
   "Records you can trust": "Récords en los que puedes confiar",
   "A number far above your best asks once before it is saved, and never earns the record bonus.": "Un número muy por encima de tu mejor marca pregunta una vez antes de guardarse, y nunca gana el bono de récord.",
+  "Calmer and easier to tap": "Más calma y más fácil de tocar",
+  "Small changes you will feel every day.": "Cambios pequeños que vas a sentir cada día.",
+  "One tick, one signal": "Un toque, una señal",
+  "Checking a habit shows the XP rising from your finger, nothing more. Banners and the helmet's hop are for workouts, badges, perfect days and levels.": "Marcar un hábito muestra el XP subiendo desde tu dedo, nada más. Los avisos y el salto del casco quedan para entrenamientos, insignias, días perfectos y niveles.",
+  "Rewards where the badge points": "Recompensas donde apunta el punto rojo",
+  "When Me shows a red dot, the reward waiting is the first thing on Me, on the right tab.": "Cuando Perfil muestra un punto rojo, la recompensa que espera es lo primero en Perfil, en la pestaña correcta.",
+  "Easier to tap": "Más fácil de tocar",
+  "Small buttons keep their look but catch your finger from further away. Screen readers hear which tab is open and start a sheet at its title.": "Los botones pequeños se ven igual pero atrapan tu dedo desde más lejos. Los lectores de pantalla saben qué pestaña está abierta y empiezan una hoja por su título.",
 });

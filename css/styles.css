@@ -403,7 +403,7 @@ button.lvl:active { transform: scale(.98); }
 .ladder i.past { background: var(--c); opacity: .5; }
 .ladder i.cur { background: var(--c); }
 .stepper { display: flex; border-radius: 999px; overflow: hidden; border: 1px solid var(--stroke); flex: none; }
-.stepper button { width: 34px; height: 34px; display: grid; place-items: center; color: var(--text-2); background: var(--fill); }
+.stepper button { width: 44px; height: 40px; display: grid; place-items: center; color: var(--text-2); background: var(--fill); }
 .stepper button + button { border-left: 1px solid var(--stroke); }
 .stepper button:hover:not(:disabled) { background: var(--fill-2); color: var(--text); }
 .history { display: grid; gap: 8px; margin-top: 6px; }
@@ -1868,3 +1868,8 @@ button.nrow.lock { width: 100%; text-align: left; }
 .wg-pick .choice { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; width: 100%; margin: 0; }
 .wg-pick .choice .ic { color: var(--tc); flex: none; }
 .wg-pick .choice b { min-width: 0; text-align: left; }
+
+/* Touch areas (audit M9, v1.38.0): small controls keep their look and get an invisible area of at least 44 × 44 px
+   (Apple's minimum) around them. Neighbours that overlap: the one drawn later wins, which is the one nearer the finger. */
+:is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button) { position: relative; }
+:is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
