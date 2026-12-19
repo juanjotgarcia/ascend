@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.37.2';
+const VERSION = '1.37.3';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -96,7 +96,7 @@ function crashHTML(e) {
 function render(scrollTop = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
   if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); Helm.sync(); return; }   // js/intro.js
-  app.classList.remove('onboarding'); Intro.hide();
+  app.classList.remove('onboarding'); Intro.hide(); clockSeen();
   let html, key = route;
   try { html = stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]); }
   catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
@@ -148,6 +148,7 @@ function viewToday() {
     ${fireButton()}${lookButton()}
   </header>
   ${levelCard()}
+  ${clockNote()}
   <div data-nowplaying>${nowPlayingHTML()}</div>
   ${todayHabits()}
   <div class="grid mt">
@@ -156,6 +157,14 @@ function viewToday() {
   </div>`;
 }
 
+/* The phone's date is behind the last time Galeo was open (clockBehind, store.js): XP waits, and this says why */
+function clockNote() {
+  if (!clockBehind()) return '';
+  const when = fmtDate(dayKey(new Date(S.seenAt)), { month: 'long', day: 'numeric' });
+  return card(`<p class="small"><b>Your phone's date is earlier than the last time Galeo was open (${when}).</b> XP is paused until then, so a changed date can't earn the same days twice.</p>
+    <p class="tiny muted mt-s">Was the date wrong before? Use today's date: XP earned on dates after today is removed. Workouts, habits and meals stay.</p>
+    <button class="btn soft sm mt-s" data-act="clockReset">Use today's date</button>`, 'clock-note mt');
+}
 function questCard() {
   const g = S.goal;
   if (!g) return card(`${cardHead('Main Quest', '', 'target')}<p class="muted">Everything in Galeo points to one goal. Choose yours.</p><button class="btn primary wide mt" data-act="pickGoal">Choose Main Quest</button>`, 'quest-card');
@@ -856,6 +865,11 @@ const ACT = {
   confirmYes: () => { const cb = confirmCb; confirmCb = null; closeSheet(true); cb && cb(); },
   coach: () => openCoach(),
   missionTab: d => { missionTab = d.v; render(); },
+  clockReset: () => askConfirm('Use today\'s date?', 'XP earned on dates after today is removed. Workouts, habits and meals stay.', 'Use today', () => {
+    const now = Date.now(), k = today();
+    for (const [key, v] of Object.entries(S.xpLog)) if (v[1] > now) delete S.xpLog[key];
+    S.seenAt = now; S.seen = S.seen.filter(d => d <= k); refresh();
+  }),
   trainTab: d => { trainTab = d.v; histAll = false; render(); },
   histAll: () => { histAll = true; render(); },
   faithToggle: () => {

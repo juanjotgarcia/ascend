@@ -10,6 +10,15 @@
 
 const RELEASES = [
   {
+    v: '1.37.3', date: '2026-12-19',
+    title: 'XP that follows the real date',
+    intro: 'Changing your phone\'s date no longer earns XP.',
+    items: [
+      ['fixed', 'A date set back pauses XP', 'If your phone\'s date is earlier than the last time Galeo was open, XP waits until that day comes. Today tells you, and lets you fix a wrong date.'],
+      ['improved', 'Milestones you really lived', 'Days-free milestones, like 90 days without sugar, now also need you to have opened Galeo on about one day in four. Moving the date forward can\'t hand them out at once.'],
+    ],
+  },
+  {
     v: '1.37.2', date: '2026-12-19',
     title: 'Fair XP for habits',
     intro: 'XP now rewards real habits, not how many you can create.',

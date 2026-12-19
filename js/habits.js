@@ -163,7 +163,7 @@ function syncDailyXP(k = today()) {
     if (h.type === 'count' && !h.auto) { if (isDue(h, k) && habitDone(h, k)) habitXP(k, h); else removeXP(`habit:${k}:${h.id}`); }
     if (h.type === 'quit' && k === today()) {
       const days = habitStreak(h), run = quitRunStart(h);
-      for (const m of QUIT_MILESTONES) if (days >= m) addXP(`quit:${h.id}:${run}:${m}`, MILESTONE_XP[m], `${m} day${m > 1 ? 's' : ''} free · ${h.name}`);
+      for (const m of QUIT_MILESTONES) if (days >= m && seenSince(run) >= Math.ceil(m / 4)) addXP(`quit:${h.id}:${run}:${m}`, MILESTONE_XP[m], `${m} day${m > 1 ? 's' : ''} free · ${h.name}`);
     }
   }
   const due = buildDue(k);

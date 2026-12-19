@@ -53,6 +53,8 @@ function defaultState() {
     seenVersion: '',       // last release shown in What's new (whatsnew.js)
     founder: false,        // used the app before plans existed: Pro for life (plans.js)
     sub: null,             // subscription as Google Play / RevenueCat last reported it (plans.js)
+    seenAt: 0,             // the latest time this progress was open (clockSeen): a phone clock behind it pauses XP
+    seen: [],              // the days it was open, the last 400 (quit-habit milestones need real days, habits.js)
     settings: { glassMl: 250, restSec: 90, sound: true, waterTarget: 0, kcalTarget: 0, proteinTarget: 0, faith: false,
       theme: { ...THEME_DEFAULTS, colors: {} },
       review: { day: 1, auto: true, week: true, month: true, quarter: true, year: true },   // weekly review day: 0 = Sunday
@@ -92,6 +94,8 @@ function sanitizeState(s, d) {
     else if (d[k] === null && s[k] !== null && !isObj(s[k])) s[k] = null;
   }
   for (const k of ['habits', 'workouts', 'routines', 'bodyweight', 'skillLog', 'customFoods', 'pastGoals', 'chat']) if (Array.isArray(s[k])) s[k] = s[k].filter(isObj);
+  if (s.seenAt !== undefined && !(Number.isFinite(s.seenAt) && s.seenAt >= 0)) s.seenAt = 0;
+  if (Array.isArray(s.seen)) s.seen = s.seen.filter(x => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x)).slice(-400);
   for (const w of s.workouts || []) {
     w.entries = Array.isArray(w.entries) ? w.entries.filter(isObj) : [];
     if (!Array.isArray(w.prs)) w.prs = [];
@@ -121,7 +125,17 @@ function migrate(s) {
   // Plans came in v1.13: everyone who already used the app is a Founder (Pro for life). Only a save that really started
   // before then: a backup with the field taken out (or a new save made to look old by deleting it) no longer becomes one.
   if (s.founder === undefined) s.founder = !!s.onboarded && earlyUser(s);
+  // v1.37.3: the days the app was open start from the days that earned XP, so milestones already on their way aren't delayed
+  const seedSeen = s.seen === undefined;
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+  if (seedSeen && isObj(s.xpLog)) {
+    const days = new Set(); let last = 0;
+    for (const v of Object.values(s.xpLog)) if (Array.isArray(v) && v[1] > 0) { days.add(dayKey(new Date(v[1]))); last = Math.max(last, v[1]); }
+    const t = dayKey(), isDay = k => /^\d{4}-\d\d-\d\d$/.test(k) && k <= t;   // and the days with habits, amounts or a workout logged
+    for (const o of [s.habitLog, s.habitVals]) if (isObj(o)) for (const k of Object.keys(o)) if (isDay(k)) days.add(k);
+    if (Array.isArray(s.workouts)) for (const w of s.workouts) if (w && isDay(w.date)) days.add(w.date);
+    s.seen = [...days].sort().slice(-400); s.seenAt = Math.min(last, Date.now());
+  }
   s.settings = { ...d.settings, ...s.settings };
   s.settings.theme = { ...d.settings.theme, ...(s.settings.theme || {}) };
   if (!THEMES[s.settings.theme.preset]) s.settings.theme.preset = THEME_DEFAULTS.preset;   // a palette that no longer exists (Focus and Quiet, removed in v1.19)
@@ -168,9 +182,25 @@ function levelInfo(xp = totalXP()) {
 }
 function titleFor(lvl) { let t = TITLES[0][1]; for (const [l, name] of TITLES) if (lvl >= l) t = name; return t; }
 
-/* Returns XP actually gained (0 if this key was already rewarded). */
+/* ---------- The phone's clock (v1.37.3) ----------
+   XP is given by the phone's date, so moving the date forward and back used to earn the same kind of day again and
+   again, and a "No sugar" habit could collect every milestone up to a year at once. Galeo remembers the latest time it
+   was open (seenAt) and the days it was open (seen). A clock more than a day behind seenAt (travel stays inside that
+   day) earns no XP until real time catches up; Today says so and offers "Use today's date" (clockReset, app.js). */
+const CLOCK_SLACK = 864e5;
+function clockSeen() {
+  if (!S) return;
+  const now = Date.now(), k = today();
+  if (now > (S.seenAt || 0)) S.seenAt = now;
+  if (now >= S.seenAt - CLOCK_SLACK && !S.seen.includes(k)) { S.seen.push(k); if (S.seen.length > 400) S.seen.splice(0, S.seen.length - 400); }
+}
+const clockBehind = () => !!S && Date.now() < (S.seenAt || 0) - CLOCK_SLACK;
+const seenSince = t => { const k = dayKey(new Date(t)); let n = 0; for (const d of S.seen) if (d >= k) n++; return n; };
+
+/* Returns XP actually gained (0 if this key was already rewarded, or the clock is behind). */
 function addXP(key, amt, why) {
   if (S.xpLog[key]) return 0;
+  clockSeen(); if (clockBehind()) return 0;
   const before = levelFromXP(totalXP());
   S.xpLog[key] = [amt, Date.now(), why];
   const after = levelFromXP(totalXP());
