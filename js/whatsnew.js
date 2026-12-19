@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.40.0', date: '2026-12-19',
+    title: 'Clearer at a glance',
+    intro: 'Insights says the one thing that matters, and locked screens show what you would get.',
+    items: [
+      ['improved', 'Insights: one decision first', 'Your score, one sentence and the one change worth making. Training, habits, food and body open with a tap. Small dips stay grey instead of red.'],
+      ['improved', 'See before you unlock', 'Fuel and Insights show an example of the real screen under the unlock button, instead of an empty page.'],
+      ['fixed', 'No protein advice when you hit it', 'Insights no longer tells you to hit your protein when your average already meets the target.'],
+    ],
+  },
+  {
     v: '1.39.0', date: '2026-12-19',
     title: 'Numbers with a face',
     intro: 'Your big numbers now have their own shape.',

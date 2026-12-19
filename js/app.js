@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.39.0';
+const VERSION = '1.40.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -486,7 +486,7 @@ function skillSheet(id) {
    FUEL
    ===================================================================== */
 function viewFuel() {
-  if (!can('nutrition')) return head('Fuel', 'Nutrition & water') + lockedHTML('nutrition');
+  if (!can('nutrition')) return head('Fuel', 'Nutrition & water') + lockedHTML('nutrition') + lockedPreview(() => viewFuel().replace(/^\s*<header[\s\S]*?<\/header>/, ''));
   const k = fuelDay, t = targets(k), d = dayTotals(k), fd = peekFoodDay(k);
   const isToday = k === today();
   return `${head('Fuel', 'Nutrition & water', `<div class="date-nav glass"><button data-act="fuelDay" data-d="-1" aria-label="Previous day">${icon('left', 'sm')}</button><span>${relDay(k)}</span><button data-act="fuelDay" data-d="1" ${isToday ? 'disabled' : ''} aria-label="Next day">${icon('right', 'sm')}</button></div>`)}

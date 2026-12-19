@@ -1879,3 +1879,11 @@ button.nrow.lock { width: 100%; text-align: left; }
 :is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
 /* The other big numbers that sit in plain <b> tags: ring centers, the small habit maps, Insights tiles, week stats */
 :is(.ring-in b, .hz-mini-b b, .ia-tile b, .wk-stats b) { font-family: var(--num); }
+/* A locked screen shows its example under the unlock card (M4): dimmed, untouchable, cut after about two screens */
+.lock-preview { margin-top: 16px; max-height: 1400px; overflow: hidden; opacity: .45; pointer-events: none; user-select: none; }
+.lock-preview > .eyebrow { margin: 0 4px 8px; }
+/* Insights (M6): the rest of a period opens with one tap */
+details.ia-more { margin-top: 12px; }
+details.ia-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: var(--r); font-weight: 600; color: var(--text-2); }
+details.ia-more > summary::-webkit-details-marker { display: none; }
+details.ia-more[open] > summary .ic { transform: rotate(180deg); }

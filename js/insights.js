@@ -255,7 +255,8 @@ function insHeadline(r, M, P) {
 /* A change of 3 points or less is a normal week: shown in grey, so red and green keep meaning something */
 function insDelta(d, { unit = '%', good = 1 } = {}) {
   if (d == null || !isFinite(d)) return '';
-  const cls = Math.abs(d) <= (unit === ' pts' ? 3 : 0) ? 'flat' : (d > 0) === (good > 0) ? 'up' : 'down';
+  // A change of 3 or less is noise: grey, never red (DESIGN.md). good = 0: no better or worse (calories), always grey.
+  const cls = !good || Math.abs(d) <= 3 ? 'flat' : (d > 0) === (good > 0) ? 'up' : 'down';
   return `<span class="ia-delta ${cls}">${d === 0 ? '' : icon(d > 0 ? 'up' : 'down', 'xs')}${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}${unit}</span>`;
 }
 /* "today" / "yesterday" only fit when the day shown is today */
@@ -302,7 +303,7 @@ function insTips(r, M, P) {
   // Nutrition
   const want = r.kind === 'day' ? 1 : Math.max(2, Math.round(M.days * .4));
   if (F.days < want && r.kind !== 'day') add(62, 'food_log', 'fuel', 'var(--kcal)', 'Log your meals', [`You logged food on ${F.days} of ${M.days} days.`, 'Log at least 4 days a week so your nutrition insights are accurate.'], { go: 'fuel', label: 'Open Fuel' });
-  if (F.days >= 2 && F.pHit < F.days * .6) {
+  if (F.days >= 2 && F.pHit < F.days * .6 && F.p < F.pT) {   // not when the average already meets the target
     const foods = FOODS.filter(f => f.p >= 8).sort((a, b) => b.p / b.kcal - a.p / a.kcal).slice(0, 3);
     add(72 - 30 * F.pHit / F.days, 'protein', 'fuel', 'var(--protein)', 'Hit your protein', [`Protein target reached on ${F.pHit} of ${F.days} logged days (average ${F.p} g of ${F.pT} g).`, 'Easy protein adds:'], { go: 'fuel', label: 'Open Fuel' });
     out[out.length - 1].foods = foods;
@@ -422,7 +423,7 @@ function insCompare(r, M, P) {
     T.kg || PT.kg ? ['Volume (kg)', T.kg, PT.kg] : ['Reps', T.reps, PT.reps],
     ['Habits done', M.habits.rate == null ? null : Math.round(M.habits.rate * 100), P.habits.rate == null ? null : Math.round(P.habits.rate * 100), '%'],
     ['Perfect days', M.habits.perfect, P.habits.perfect],
-    ['Avg calories', M.food.days ? M.food.kcal : null, P.food.days ? P.food.kcal : null],
+    ['Avg calories', M.food.days ? M.food.kcal : null, P.food.days ? P.food.kcal : null, '', 0],
     ['Avg protein (g)', M.food.days ? M.food.p : null, P.food.days ? P.food.p : null],
     ['Avg water', M.water.days ? M.water.avg : null, P.water.days ? P.water.avg : null, 'ml'],
     ['XP earned', M.xp, P.xp],
@@ -430,7 +431,7 @@ function insCompare(r, M, P) {
   if (!rows.length) return '<p class="small muted">Nothing to compare yet.</p>';
   const f = (v, u) => v == null ? '–' : u === 'ml' ? fmtL(v) : u === '%' ? v + '%' : fmtN(v);
   return `<div class="ia-cmp"><div class="ia-cmp-h"><span></span><span>${insThis(r)}</span><span>${insLast(r)}</span><span></span></div>
-    ${rows.map(([name, a, b, u]) => `<div class="ia-cmp-r"><span>${name}</span><b>${f(a, u)}</b><span class="muted">${f(b, u)}</span>${a == null || b == null ? '<span></span>' : u === 'pts' || u === '%' ? insDelta(a - b, { unit: u === 'pts' ? '' : ' pts' }) : b ? insDelta(insPct(a, b)) : '<span></span>'}</div>`).join('')}
+    ${rows.map(([name, a, b, u, good]) => `<div class="ia-cmp-r"><span>${name}</span><b>${f(a, u)}</b><span class="muted">${f(b, u)}</span>${a == null || b == null ? '<span></span>' : u === 'pts' || u === '%' ? insDelta(a - b, { unit: u === 'pts' ? '' : ' pts' }) : b ? insDelta(insPct(a, b), { good: good ?? 1 }) : '<span></span>'}</div>`).join('')}
   </div>`;
 }
 function scoreItems(r, M, P, prevR) {
@@ -479,7 +480,7 @@ function insDowHTML(M) {
 /* ---------- Insights screen ---------- */
 function viewInsights() {
   if (!can('analytics')) return `<header class="page-head set-head"><button class="round-btn glass" data-go="today" aria-label="Back">${icon('right', 'flip')}</button>
-    <div class="grow"><p class="eyebrow">Your progress</p><h1>Insights</h1></div></header>${lockedHTML('analytics')}`;
+    <div class="grow"><p class="eyebrow">Your progress</p><h1>Insights</h1></div></header>${lockedHTML('analytics')}${lockedPreview(() => viewInsights().replace(/^\s*<header[\s\S]*?<\/header>/, ''))}`;
   if (insAt > today()) insAt = today();
   const r = insRange(insKind, insAt), M = insCompute(r.start, r.end), C = insPrevFor(r), P = C.M, m = INS_META[r.kind];
   const live = r.end >= today(), nextOk = insNext(r).start <= today();
@@ -509,9 +510,14 @@ function insDayStrip() {
 function insPeriodBody(r, M, C) {
   const P = C.M, T = M.train, PT = P.train, m = INS_META[r.kind], tips = insTips(r, M, P);
   const by = { week: 'Day by day', month: 'Day by day', quarter: 'Week by week', year: 'Month by month' }[r.kind];
+  // One decision first (audit M6): the score and its sentence (top card), the one change worth making, the bars.
+  // Everything else (the other tips, the four areas, the comparison, past reviews) opens with one tap.
   return `<div class="grid">
+    ${tips.length ? card(`${cardHead('Change one thing', '', 'target')}${insTipsHTML(tips.slice(0, 1))}`, 'span2 ia-card ia-one') : ''}
     ${card(`${cardHead(by, '', 'chart')}${insBars(scoreItems(r, M, P, C.r), { legend: `Bars = score · dashes = ${m.last}` })}`, 'span2 ia-card')}
-    ${card(`${cardHead('How to improve', `<span class="tiny muted">${tips.length}</span>`, 'target')}${insTipsHTML(tips)}`, 'ia-card')}
+  </div>
+  <details class="ia-more"><summary class="glass-btn">${icon('down', 'sm')} <span>Training, habits, food and body</span></summary><div class="grid mt-s">
+    ${tips.length > 1 ? card(`${cardHead('More ways to improve', `<span class="tiny muted">${tips.length - 1}</span>`, 'target')}${insTipsHTML(tips.slice(1))}`, 'ia-card') : ''}
     ${card(`${cardHead('Training', '', 'dumbbell')}
       ${insTiles([[`${T.days}/${T.planned || T.days}`, 'training days', T.days - PT.days ? insPct(T.days, PT.days) : 0],
         [fmtN(T.sessions), 'workouts', insPct(T.sessions, PT.sessions)], [fmtN(T.mins), 'minutes', insPct(T.mins, PT.mins)],
@@ -528,7 +534,7 @@ function insPeriodBody(r, M, C) {
         : `<p class="small muted">No weigh-ins ${m.this}.</p><button class="btn soft sm mt-s" data-act="weighIn">${icon('plus', 'xs')} Log weight</button>`}`, 'ia-card')}
     ${card(`${cardHead(`Compared with ${m.last}`, '', 'swap')}${insCompare(r, M, P)}`, 'ia-card')}
     ${card(`${cardHead('Past reviews', '', 'calendar')}${insArchiveHTML()}`, 'ia-card')}
-  </div>`;
+  </div></details>`;
 }
 function insDayBody(r, M, P) {
   const k = r.start, d = M.daily[0], isNow = k === today(), tg = targets(k), tot = dayTotals(k);

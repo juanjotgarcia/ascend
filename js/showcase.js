@@ -343,6 +343,19 @@ const Showcase = {
   },
 };
 
+/* A locked screen's example (audit M4, v1.40.0): the real screen drawn with the example person, dimmed and untouchable
+   (demoHTML renames every action), under the card that says what unlocks it. fn draws the screen's body. */
+function lockedPreview(fn) {
+  const real = S, vars = demoVars(), ids = [figSeq, svgIdPrefix], track = Music.track;
+  let html = '';
+  try {
+    S = JSON.parse(demoBase()); S.updatedAt = -(++demoSeq); demoVars(demoStart()); figSeq = 0; svgIdPrefix = 'lp_'; Music.track = null;
+    html = demoHTML(fn());
+  } catch (e) { html = ''; }
+  finally { S = real; demoVars(vars); [figSeq, svgIdPrefix] = ids; Music.track = track; Insights._rk = null; }
+  return html ? `<div class="lock-preview" aria-hidden="true" inert><p class="eyebrow">Example</p>${html.replace(/ id="/g, ' data-xid="')}</div>` : '';
+}
+
 const SHOWCASE_ACT = {
   showcase: d => Showcase.open(d && d.f || null),
   scGo: d => { SFX.play('tap'); Showcase.go(+d.i); },
