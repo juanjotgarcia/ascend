@@ -4039,4 +4039,8 @@ Object.assign(LANG_ES, {
   "When Me shows a red dot, the reward waiting is the first thing on Me, on the right tab.": "Cuando Perfil muestra un punto rojo, la recompensa que espera es lo primero en Perfil, en la pestaña correcta.",
   "Easier to tap": "Más fácil de tocar",
   "Small buttons keep their look but catch your finger from further away. Screen readers hear which tab is open and start a sheet at its title.": "Los botones pequeños se ven igual pero atrapan tu dedo desde más lejos. Los lectores de pantalla saben qué pestaña está abierta y empiezan una hoja por su título.",
+  "Numbers with a face": "Números con personalidad",
+  "Your big numbers now have their own shape.": "Tus números grandes ahora tienen su propia forma.",
+  "A font for your numbers": "Una fuente para tus números",
+  "Your score, your win, your streak and every big number use Outfit, a round, calm face made for numbers. The rest of the text stays as it was.": "Tu puntaje, tu victoria, tu racha y cada número grande usan Outfit, una letra redonda y tranquila hecha para números. El resto del texto queda igual.",
 });

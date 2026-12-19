@@ -47,6 +47,10 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg); }
+/* The numbers' face (v1.39.0): Outfit 800, only digits and a few signs (2.7 KB, css/fonts/OFL.txt). Used for the big
+   numbers alone (--num); every letter falls back to the system font, so a word next to a number reads as before. */
+@font-face { font-family: "Galeo Numbers"; font-style: normal; font-weight: 700 900; font-display: swap; src: url("fonts/outfit-800-digits.woff2") format("woff2"); unicode-range: U+20, U+25, U+2B-3A, U+B7, U+D7, U+2212; }
+:root { --num: "Galeo Numbers", var(--font); }
 body { margin: 0; min-height: 100dvh; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--fs-3); line-height: 1.4; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-x: clip; }
 html { overflow-x: hidden; overflow-x: clip; }
 /* No overscroll stretch/glow. In the Android app, Android stretches the whole WebView through an offscreen
@@ -142,7 +146,7 @@ h4 { font-size: var(--fs-3); font-weight: 700; display: flex; align-items: cente
 .muted { color: var(--text-2); } .small { font-size: var(--fs-3); } .tiny { font-size: var(--fs-2); } .big-num { font-size: var(--fs-6); font-weight: 800; letter-spacing: -.02em; }
 .gold { color: var(--xp); } .teal { color: var(--water); } .danger-text { color: var(--danger) !important; }
 .center-t { text-align: center; } .nowrap { white-space: nowrap; }
-b.big { font-size: var(--fs-5); font-weight: 800; }
+b.big { font-family: var(--num); font-size: var(--fs-5); font-weight: 800; }
 
 /* ---------- Utilities ---------- */
 .row { display: flex; } .row.center { align-items: center; } .between { justify-content: space-between; } .wrap { flex-wrap: wrap; }
@@ -259,7 +263,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .fire { position: relative; display: block; flex: none; width: 26px; height: 32px; margin-top: -4px; }
 .fire svg, .fire canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .fire.live svg { visibility: hidden; }
 .fire.big { width: 160px; height: 200px; margin: 0 auto; }
-.fire-n { font-size: var(--fs-7); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.fire-n { font-family: var(--num); font-size: var(--fs-7); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: 8px; }
 /* A year of colors: this gradient is information (DESIGN.md), and the dot is today */
 .fire-year { position: relative; height: 8px; border-radius: 999px; margin: 24px 8px 16px; }
 .fire-year i { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #fff; border: 4px solid var(--sheet); }
@@ -308,7 +312,7 @@ button.lvl:active { transform: scale(.98); }
 .fuel-bars b { color: var(--text); }
 /* The win: the helmet, one number, what it means */
 .win-pic { display: grid; place-items: center; }
-.win-num { font-size: var(--fs-8); font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.win-num { font-family: var(--num); font-size: var(--fs-8); font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin-top: 8px; }
 .win-say { font-size: var(--fs-5); font-weight: 700; line-height: 1.25; letter-spacing: -.02em; margin-top: 16px; text-wrap: balance; }
 .win-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; color: var(--text-2); font-size: var(--fs-3); }
 .win-ask { margin-top: 16px; padding: 16px; border-radius: var(--r-s); background: var(--fill); text-align: left; }
@@ -497,7 +501,7 @@ button.lvl:active { transform: scale(.98); }
 .avatar { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-6); font-weight: 800; flex: none; background: var(--ink); color: var(--on-ink); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
 .stat { border-radius: var(--r); padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
-.stat b { font-size: var(--fs-5); font-weight: 800; letter-spacing: -.02em; }
+.stat b { font-family: var(--num); font-size: var(--fs-5); font-weight: 800; letter-spacing: -.02em; }
 .stat span { font-size: var(--fs-1); color: var(--text-2); font-weight: 600; }
 .stat.gold b { color: var(--xp); }
 .stats.mini { margin: 14px 0 0; }
@@ -719,7 +723,7 @@ button.lvl:active { transform: scale(.98); }
 .z-building h2 { font-size: var(--fs-5); font-weight: 700; text-align: center; }
 .z-ring { width: 150px; height: 150px; position: relative; }
 .z-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.z-pctbig { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-7); font-weight: 800; font-variant-numeric: tabular-nums; }
+.z-pctbig { font-family: var(--num); position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-7); font-weight: 800; font-variant-numeric: tabular-nums; }
 .z-steps { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; }
 .z-steps div { display: flex; align-items: center; gap: 12px; font-size: var(--fs-3); color: var(--text-3); transition: color .3s; }
 .z-steps div.done { color: var(--text); }
@@ -771,7 +775,7 @@ button.lvl:active { transform: scale(.98); }
 }
 .sheet.center { text-align: center; }
 .levelup, .summary { position: relative; padding: 10px 4px; }
-.lu-num { position: relative; font-size: var(--fs-8); font-weight: 800; line-height: 1; margin: 6px 0 10px;    color: var(--text); animation: pop .7s cubic-bezier(.2, 1.6, .3, 1) both; }
+.lu-num { font-family: var(--num); position: relative; font-size: var(--fs-8); font-weight: 800; line-height: 1; margin: 6px 0 10px;    color: var(--text); animation: pop .7s cubic-bezier(.2, 1.6, .3, 1) both; }
 .lu-num .ic { width: 80px; height: 80px; color: var(--xp); }
 @keyframes pop { from { transform: scale(.3); opacity: 0; } }
 .levelup h2 { margin-bottom: 14px; }
@@ -894,7 +898,7 @@ button.lvl:active { transform: scale(.98); }
 .q-top .h-name { font-size: var(--fs-4); font-weight: 600; display: block; }
 .q-top .h-sub { font-size: var(--fs-2); color: var(--text-3); }
 .q-clock { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 8px; flex-wrap: wrap; }
-.q-clock b { font-size: var(--fs-7); font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--tc); }
+.q-clock b { font-family: var(--num); font-size: var(--fs-7); font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--tc); }
 .q-clock span { font-weight: 700; color: var(--text-2); }
 .q-clock em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: var(--fs-2); font-weight: 600; }
 .q-next { display: flex; align-items: center; gap: 12px; }
@@ -908,7 +912,7 @@ button.lvl:active { transform: scale(.98); }
 .amount b small { font-size: var(--fs-3); color: var(--text-2); font-weight: 600; }
 .amount .bar { height: 10px; }
 .q-big { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 16px 0 6px; }
-.q-big b { font-size: var(--fs-7); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tc); }
+.q-big b { font-family: var(--num); font-size: var(--fs-7); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tc); }
 .miles { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 12px; }
 .mile { display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: .4; }
 .mile span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); }
@@ -1207,7 +1211,7 @@ details.form-d[open] summary::before { transform: rotate(90deg); }
 .set-now-ctrl { display: flex; gap: 8px; align-items: stretch; }
 .num-step.big { flex: 1; min-width: 0; height: 56px; }
 .num-step.big button { width: 56px; color: var(--text); }
-.num-step.big input { font-size: var(--fs-6); font-weight: 800; font-variant-numeric: tabular-nums; }
+.num-step.big input { font-family: var(--num); font-size: var(--fs-6); font-weight: 800; font-variant-numeric: tabular-nums; }
 .kg-field { flex: 0 0 104px; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, .045); border: 1px solid var(--stroke); }
 .kg-field input { width: 100%; min-width: 0; height: 100%; background: transparent; border: 0; outline: none; text-align: right; font-size: var(--fs-4); font-weight: 700; font-variant-numeric: tabular-nums; }
 .kg-field span { color: var(--text-3); font-size: var(--fs-2); font-weight: 600; }
@@ -1477,7 +1481,7 @@ button.nrow.lock { width: 100%; text-align: left; }
 .ia-hero h2 { font-size: var(--fs-4); line-height: 1.28; font-weight: 700; margin-top: 2px; }
 .ia-ring { flex: none; position: relative; }
 .ia-ring .ring-in { flex-direction: column; gap: 2px; }
-.ia-score { font-size: var(--fs-7); font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ia-score { font-family: var(--num); font-size: var(--fs-7); font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .ia-vs { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .ia-hero.big { flex-direction: column; text-align: center; gap: 16px; margin: 10px 0 16px; }
 .ia-hero.big .ia-score { font-size: var(--fs-7); }
@@ -1796,7 +1800,7 @@ button.nrow.lock { width: 100%; text-align: left; }
 .hz-key i { width: 10px; height: 10px; border-radius: 3px; }
 /* The trend */
 .hz-read { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
-.hz-read b { font-size: var(--fs-6); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hz-read b { font-family: var(--num); font-size: var(--fs-6); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .hz-read small { font-size: var(--fs-3); font-weight: 600; color: var(--text-2); letter-spacing: 0; }
 .hz-read span { font-size: var(--fs-2); color: var(--text-2); display: inline-block; }
 .hz-area { display: block; width: 100%; height: auto; max-height: 220px; touch-action: pan-y; cursor: pointer; }
@@ -1822,7 +1826,7 @@ button.nrow.lock { width: 100%; text-align: left; }
 /* Numbers */
 .hz-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hz-tiles > div { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--r); background: #1a1a1d; border: 1px solid var(--stroke); min-width: 0; }
-.hz-tiles b { padding-right: 24px; font-size: var(--fs-6); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hz-tiles b { font-family: var(--num); padding-right: 24px; font-size: var(--fs-6); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hz-tiles small, .hz-mini-b small, .hz-read small:not(.pc) { margin-left: 4px; }
 .hz-tiles small, .hz-mini-b small { font-size: var(--fs-2); font-weight: 600; color: var(--text-2); letter-spacing: 0; }
 .hz-tiles > div > span:last-child { font-size: var(--fs-2); color: var(--text-2); }
@@ -1873,3 +1877,5 @@ button.nrow.lock { width: 100%; text-align: left; }
    (Apple's minimum) around them. Neighbours that overlap: the one drawn later wins, which is the one nearer the finger. */
 :is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button) { position: relative; }
 :is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+/* The other big numbers that sit in plain <b> tags: ring centers, the small habit maps, Insights tiles, week stats */
+:is(.ring-in b, .hz-mini-b b, .ia-tile b, .wk-stats b) { font-family: var(--num); }

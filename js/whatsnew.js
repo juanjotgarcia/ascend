@@ -10,6 +10,14 @@
 
 const RELEASES = [
   {
+    v: '1.39.0', date: '2026-12-19',
+    title: 'Numbers with a face',
+    intro: 'Your big numbers now have their own shape.',
+    items: [
+      ['improved', 'A font for your numbers', 'Your score, your win, your streak and every big number use Outfit, a round, calm face made for numbers. The rest of the text stays as it was.'],
+    ],
+  },
+  {
     v: '1.38.0', date: '2026-12-19',
     title: 'Calmer and easier to tap',
     intro: 'Small changes you will feel every day.',
