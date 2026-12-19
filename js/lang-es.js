@@ -3998,4 +3998,10 @@ Object.assign(LANG_ES, {
   "If you were here before plans existed, Pro is still yours for life. Nothing changes for you today.": "Si estabas aquí antes de que existieran los planes, Pro sigue siendo tuyo para siempre. Hoy no cambia nada para ti.",
   "It moves to your Google account by {}.": "Pasa a tu cuenta de Google antes del {}.",
   "Sign in with Google before {} so it stays yours.": "Inicia sesión con Google antes del {} para que siga siendo tuyo.",
+  "Fair XP for habits": "XP justo para los hábitos",
+  "XP now rewards real habits, not how many you can create.": "El XP ahora premia hábitos reales, no cuántos puedes crear.",
+  "Up to 10 habits a day give XP": "Hasta 10 hábitos al día dan XP",
+  "Every habit still counts for your streak and history. XP comes from the first 10 you finish each day.": "Cada hábito sigue contando para tu racha y tu historial. El XP viene de los primeros 10 que terminas cada día.",
+  "New habit XP once a day": "XP por hábito nuevo una vez al día",
+  "Creating a habit gives 15 XP once a day, so deleting and creating habits again no longer adds up.": "Crear un hábito da 15 XP una vez al día, así que borrar y volver a crear hábitos ya no suma.",
 });

@@ -160,7 +160,7 @@ function syncDailyXP(k = today()) {
   if (d.water >= t.water) addXP(`water:${k}`, 20, 'Water goal reached'); else removeXP(`water:${k}`);
   if (d.p >= t.protein) addXP(`protein:${k}`, 20, 'Protein goal reached'); else removeXP(`protein:${k}`);
   for (const h of activeHabits()) {
-    if (h.type === 'count' && !h.auto) { if (isDue(h, k) && habitDone(h, k)) addXP(`habit:${k}:${h.id}`, 10, h.name); else removeXP(`habit:${k}:${h.id}`); }
+    if (h.type === 'count' && !h.auto) { if (isDue(h, k) && habitDone(h, k)) habitXP(k, h); else removeXP(`habit:${k}:${h.id}`); }
     if (h.type === 'quit' && k === today()) {
       const days = habitStreak(h), run = quitRunStart(h);
       for (const m of QUIT_MILESTONES) if (days >= m) addXP(`quit:${h.id}:${run}:${m}`, MILESTONE_XP[m], `${m} day${m > 1 ? 's' : ''} free · ${h.name}`);
@@ -170,12 +170,22 @@ function syncDailyXP(k = today()) {
   if (due.length && due.every(h => habitDone(h, k))) addXP(`allhabits:${k}`, 30, 'Perfect day — all habits done'); else removeXP(`allhabits:${k}`);
 }
 
+/* XP for a habit done on day k: 10, for at most HABIT_XP_DAY habits a day. Without the cap, fifty tiny habits ticked
+   every day were 500 XP. The tick, the streak and the history always count; only the XP stops. Undoing one frees a place. */
+const HABIT_XP_DAY = 10;
+function habitXP(k, h) {
+  const key = `habit:${k}:${h.id}`, pre = `habit:${k}:`;
+  if (S.xpLog[key]) return 0;
+  let n = 0; for (const x in S.xpLog) if (x.startsWith(pre) && ++n >= HABIT_XP_DAY) return 0;
+  return addXP(key, 10, h.name);
+}
+
 /* ---------- Actions on data ---------- */
 function toggleHabit(id, forceOn, k = today()) {
   const h = S.habits.find(x => x.id === id); if (!h || h.type !== 'check' || h.auto) return;
   const list = S.habitLog[k] = S.habitLog[k] || [], on = list.includes(id);
   if (on && !forceOn) { list.splice(list.indexOf(id), 1); removeXP(`habit:${k}:${id}`); }
-  else if (!on) { list.push(id); addXP(`habit:${k}:${id}`, 10, h.name); }
+  else if (!on) { list.push(id); habitXP(k, h); }
 }
 function setHabitValue(h, v, k = habitDay) {
   const day = S.habitVals[k] = S.habitVals[k] || {};
@@ -524,7 +534,7 @@ const HABIT_ACT = {
     normHabit(base);
     if (!d.id) S.habits.push(base);
     closeSheet(); SFX.play('badge'); toast(`${icon('check', 'xs')} ${d.id ? 'Saved' : 'Habit created'}: ${esc(name)}`);
-    if (!d.id) addXP(`newhabit:${base.id}`, 15, 'New habit');
+    if (!d.id) addXP(`newhabit:${today()}`, 15, 'New habit');   // once a day: deleting and creating habits again earned 15 each time
     refresh();
   },
   hdArchive: () => { const h = S.habits.find(x => x.id === habitDraft.id); h.archived = true; closeSheet(); toast('Archived — restore it any time from New habit'); refresh(); },

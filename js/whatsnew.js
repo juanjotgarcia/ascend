@@ -10,6 +10,15 @@
 
 const RELEASES = [
   {
+    v: '1.37.2', date: '2026-12-19',
+    title: 'Fair XP for habits',
+    intro: 'XP now rewards real habits, not how many you can create.',
+    items: [
+      ['improved', 'Up to 10 habits a day give XP', 'Every habit still counts for your streak and history. XP comes from the first 10 you finish each day.'],
+      ['fixed', 'New habit XP once a day', 'Creating a habit gives 15 XP once a day, so deleting and creating habits again no longer adds up.'],
+    ],
+  },
+  {
     v: '1.37.1', date: '2026-12-19',
     title: 'Safer plans',
     intro: 'Behind the scenes: paid plans are now checked with Google Play, not with your save file.',
