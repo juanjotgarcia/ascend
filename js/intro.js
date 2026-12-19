@@ -205,23 +205,18 @@ const zSeg = (k, opts, cur) => `<div class="z-seg">${opts.map(([v, l]) => `<butt
 const Z_SCREENS = [
   { id: 'welcome', bar: false, html() {
       return `<div class="z-lang" role="group" aria-label="Language">${[['en', 'EN'], ['es', 'ES']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" data-z="lang" data-v="${v}">${l}</button>`).join('')}</div>
-      <div class="z-welcome">${logoSVG({ size: 108, cls: 'z-logo' })}<div class="z-kicker">WELCOME TO</div><h1 class="z-brand">GALEO</h1><p class="z-tag">Train smarter. Every rep counts.</p></div>
+      <div class="z-welcome"><div class="z-hat">${Helm.stage(0, 'welcome', HELMETS[0].name)}</div><div class="z-kicker">Welcome to</div><h1 class="z-brand">Galeo</h1><p class="z-tag">Train smarter. Every rep counts.</p></div>
       <div class="z-foot">
         <div class="z-slider idle"><div class="z-fill"></div><div class="z-label">Slide to begin</div><div class="z-pct">0%</div>
           <button class="z-thumb" aria-label="Slide to begin"><span class="z-go">${Z_IC.chevrons}</span><span class="z-ok">${Z_IC.check}</span></button></div>
         ${Cloud.enabled() ? `<button class="z-restore" data-z="restore">Already use Galeo? <b>Restore with Google</b></button>` : ''}
-      </div>`; }, mount: zSlider },
+      </div>`; }, mount() { zSlider.call(this); Helm.sync(); } },   // the straw hat moves from the first screen (audit M3)
 
   { id: 'name', html() {
       return `<h2 class="z-q">What's your name?</h2>
       <div class="z-name-wrap"><input class="z-name" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(this.a.name)}"></div>
       <div class="z-foot"><button class="z-btn white" data-z="next" ${this.a.name.trim() ? '' : 'disabled'}>Continue</button></div>`; },
     mount() { setTimeout(() => this.q('input') && this.q('input').focus(), 350); } },
-
-  { id: 'source', html() {
-      return `<div class="z-scroll"><h2 class="z-q">Nice to meet you, ${this.nm()}! How did you hear about Galeo?</h2>
-      <div class="z-opts">${[['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['youtube', 'YouTube'], ['play', 'Google Play'], ['friends', 'Friend or family'], ['other', 'Somewhere else']]
-        .map(([v, l], i) => zOpt('source', v, l, i, this.a.source, `<span class="z-ic">${Z_IC[v]}</span>`)).join('')}</div></div>`; } },
 
   { id: 'style', html() {
       return `<div class="z-scroll"><h2 class="z-q">How do you like to train?</h2>
@@ -299,6 +294,11 @@ const Z_SCREENS = [
         </div></div>
         <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
 
+  { id: 'source', html() {
+      return `<div class="z-scroll"><h2 class="z-q">Last one, ${this.nm()}: how did you hear about Galeo?</h2>
+      <div class="z-opts">${[['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['youtube', 'YouTube'], ['play', 'Google Play'], ['friends', 'Friend or family'], ['other', 'Somewhere else']]
+        .map(([v, l], i) => zOpt('source', v, l, i, this.a.source, `<span class="z-ic">${Z_IC[v]}</span>`)).join('')}</div></div>`; } },
+
   { id: 'recap', bar: false, auto: true, html() {
       return `<div class="z-recap"></div><p class="z-skip">Tap to skip</p>
       <div class="z-foot"><button class="z-btn white" data-z="next" style="visibility:hidden">Yes, that's me</button></div>`; }, mount: zRecapMount },
@@ -308,14 +308,15 @@ const Z_SCREENS = [
       ${zChart(this.gym())}<p class="z-punch">And overload can be measured. <em>Galeo measures it for you.</em></p></div>
       <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
 
+  /* How Galeo works, in one screen (M3): the road of helmets, then the plan and Caleb in one line each */
   { id: 'how', html() {
-      const [h, d] = [['Your plan builds itself', "From your level, your days and your equipment. Today's workout is ready when you open the app."],
-        ['Every rep counts', 'XP, ranks from Farmhand to King, habits and streaks.'],
-        ['A coach that reads your log', 'Caleb tells you what to train today and when to add weight.']][this.how];
-      return `<h2 class="z-q">How Galeo works</h2>
-      <div class="z-how"><div class="z-visual">${zHowVisual.call(this, this.how)}</div><h3>${h}</h3><p class="z-desc">${d}</p></div>
-      <div class="z-dots">${[0, 1, 2].map(i => `<i class="${i === this.how ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="z-foot"><button class="z-btn white" data-z="how">Continue</button></div>`; } },
+      const road = [0, 7, 14, 21, HELMETS.length - 1];
+      return `<div class="z-scroll"><h2 class="z-q">From a straw hat to a crown</h2>
+      <div class="z-road">${road.map((h, i) => `<div style="--i:${i}">${Helm.img(h, 60)}<span>${esc(HELMETS[h].name)}</span></div>`).join('')}</div>
+      <div class="z-how-list"><p><b>${HELMETS.length} helmets.</b> Each one is earned by training, never bought.</p>
+        <p><b>Your plan builds itself</b> from your level, your days and your equipment.</p>
+        <p><b>Caleb reads your log</b> and tells you when to add weight.</p></div></div>
+      <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
 
   { id: 'building', bar: false, auto: true, html() {
       return `<div class="z-building">
@@ -381,12 +382,13 @@ function zRecapMount() {
   const len = p => p.reduce((n, [t]) => n + t.length, 0);
   const finish = () => {
     if (done) return; done = true; this.clear();
-    box.replaceChildren(...paras.map((p, i) => para(p, Infinity, i === paras.length - 1)));
+    box.replaceChildren(...paras.map((p, i) => { const el = para(p, Infinity, i === paras.length - 1); el.style.setProperty('--i', i); return el; }));
     skip.style.opacity = 0; yes.style.visibility = 'visible'; yes.classList.add('z-reveal');
   };
   box.addEventListener('click', finish); skip.addEventListener('click', finish);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
-  let pi = 0, ci = 0;
+  // No more typing (M3): it took about 17 seconds. Every line now comes in with a short fade, one after the other.
+  box.classList.add('z-lines'); return finish();
+  let pi = 0, ci = 0;   // eslint-disable-line no-unreachable (the typing, kept for reference)
   const tick = () => {
     if (pi >= paras.length) return finish();
     const p = paras[pi], total = len(p); ci++;

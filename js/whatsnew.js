@@ -10,6 +10,15 @@
 
 const RELEASES = [
   {
+    v: '1.41.0', date: '2026-12-19',
+    title: 'A warmer welcome',
+    intro: 'New here? Galeo now starts with your first helmet.',
+    items: [
+      ['improved', 'Your straw hat, from the first screen', 'The welcome shows the straw hat you start with, moving. One screen shows the road from straw hat to crown.'],
+      ['improved', 'A shorter start', 'The story of your answers appears at once, and how you found Galeo is the last question.'],
+    ],
+  },
+  {
     v: '1.40.0', date: '2026-12-19',
     title: 'Clearer at a glance',
     intro: 'Insights says the one thing that matters, and locked screens show what you would get.',

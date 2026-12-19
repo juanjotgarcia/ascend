@@ -604,8 +604,8 @@ button.lvl:active { transform: scale(.98); }
 /* Welcome */
 .z-welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .z-logo { width: 108px; height: 108px; border-radius: var(--r); box-shadow: 0 0 0 1px var(--stroke-hi); animation: z-pop .9s var(--z-ease) both; }
-.z-kicker { margin-top: 30px; font-size: var(--fs-2); letter-spacing: .32em; color: var(--text-2); font-weight: 600; animation: z-rise .6s var(--z-ease) .2s both; }
-.z-brand { font-size: var(--fs-7); font-weight: 800; letter-spacing: .06em; margin-top: 4px; animation: z-rise .6s var(--z-ease) .3s both; }
+.z-kicker { margin-top: 8px; font-size: var(--fs-4); color: var(--text-2); font-weight: 600; animation: z-rise .6s var(--z-ease) .2s both; }
+.z-brand { font-size: var(--fs-7); font-weight: 800; letter-spacing: -.03em; margin-top: 4px; animation: z-rise .6s var(--z-ease) .3s both; }
 .z-tag { color: var(--text-2); font-size: var(--fs-4); margin-top: 8px; text-wrap: balance; animation: z-rise .6s var(--z-ease) .4s both; }
 .z-lang { position: absolute; top: 0; right: 0; z-index: 2; display: flex; background: var(--fill); border: 1px solid var(--stroke); border-radius: 999px; padding: 3px; }
 .z-lang button { padding: 6px 12px; border-radius: 999px; font-size: var(--fs-2); font-weight: 600; color: var(--text-2); }
@@ -1887,3 +1887,13 @@ details.ia-more { margin-top: 12px; }
 details.ia-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: var(--r); font-weight: 600; color: var(--text-2); }
 details.ia-more > summary::-webkit-details-marker { display: none; }
 details.ia-more[open] > summary .ic { transform: rotate(180deg); }
+/* Welcome (M3): the straw hat moves on the first screen; one screen shows the road; the recap fades in line by line */
+.z-hat { width: 100%; animation: z-pop .9s var(--z-ease) both; }
+.z-hat .helm-stage { height: clamp(190px, 30vh, 280px); }
+.z-road { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 24px 0 8px; text-align: center; }
+.z-road > div { display: flex; flex-direction: column; align-items: center; gap: 4px; animation: z-rise .5s var(--z-ease) both; animation-delay: calc(var(--i) * 110ms + .2s); }
+.z-road img { width: 100%; max-width: 60px; height: auto; }
+.z-road span { font-size: var(--fs-1); color: var(--text-2); line-height: 1.2; overflow-wrap: anywhere; }
+.z-how-list { display: grid; gap: 12px; margin-top: 16px; font-size: var(--fs-3); color: var(--text-2); }
+.z-how-list b { color: var(--text); }
+.z-lines p { animation: z-rise .45s var(--z-ease) both; animation-delay: calc(var(--i) * 260ms); }

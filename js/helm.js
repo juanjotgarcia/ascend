@@ -61,7 +61,7 @@ const Helm = (() => {
   const weak = (navigator.deviceMemory || 8) <= 2;   // a phone with 2 GB or less starts light, instead of finding out with slow frames
   const level = () => max(slow, Gfx.lite() || weak ? 2 : 0);
   const sheet = () => { const s = document.querySelectorAll('.sheet-wrap'); return s[s.length - 1] || null; };
-  const covered = el => { const s = sheet(); return s ? !s.contains(el) && !s.classList.contains('see-through') : !!document.querySelector('.paywall, #intro, .sc-page'); };
+  const covered = el => { const s = sheet(); if (s) return !s.contains(el) && !s.classList.contains('see-through'); const top = document.querySelector('.paywall, #intro, .sc-page'); return !!top && !top.contains(el); };   // the welcome's own straw hat (M3) is inside #intro
   const awake = () => !!(R && host && host.isConnected && seen && size[0] && !covered(host));
 
   function makeCanvas() {
