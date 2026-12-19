@@ -104,13 +104,23 @@ function sanitizeState(s, d) {
   if (isObj(s.settings)) for (const k of Object.keys(d.settings)) if (isObj(d.settings[k]) && s.settings[k] !== undefined && !isObj(s.settings[k])) s.settings[k] = d.settings[k];
   return s;
 }
+/* Plans (and the Founder status that came with them) started on 2026-11-24, v1.13. A save "started before" when its first
+   XP or its first workout is older than that. Used for the Founder status of a copy that comes from outside (plans.js). */
+const PLANS_SINCE = Date.parse('2026-11-25T00:00:00');
+function earlyUser(s) {
+  let first = Infinity;
+  if (s && s.xpLog && typeof s.xpLog === 'object') for (const v of Object.values(s.xpLog)) if (Array.isArray(v) && v[1] > 0) first = Math.min(first, v[1]);
+  if (s && Array.isArray(s.workouts)) for (const w of s.workouts) { const t = w && w.date ? Date.parse(w.date + 'T12:00:00') : NaN; if (t > 0) first = Math.min(first, t); }
+  return first < PLANS_SINCE;
+}
 function migrate(s) {
   const d = defaultState();
   sanitizeState(s, d);
   // Faith mode came later (v1.12): anyone who already used the app keeps the faith content they had
   if (s.settings && s.settings.faith === undefined) s.settings.faith = !!s.onboarded;
-  // Plans came in v1.13: everyone who already used the app is a Founder (Pro for life)
-  if (s.founder === undefined) s.founder = !!s.onboarded;
+  // Plans came in v1.13: everyone who already used the app is a Founder (Pro for life). Only a save that really started
+  // before then: a backup with the field taken out (or a new save made to look old by deleting it) no longer becomes one.
+  if (s.founder === undefined) s.founder = !!s.onboarded && earlyUser(s);
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   s.settings = { ...d.settings, ...s.settings };
   s.settings.theme = { ...d.settings.theme, ...(s.settings.theme || {}) };

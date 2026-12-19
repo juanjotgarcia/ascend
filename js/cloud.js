@@ -174,7 +174,7 @@ const Cloud = {
     const before = S, sameAccount = this.meta().uid === this.user.uid;
     try { localStorage.setItem(PREV_KEY, JSON.stringify(S)); } catch (e) { }   // safety copy of what we replace
     try { S = migrate(state); } catch (e) { S = before; throw e; }   // an unreadable cloud copy never replaces this device's
-    const planMoved = sameAccount && Plan.carry(before);   // e.g. bought on this phone while the other device was saving
+    const planMoved = Plan.adopt(sameAccount ? before : null, 'cloud');   // e.g. bought on this phone while the other device was saving
     S.updatedAt = cm.updated;
     saveNow(false); this.done(cm.updated);
     if (planMoved) save();      // the account's copy gets it too

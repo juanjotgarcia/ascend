@@ -10,6 +10,15 @@
 
 const RELEASES = [
   {
+    v: '1.37.1', date: '2026-12-19',
+    title: 'Safer plans',
+    intro: 'Behind the scenes: paid plans are now checked with Google Play, not with your save file.',
+    items: [
+      ['improved', 'Checked by Google Play', 'Once plans are on sale, the app asks Google Play which plan you have every time it opens. A backup or a synced copy can no longer switch a plan on or off.'],
+      ['fixed', 'Founders stay Founders', 'If you were here before plans existed, Pro is still yours for life. Nothing changes for you today.'],
+    ],
+  },
+  {
     v: '1.37.0', date: '2026-12-19',
     title: 'Train in four tabs',
     intro: 'Train is shorter and every tab answers one question: what now, am I improving, which skill, how is it done.',
@@ -383,7 +392,7 @@ function whatsNewHTML(list) {
       <h2>${esc(top.title)}</h2>
       <p class="small muted wn-intro">Hey${name}! ${esc(top.intro)}</p>
     </div>
-    ${S.founder && list.some(r => ['1.13.1', '1.19.0', '1.20.0'].includes(r.v)) ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You were here first, so you're a <b>Founder</b>: every Pro feature is yours for life, on us.</span></div>` : ''}
+    ${Plan.founder() && list.some(r => ['1.13.1', '1.19.0', '1.20.0'].includes(r.v)) ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You were here first, so you're a <b>Founder</b>: every Pro feature is yours for life, on us.</span></div>` : ''}
     ${list.map(release).join('')}
     <button class="btn primary wide mt" data-act="closeSheet">Let's go</button>
     <p class="tiny muted center-t mt-s">See this again any time: Me → the version number.</p>`;

@@ -16,10 +16,19 @@
    When a plan ends nothing is deleted: the data stays in the save and in backups, and comes back with the plan.
 
    Purchases go through Google Play Billing (required for digital goods sold in a Play app) via RevenueCat,
-   which verifies them on its servers and keeps the subscription status. The Android app checks it on every
-   start and resume and stores the result in S.sub, so it also reaches the website through cloud sync.
+   which verifies them on its servers and keeps the subscription status.
 
-   People who used the app before plans existed are Founders: Pro for life, free (store.js migrate). */
+   Who decides the plan (v1.38). The save (S) belongs to the person: it can be exported, edited and imported, and its
+   cloud copy is theirs to write. So once plans are on sale (revenuecatAndroidKey set) the Android app trusts only
+   RevenueCat: the answer it got in this session (Billing.verified) or, offline, the last one kept on this device for
+   a few days (Billing.cached, not part of S, never in a backup or the cloud). S.sub is still written, for the website
+   and the plan card, but the app never reads a plan from it. The website still reads S.sub (synced from the phone)
+   until RevenueCat's Firebase extension writes the plan where the person can't (learnings.md → Security).
+   A backup file never brings a plan; a cloud copy brings only a newer RevenueCat answer.
+
+   People who used the app before plans existed are Founders: Pro for life, free (store.js migrate, earlyUser). Once
+   plans are on sale the Founder status in the save counts only until BILLING_CONFIG.founderUntil; by then each
+   Founder gets a lifetime Pro in RevenueCat itself. */
 
 const PLAN_RANK = { free: 0, basic: 1, pro: 2 };
 const PLAN_NAMES = { free: 'Free', basic: 'Basic', pro: 'Pro' };
@@ -82,17 +91,31 @@ const PRICE_HINT = { basic_monthly: 'US$2.99', basic_annual: 'US$19.99', pro_mon
 /* ---------- Current plan ---------- */
 const Plan = {
   GRACE: 3 * 864e5,   // keep a lapsed subscription for 3 days (offline phones, Play's own grace period)
+  CACHE_DAYS: 7,      // offline, the Android app keeps RevenueCat's last answer this long
+  live() { return !!BILLING_CONFIG.revenuecatAndroidKey; },   // plans on sale
+  /* A RevenueCat answer, stored as { plan, lifetime, expires }: still good now? */
+  valid(s) { return !!(s && PLAN_RANK[s.plan] && (s.lifetime || (s.expires && s.expires + this.GRACE > Date.now()))); },
+  /* Founder status in the save: always before plans are on sale, until founderUntil after */
+  founder() {
+    if (!S || !S.founder) return false;
+    const until = BILLING_CONFIG.founderUntil && Date.parse(BILLING_CONFIG.founderUntil);
+    return !this.live() || !until || Date.now() < until;
+  },
   current() {
     if (!S) return 'free';
-    if (S.founder) return 'pro';
+    if (this.founder()) return 'pro';
+    if (this.live() && Billing.native()) {   // the Android app with plans on sale: RevenueCat's own answer, never the save
+      const v = Billing.verified || Billing.cached();
+      return this.valid(v) ? v.plan : 'free';
+    }
     const s = S.sub;
-    if (s && PLAN_RANK[s.plan] && (s.source !== 'test' || Billing.testOk) && (s.lifetime || (s.expires && s.expires + this.GRACE > Date.now()))) return s.plan;
+    if (s && (s.source !== 'test' || Billing.testOk) && (!this.live() || s.source === 'play') && this.valid(s)) return s.plan;
     return 'free';
   },
   is(p) { return PLAN_RANK[this.current()] >= PLAN_RANK[p]; },
   label() {
     const p = this.current(), s = S.sub;
-    if (S.founder) return 'Founder · Pro for life';
+    if (this.founder()) return 'Founder · Pro for life';
     if (p === 'free') return 'Free';
     if (s && s.lifetime) return 'Pro · Lifetime';
     return `${PLAN_NAMES[p]} · ${s && s.period === 'annual' ? 'Annual' : 'Monthly'}`;
@@ -110,6 +133,7 @@ const Plan = {
         expires: e.expirationDate ? Date.parse(e.expirationDate) : 0, period: !e.expirationDate ? 'lifetime' : /annual|year/i.test(pid) ? 'annual' : 'monthly',
         willRenew: !!e.willRenew, trial: e.periodType === 'TRIAL', product: pid, source, checked: Date.now() };
     }
+    if (source === 'play') Billing.remember(e ? S.sub : null);
     if (sig() !== before) { save(); render(); }
   },
   /* The plan belongs to the person, not to one copy of their progress. When a copy replaces another (cloud sync,
@@ -118,9 +142,20 @@ const Plan = {
   carry(other) {
     if (!isObj(other)) return false;
     const before = JSON.stringify([S.founder, S.sub || null]);
-    if (other.founder === undefined ? other.onboarded : other.founder) S.founder = true;   // no field = saved before plans existed
+    if (other.founder === undefined ? other.onboarded && earlyUser(other) : other.founder) S.founder = true;   // no field = saved before plans existed
     if (isObj(other.sub) && (other.sub.checked || 0) > ((S.sub || {}).checked || 0)) S.sub = { ...other.sub };
     return JSON.stringify([S.founder, S.sub || null]) !== before;
+  },
+  /* A copy from outside just replaced S (S = migrate(copy)); before = what this device had.
+     Backup file: it brings no plan at all; the device keeps its own (an older backup never takes one away either).
+     Cloud copy: it may bring a newer RevenueCat answer (bought on the other phone), which carry() takes.
+     Either way the copy's Founder status counts only if the copy really started before plans existed (earlyUser). */
+  adopt(before, from) {
+    const copyFounder = !!S.founder && earlyUser(S);
+    if (from === 'backup') { S.founder = !!(before && before.founder) || copyFounder; S.sub = before && isObj(before.sub) ? { ...before.sub } : null; return; }
+    const sub = S.sub;
+    S.founder = copyFounder; S.sub = isObj(sub) && sub.source !== 'test' ? sub : null;
+    return this.carry(before);
   },
   /* Runs with the app's clock (tick). When the plan changes for any reason (bought, ended, refunded, synced from
      another device) the colors, music, reminders and every lock on screen follow at once. */
@@ -172,6 +207,21 @@ const Billing = {
     return (c.PluginHeaders || []).some(h => h.name === 'Purchases');
   },
   canBuy() { return this.test || (this.native() && this.ready); },
+  /* RevenueCat's answer in this session, and the copy kept on this device for when it's offline. The copy lives outside
+     the save (KEY), so a backup or a cloud copy can't bring one. Not kept if the phone's clock is behind the last answer. */
+  verified: null, KEY: 'ledger.planSeen',
+  remember(sub) {
+    this.verified = sub ? { plan: sub.plan, lifetime: !!sub.lifetime, expires: sub.expires || 0 } : { plan: 'free', lifetime: false, expires: 0 };
+    this.seen = { ...this.verified, at: Date.now() };
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.seen)); } catch (e) { }
+  },
+  seen: undefined,   // the stored copy, read once (can() asks for the plan many times per screen)
+  cached() {
+    if (this.seen === undefined) { try { this.seen = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { this.seen = null; } }
+    const c = this.seen, now = Date.now();
+    if (!isObj(c) || !(c.at > 0) || now < c.at - 10 * 60000 || now - c.at > Plan.CACHE_DAYS * 864e5) return null;
+    return c;
+  },
   async init() {
     if (!this.native()) return;
     try {
@@ -268,7 +318,7 @@ function paywallHTML() {
       : `<a class="btn ${primary ? 'primary' : 'soft'} wide mt-s" href="${APK_URL}" target="_blank" rel="noopener">${icon('download', 'sm')} Get it in the Android app</a>`)
     : `<button class="btn ${primary ? 'primary' : 'soft'} wide mt-s" data-act="buyPlan" data-id="${id}" ${Billing.busy ? 'aria-busy="true"' : ''}>${Billing.busy ? 'Opening Google Play…' : label}</button>`;
   const planCard = (plan, title, sub) => {
-    const id = `${plan}_${an ? 'annual' : 'monthly'}`, owned = cur === plan && !S.founder && !(S.sub && S.sub.lifetime), trial = Billing.trialDays(id);
+    const id = `${plan}_${an ? 'annual' : 'monthly'}`, owned = cur === plan && !Plan.founder() && !(S.sub && S.sub.lifetime), trial = Billing.trialDays(id);
     return `<section class="plan-card ${plan} ${plan === 'pro' ? 'best' : ''}">
       ${plan === 'pro' ? '<span class="plan-flag">Everything included</span>' : ''}
       <div class="row between center"><div><h3>${title}</h3><p class="tiny muted">${sub}</p></div>
@@ -290,7 +340,7 @@ function paywallHTML() {
       <p class="small muted">${f ? esc(f.desc) + '.' : 'Free trains you. Basic adds your daily system. Pro shows you what works.'}</p></div>
     <button class="pay-compare glass" data-act="showcase" data-f="${f && Showcase.has(payFeature) ? payFeature : ''}"><span class="pc-art">${['fuel', 'star', 'chart'].map(i => `<i>${icon(i, 'sm')}</i>`).join('')}</span>
       <span class="grow"><b>View full comparison</b><span>See every feature working before you choose</span></span>${icon('right', 'sm')}</button>
-    ${S.founder ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You're a <b>Founder</b>: Pro is yours for life, on us. Thank you for being here first.</span></div>` : ''}
+    ${Plan.founder() ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You're a <b>Founder</b>: Pro is yours for life, on us. Thank you for being here first.</span></div>` : ''}
     <div class="seg mt" role="tablist">${[['monthly', 'Monthly'], ['annual', 'Annual']].map(([v, l]) => `<button class="${payPeriod === v ? 'on' : ''}" data-act="payPeriod" data-v="${v}">${l}${v === 'annual' ? ' · save ~40%' : ''}</button>`).join('')}</div>
     ${[['basic', 'Basic', 'Habits, missions, nutrition, skills and palettes'], ['pro', 'Pro', 'See what works: analytics, coach and records']]
       .sort((x, y) => f && f.need === 'pro' ? (x[0] === 'pro' ? -1 : 1) : 0).map(c => planCard(...c)).join('')}
@@ -298,7 +348,7 @@ function paywallHTML() {
     <section class="plan-card lifetime">
       <div class="row between center"><div><h3>Lifetime</h3><p class="tiny muted">Everything in Pro, forever. Pay once.</p></div>
         <div class="plan-price"><b>${esc(Billing.price('lifetime'))}</b><span>once</span></div></div>
-      ${S.founder || (cur === 'pro' && S.sub.lifetime) ? `<p class="small mt-s plan-owned">${icon('check', 'xs')} You have it</p>` : buyBtn('lifetime', 'Buy Lifetime', false)}
+      ${Plan.founder() || (cur === 'pro' && S.sub && S.sub.lifetime) ? `<p class="small mt-s plan-owned">${icon('check', 'xs')} You have it</p>` : buyBtn('lifetime', 'Buy Lifetime', false)}
     </section>
     ${freeCard}
     <div class="row gap mt wrap center-row">
@@ -352,12 +402,20 @@ const Promo = {
   },
 };
 
+/* Once plans are on sale with a date for Founders: what the Founder has to do before it, shown on the plan card.
+   Nothing to say before that date is set, or once RevenueCat already has their lifetime Pro. */
+function founderAsk() {
+  const until = Plan.live() && BILLING_CONFIG.founderUntil && Date.parse(BILLING_CONFIG.founderUntil);
+  if (!until || (Billing.verified && Billing.verified.lifetime)) return '';
+  const day = new Date(until).toLocaleDateString(LOCALE, { month: 'long', day: 'numeric' });
+  return Cloud.user ? ` <b>It moves to your Google account by ${day}.</b>` : ` <b>Sign in with Google before ${day} so it stays yours.</b>`;
+}
 /* Me → Plan card */
 function planCardHTML() {
   const p = Plan.current(), s = S.sub, renew = s && s.expires && !s.lifetime ? new Date(s.expires).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   return `${cardHead('Your plan', `<span class="plan-tag ${p}">${p === 'free' ? '' : icon('crown', 'xs')} ${esc(PLAN_NAMES[p])}</span>`, 'crown')}
     <h2>${esc(Plan.label())}</h2>
-    <p class="small muted mt-s">${S.founder ? 'You were here before plans existed, so every Pro feature is yours for life.'
+    <p class="small muted mt-s">${Plan.founder() ? `You were here before plans existed, so every Pro feature is yours for life.${founderAsk()}`
       : p === 'free' ? 'Basic adds nutrition, daily missions, skills, routines and unlimited habits. Pro adds training analytics, the Coach and Records.'
       : s && s.lifetime ? 'Paid once. Every Pro feature, forever.'
       : `${s && s.trial ? 'Free trial · ' : ''}${s && s.willRenew === false ? 'Ends' : 'Renews'} ${renew}${s && s.source === 'test' ? ' · test purchase' : ''}`}</p>

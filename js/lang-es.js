@@ -3990,4 +3990,12 @@ Object.assign(LANG_ES, {
   "This week, readiness, your ladders and your records, together. Nothing was removed: Coach and Records moved here.": "Esta semana, tu estado, tus escaleras y tus récords, juntos. No se quitó nada: Coach y Récords se movieron aquí.",
   "A shorter Workouts": "Entrenos más corto",
   "Other workouts are folded, and Recent shows your last three sessions. \"See all\" opens the rest.": "Los otros entrenamientos quedan plegados y Recientes muestra tus últimas tres sesiones. \"Ver todo\" abre el resto.",
+  "Safer plans": "Planes más seguros",
+  "Behind the scenes: paid plans are now checked with Google Play, not with your save file.": "Por dentro: los planes de pago ahora se comprueban con Google Play, no con tu archivo guardado.",
+  "Checked by Google Play": "Comprobados por Google Play",
+  "Once plans are on sale, the app asks Google Play which plan you have every time it opens. A backup or a synced copy can no longer switch a plan on or off.": "Cuando los planes estén a la venta, la app le pregunta a Google Play qué plan tienes cada vez que se abre. Una copia de seguridad o una copia sincronizada ya no puede activar ni quitar un plan.",
+  "Founders stay Founders": "Los fundadores siguen siendo fundadores",
+  "If you were here before plans existed, Pro is still yours for life. Nothing changes for you today.": "Si estabas aquí antes de que existieran los planes, Pro sigue siendo tuyo para siempre. Hoy no cambia nada para ti.",
+  "It moves to your Google account by {}.": "Pasa a tu cuenta de Google antes del {}.",
+  "Sign in with Google before {} so it stays yours.": "Inicia sesión con Google antes del {} para que siga siendo tuyo.",
 });

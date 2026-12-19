@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.37.0';
+const VERSION = '1.37.1';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -1129,7 +1129,7 @@ const CHG = {
           const before = S;
           try { localStorage.setItem(PREV_KEY, JSON.stringify(S)); } catch (e) { }   // safety copy of what the backup replaces
           try { S = migrate(data); } catch (e) { S = before; ErrLog.add(e, 'import'); return toast('That file is not a Galeo backup'); }
-          Plan.carry(before);   // an older backup never takes a plan away
+          Plan.adopt(before, 'backup');   // a backup file never brings a plan, and an older one never takes one away
           applyTheme(); saveNow(); render(true); toast('Backup imported');
         }, false);
       } catch (e) { toast('That file is not a Galeo backup'); }
