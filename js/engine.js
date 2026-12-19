@@ -169,13 +169,26 @@ function buildWorkout(tpl) {
   return w;
 }
 
+/* ---------- Numbers too big to believe (v1.37.4) ----------
+   A best far above the last one (more than 1.5 × plus a margin) is almost always a typo, or someone typing 999 for the
+   record bonus. The set is asked about once when it's ticked (wildSet, ACT.setDone) and never earns the record bonus. */
+const wild = (best, now, slack) => best > 0 && now > best * 1.5 + slack;
+function wildSet(e, s) {
+  const ex = getEx(e.ex); if (!ex) return null;
+  const key = entryKey(e), prev = bestEver(key), v = +s.v || +s.t || 0, hold = ex.kind === 'hold';
+  if (prev && wild(prev.v, v, hold ? 30 : 10)) return { now: v, best: prev.v, unit: hold ? 's' : ' reps' };
+  const kg = +s.kg || 0, pk = bestLoad(key);
+  if (kg && pk && wild(pk, kg, 20)) return { now: kg, best: pk, unit: ' kg' };
+  return null;
+}
+
 /* ---------- Finishing a workout: PRs, XP, skill logs ---------- */
 function finalizeWorkout(w) {
   w.entries = w.entries.filter(e => doneSets(e).length);
   const secs = (Date.now() - w.start) / 1000, last = Math.max(0, ...w.entries.flatMap(e => e.sets.map(s => s.at || 0)));
   w.mins = Math.max(1, Math.round((last && secs - last > 1200 ? last + 120 : secs) / 60));   // left open for hours after the last set: that time isn't training
   w.prs = [];
-  const skillHits = [];
+  const skillHits = [], doubt = [];
   for (const e of w.entries) {
     const ex = getEx(e.ex); if (!ex) continue;
     const ds = doneSets(e), top = Math.max(...ds.map(s => s.v)), topKg = Math.max(0, ...ds.map(s => s.kg || 0));
@@ -183,11 +196,14 @@ function finalizeWorkout(w) {
     if (ex.gym && ex.kind !== 'hold') {        // gym: heaviest weight, else best estimated 1-rep max
       const hist = sessionsOf(key, w.id), prevE1 = Math.max(0, ...hist.flatMap(h => h.sets.map(s => e1rm(s.kg || 0, s.v))));
       const best = ds.reduce((b, s) => e1rm(s.kg || 0, s.v) > e1rm(b.kg || 0, b.v) ? s : b, ds[0]), e1 = e1rm(best.kg || 0, best.v);
+      if (hist.length && wild(prevKg, topKg, 20)) { doubt.push(entryName(e)); continue; }
       if (hist.length && topKg > prevKg) w.prs.push({ ex: e.ex, key, name: entryName(e), v: topKg, reps: Math.max(...ds.filter(s => (s.kg || 0) === topKg).map(s => s.v)), kind: 'kg' });
+      else if (hist.length && wild(prevE1, e1, 20)) doubt.push(entryName(e));
       else if (hist.length && e1 > prevE1 * 1.001) w.prs.push({ ex: e.ex, key, name: entryName(e), v: Math.round(e1 * 2) / 2, set: `${best.kg}×${best.v}`, kind: 'e1rm' });
       continue;
     }
-    if (prev && top > prev.v) w.prs.push({ ex: e.ex, key, name: entryName(e), v: top, kind: ex.kind });
+    if ((prev && wild(prev.v, top, ex.kind === 'hold' ? 30 : 10)) || (prevKg && wild(prevKg, topKg, 20))) doubt.push(entryName(e));
+    else if (prev && top > prev.v) w.prs.push({ ex: e.ex, key, name: entryName(e), v: top, kind: ex.kind });
     else if (prev && topKg > prevKg && topKg > 0) w.prs.push({ ex: e.ex, key, name: entryName(e), v: topKg, kind: 'kg' });
     if (ex.skill) {
       S.skillLog.push({ date: w.date, skill: ex.skill, step: ex.skillStep, value: top });
@@ -196,10 +212,17 @@ function finalizeWorkout(w) {
     }
   }
   const sets = sum(w.entries.map(e => doneSets(e).length));
-  w.xp = Math.min(220, 50 + sets * 3 + w.prs.length * 25);
+  /* XP (v1.37.4). Before, every finished workout paid up to 220, as many times a day as someone tapped Finish.
+     - The day: full XP for the first workout, half for the second, none after (the log still keeps them all).
+     - Ticked all at once (4+ sets inside a minute): the 50 for showing up, not the sets or records. Logging live earns it. */
+  const ats = w.entries.flatMap(e => doneSets(e).map(s => s.at)).filter(a => a != null);
+  const rushed = sets >= 4 && ats.length >= 4 && Math.max(...ats) - Math.min(...ats) < 60;
+  const before = S.workouts.filter(x => x.date === w.date && x.id !== w.id).length, share = before === 0 ? 1 : before === 1 ? .5 : 0;
+  w.xp = Math.round((rushed ? 50 : Math.min(220, 50 + sets * 3 + w.prs.length * 25)) * share);
+  const note = share === 0 ? 'more' : rushed ? 'rushed' : share < 1 ? 'second' : '';
   delete w.start; delete w.go; delete w.aim;
   for (const e of w.entries) { delete e.rec; delete e.why; }   // only for the screen: they can be worked out again
-  return { sets, skillHits };
+  return { sets, skillHits, note, doubt };
 }
 function workoutVolume(w) {
   let reps = 0, secs = 0, kg = 0;

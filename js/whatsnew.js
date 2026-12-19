@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.37.4', date: '2026-12-19',
+    title: 'Fair XP for workouts',
+    intro: 'XP rewards training, not tapping Finish.',
+    items: [
+      ['improved', 'One workout a day earns full XP', 'The second workout of the day earns half, and more after that are logged without XP. Rest is part of getting stronger.'],
+      ['improved', 'Tick sets as you go', 'Sets ticked all at once earn the base XP only. Ticking each set as you finish it also teaches Galeo your real rests.'],
+      ['fixed', 'Records you can trust', 'A number far above your best asks once before it is saved, and never earns the record bonus.'],
+    ],
+  },
+  {
     v: '1.37.3', date: '2026-12-19',
     title: 'XP that follows the real date',
     intro: 'Changing your phone\'s date no longer earns XP.',

@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.37.3';
+const VERSION = '1.37.4';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -954,6 +954,10 @@ const ACT = {
   setInc: d => { const s = S.active.entries[d.e].sets[d.s]; s.v = Math.max(0, (+s.v || 0) + +d.d); save(); render(); },
   setDone: d => {
     const e = S.active.entries[d.e], s = e.sets[d.s];
+    if (!s.done && !d.sure) {   // a number far above the best: one question before it's saved (wildSet, engine.js)
+      const x = wildSet(e, s);
+      if (x) return askConfirm(`${x.now}${x.unit}?`, `Your best here is ${x.best}${x.unit}. Check the number: a typo would become your record.`, `Yes, ${x.now}${x.unit}`, () => ACT.setDone({ ...d, sure: 1 }), false);
+    }
     const sec = checkSet(S.active, e, s);
     if (s.done) { SFX.play('set'); fx(`[data-sid="${d.e}-${d.s}"]`, 'pop'); } else SFX.play('toggleOff');
     save(); render(); haptic(15);
@@ -983,7 +987,7 @@ const ACT = {
     const any = S.active.entries.some(e => doneSets(e).length);
     if (!any) return askConfirm('No sets completed', 'Tap ✓ on each set you finish. Discard this session?', 'Discard', () => { S.active = null; save(); render(); });
     const w = S.active, worn = helmIndex(levelInfo().lvl); S.active = null; rest = null;   // the helmet they trained in: a new one is shown after this
-    const { sets, skillHits } = finalizeWorkout(w);
+    const { sets, skillHits, note, doubt } = finalizeWorkout(w);
     S.workouts.push(w);
     addXP(`workout:${w.id}`, w.xp, `${w.name} complete`);
     refresh(false);
@@ -998,6 +1002,8 @@ const ACT = {
       <div class="win-num" data-count="${big}" data-ck="win">${fmtN(big)}</div><p class="muted">${vol.kg ? 'kg lifted' : vol.reps ? 'reps' : 'seconds held'}</p>
       <h2 class="win-say">${winSay(w, vol)}</h2>
       <p class="win-meta"><span>${w.mins} min</span><span>${sets} sets</span>${rested ? `<span>Rest ${restTxt(Math.round(rested / 5) * 5)}</span>` : ''}<span class="gold">+${w.xp} XP</span></p>
+      ${note ? `<p class="tiny muted mt-s">${{ more: 'Two workouts already today: this one is in your log, without XP. Rest is part of training.', second: 'Second workout today: half XP.', rushed: 'Sets ticked all at once earn the base XP only. Tick each set as you finish it.' }[note]}</p>` : ''}
+      ${doubt.length ? `<p class="tiny muted mt-s">No record bonus for ${esc(doubt.join(', '))}: far above your best. If it was a typo, delete the session in History.</p>` : ''}
       <p class="muted small mt-s">${esc(nextSession())}</p>
       ${w.prs.length ? `<h4 class="mt">${icon('trophy', 'sm gold')} Personal records</h4><ul class="pr-list">${w.prs.map(p => `<li>${esc(p.name || getEx(p.ex).name)} <b>${esc(prText(p))}</b></li>`).join('')}</ul>` : ''}
       ${next.length ? `<h4 class="mt">${icon('target', 'sm')} Next time</h4><ul class="pr-list next-up">${next.map(x => `<li><span>${esc(entryName(x.e))}</span><b>${esc(recShort(x.r, getEx(x.e.ex)))}</b></li>`).join('')}</ul>` : ''}
