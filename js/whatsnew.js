@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.42.0', date: '2026-12-19',
+    title: 'Caleb, for beginners',
+    intro: 'Caleb now answers the first questions people ask.',
+    items: [
+      ['improved', 'Short on time', 'Tell Caleb "I only have 15 minutes" and he picks the first exercises of today\'s workout that fit, with the warm-up counted.'],
+      ['improved', 'No equipment', 'No bar or training at home? Caleb shows where to say so and gives moves you can do anywhere.'],
+      ['new', 'Words explained', 'Ask what RIR, RPE, a set, a superset, a deload or a negative means, in English or Spanish.'],
+    ],
+  },
+  {
     v: '1.41.0', date: '2026-12-19',
     title: 'A warmer welcome',
     intro: 'New here? Galeo now starts with your first helmet.',

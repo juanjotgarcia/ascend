@@ -378,6 +378,21 @@ function lineHTML(l, cls = '') {
 
 /* ---------- Coach Caleb (offline assistant) ----------
    Named after Caleb, still strong at 85 (Joshua 14:11). Reads your data and answers. */
+/* The words beginners ask about. Matched with accents off, in English and Spanish. */
+const COACH_TERMS = [
+  { re: /\brir\b/, name: 'RIR (reps in reserve)', say: 'how many more reps you could have done when you stopped. 2 RIR means two more were left in the tank. Most sets should end at 1–3 RIR.' },
+  { re: /\brpe\b/, name: 'RPE', say: 'how hard a set felt, from 1 to 10. RPE 8 is about 2 reps in reserve. Galeo asks "How did it feel?" instead.' },
+  { re: /\bamrap\b/, name: 'AMRAP', say: 'as many reps as possible, with good form. Galeo uses it only for a max test, never as every set.' },
+  { re: /\b(1rm|one rep max|1 rep max|repeticion maxima|rm)\b/, name: '1-rep max', say: 'the most weight you could lift once. Galeo estimates it from your normal sets, so you never have to test it.' },
+  { re: /\b(progressive overload|overload|sobrecarga)\b/, name: 'Progressive overload', say: 'doing a little more over time: a rep, a set or a small weight step. It is how muscles keep growing, and what Galeo plans for you.' },
+  { re: /\b(deload|descarga)\b/, name: 'Deload', say: 'a lighter week, about 10% less weight and one set fewer, so your body recovers and the next weeks go up again.' },
+  { re: /\b(superset|superserie)\b/, name: 'Superset', say: 'two exercises done back to back with the rest after both. It saves time; pair moves that use different muscles.' },
+  { re: /\b(negative|negatives|negativas?|eccentric|excentric[oa])\b/, name: 'Negative', say: 'only the lowering part of a move, done slowly (3–5 seconds). Negative pull-ups build the strength for your first full one.' },
+  { re: /\b(pr|personal record|personal best|record personal)\b/, name: 'PR (personal record)', say: 'your best ever on an exercise: more reps, more weight or a longer hold. Galeo marks each one on the win screen.' },
+  { re: /\b(rep|reps|repetition|repetitions|repeticion|repeticiones)\b/, name: 'Rep', say: 'one full movement, like one push-up from top to bottom and back. A set is a group of reps in a row.' },
+  { re: /\b(set|sets|serie|series)\b/, name: 'Set', say: 'a group of reps done in a row, then a rest. "3 × 8" means 3 sets of 8 reps.' },
+  { re: /\b(rest time|descanso entre series|how long.*rest|cuanto descans)/, name: 'Rest between sets', say: 'about 1–2 minutes for most moves, 2–3 for heavy ones. Galeo starts the timer when you tick a set and learns how long you really need.' },
+];
 function coachReply(input) {
   const raw = input.trim(), t = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // accents off, so Spanish "tomé" matches "tome"
   const has = (...w) => w.some(x => x instanceof RegExp ? x.test(t) : t.includes(x));
@@ -415,6 +430,29 @@ function coachReply(input) {
 
   if (has('help', 'what can you', 'commands', 'ayuda', 'que puedes', 'comandos')) return { text: `I'm **Caleb**, your coach. I read your logs and help you climb. Try:\n• “What should I train today?”\n• “What should I focus on?” — weak spots & stalls\n• “Am I recovered?”\n• “How's my progress?”\n• “I weigh 61.5 kg” — I'll log it\n${nut ? '• “I drank 2 glasses” — I\'ll log it\n' : ''}• “How much protein do I need?”\n• “I'm stuck on pull-ups”\n• “I'm sore / tired”\n• ${faith ? '“Give me a verse”' : '“Motivate me”'}`, chips: ['Today\'s workout', 'My progress', vchip] };
 
+  /* ---------- What beginners ask first (audit M7, v1.42.0) ---------- */
+  // Words: "what is RIR?", "qué significa RPE", or the word alone
+  const term = COACH_TERMS.find(x => x.re.test(t));
+  if (term && (has('what is', 'what\'s', 'whats', 'what are', 'what does', 'mean', 'que es', 'que son', 'que significa', 'significa', 'define', 'explain', 'explica') || t.replace(/[^a-z0-9 ]/g, '').trim().split(' ').length <= 2))
+    return { text: `**${term.name}**\n${term.say[0].toUpperCase() + term.say.slice(1)}`, chips: ['Today\'s workout', 'What is RIR?', 'Help'] };
+
+  // Short on time: "I only have 15 minutes", "tengo 20 min"
+  const mins = t.match(/(\d{1,3})\s*(?:min|minutes?|minutos?|mins)\b/);
+  if ((mins && has('only', 'have', 'got', 'solo', 'tengo', 'quick', 'rapido', 'time', 'tiempo')) || has('short on time', 'little time', 'no time', 'busy', 'poco tiempo', 'sin tiempo', 'apurad', 'ocupad')) {
+    if (S.active) return { text: `You've got **${S.active.name}** going. Short on time? Finish the exercise you're on and tap Finish: a short session still counts.`, chips: ['Motivate me'] };
+    const have = mins ? Math.max(5, +mins[1]) : 15, w = buildWorkout(nextTemplate()), full = workoutMinutes(w);
+    const exMin = e => { const ex = getEx(e.ex); return e.sets.reduce((a, st) => a + setSecs(ex, st.t || 8) + restOf(e), 0) / 60; };
+    const pick = []; let used = 3;   // a 3-minute warm-up first
+    for (const e of w.entries) { const m = exMin(e); if (used + m > have && pick.length) break; pick.push(e); used += m; }
+    if (full <= have) return { text: `**${w.name}** takes about ${full} min, so it fits. Go straight to the first set after a short warm-up.`, chips: ['Today\'s workout'] };
+    const lines = pick.map(e => { const ex = getEx(e.ex); return `• **${entryName(e)}** ${setsTxt(e.sets.map(st => st.t))}${unitOf(ex)}${e.sets[0].kg ? ` @ ${kgLabel(ex, e.sets[0].kg)}` : ''}`; }).join('\n');
+    return { text: `With ${have} minutes, do the first ${pick.length === 1 ? 'exercise' : `${pick.length} exercises`} of **${w.name}**:\n${lines}\nThat's about ${Math.round(used)} min with the warm-up. A short session still counts, and the rest waits for next time.`, chips: ['Today\'s workout', 'Motivate me'] };
+  }
+
+  // No equipment, or no bar
+  if (has('no equipment', 'without equipment', 'no bar', 'no pull-up bar', 'no pullup bar', 'at home', 'home workout', 'no gym', 'sin equipo', 'sin barra', 'en casa', 'sin gimnasio', 'no tengo barra'))
+    return { text: `No problem, ${name}. Open **Train → the gear button** and choose what you have: with no bar, Galeo swaps pull-ups and dips for moves you can do anywhere.\n• **Pull:** rows under a sturdy table, towel rows on a door\n• **Push:** push-ups, from the knees or the wall at first\n• **Legs:** squats, lunges, glute bridges\nA backpack with books is your first weight.`, chips: ['Today\'s workout', 'What is a set?'] };
+
   if (has('pain', 'injur', 'hurt', 'sharp', 'tendon', 'elbow', 'wrist', 'shoulder pain', /\bdolor\b/, 'duele', 'lesion', 'codo', 'muneca'))
     return { text: `Listen to your body, ${name}. **Sharp or joint pain is a stop sign** — muscle burn is fine, joint pain is not.\n• Skip the movement that hurts; train what doesn't.\n• Elbows/wrists: warm up longer, reduce volume for 1–2 weeks, avoid the end range that hurts.\n• If pain is sharp, swelling, or lasts more than a week, please see a doctor or physiotherapist.${vtag(VERSES[18])}`, chips: ['Plan a light day', 'Motivate me'] };
 
@@ -430,7 +468,7 @@ function coachReply(input) {
     const R = coachReport(), rec = R.insights.filter(i => ['deload', 'deload-on', 'rest', 'spike', 'drop'].includes(i.id) || i.id.startsWith('b2b'));
     return { text: rec.length ? rec.map(i => `**${i.title}** — ${i.body}`).join('\n\n') : `Recovery looks fine: ${R.last7} session${R.last7 === 1 ? '' : 's'} in 7 days${R.acwr !== null ? `, load ${Math.round(R.acwr * 10) / 10}× your recent average` : ''}, ${R.consec ? `${R.consec} training day${R.consec === 1 ? '' : 's'} in a row` : 'and you rested yesterday'}. Keep sleeping 7–9 h and eating your protein.`, chips: ['What should I focus on?', 'Today\'s workout'] };
   }
-  if (has('weak', 'undertrain', 'under-train', 'muscle group', 'volume', 'imbalance', 'balance', 'focus on', 'prioriti', 'analy', 'stagnat', 'debil', 'desequilibr', 'equilibr', 'enfoc', 'priori', 'analiz', 'volumen', 'grupo muscular')) {
+  if (has('weak', 'undertrain', 'under-train', 'muscle group', 'sets per', 'series por', 'volume', 'imbalance', 'balance', 'focus on', 'prioriti', 'analy', 'stagnat', 'debil', 'desequilibr', 'equilibr', 'enfoc', 'priori', 'analiz', 'volumen', 'grupo muscular')) {
     const R = coachReport(), f = R.insights.filter(i => i.kind === 'warn' || i.kind === 'alert').slice(0, 3), good = R.insights.find(i => i.id === 'progress');
     const low = R.groups.filter(x => x.g !== 'forearms' && x.sets < x.lo * .75).map(x => `${GROUPS[x.g].name} ${x.sets}/${x.lo}`);
     return { text: `${f.length ? `Here's what I'd prioritize:\n${f.map(i => `• **${i.title}** — ${i.body}`).join('\n')}` : 'Nothing is flagged right now — your training is balanced.'}${low.length ? `\n\nSets this week below target: ${low.join(' · ')}.` : ''}${good ? `\n\n📈 ${good.body}` : ''}\n\n${can('coach') ? 'Open **Train → Coach** for every number behind this.' : `Every number behind this is in **Train → Coach**, in the ${PLAN_NAMES[FEATURES.coach.need]} plan.`}`, chips: ['Today\'s workout', 'Am I recovered?'] };
