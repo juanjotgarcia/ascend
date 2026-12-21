@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.42.0';
+const VERSION = '1.44.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -43,7 +43,8 @@ function showLevelUp(lvl) {
     ${newHelm ? `${placePic(hi, Helm.stage(hi, 'new', h.name))}<h2>${esc(newRank ? r.title : h.name)}</h2><p class="gold small" style="margin:-8px 0 12px">${newRank ? `${esc(h.name)} · ` : ''}Level ${lvl}</p>`
       : `<div class="lu-num">${lvl}</div><h2>${esc(titleFor(lvl))}</h2>`}
     ${lineHTML(v)}
-    <button class="btn primary wide mt" data-act="closeSheet">Keep climbing</button></div>`, { cls: 'center' });
+    <button class="btn primary wide mt" data-act="closeSheet">Keep climbing</button>
+    ${newHelm ? `<button class="btn soft wide mt-s" data-act="wearNew" data-v="${hi}">Wear its theme</button>` : ''}</div>`, { cls: 'center' });
   Helm.sync(); burst(innerWidth / 2, innerHeight / 2, 40); SFX.play('levelUp'); haptic([30, 40, 60]);
 }
 
@@ -260,7 +261,9 @@ function appearanceHTML() {
   const slider = (title, id, text, value, max, input) => `<div class="slider-row${open ? '' : ' off'}" ${open ? '' : 'data-act="openPlans" data-f="colors"'}><label><span>${title} ${lockTag('colors')}</span><span id="${id}">${text}</span></label>
       <input type="range" min="0" max="${max}" value="${value}" ${open ? `data-input="${input}"` : 'disabled'} aria-label="${title}"></div>`;
   const glow = Math.round((t.glow ?? .55) * 100), blur = t.blur ?? 26;
-  return `${can('themes') ? '' : `<p class="tiny muted pal-note">${THEMES.midnight.name} is free. ${planTag('themes')} opens the rest.</p>`}<div class="pals wrap">${paletteCards()}</div>
+  return `${helmThemesHTML()}
+    <h4 class="mt">${icon('palette', 'sm')} Palettes</h4>
+    ${can('themes') ? '' : `<p class="tiny muted pal-note">${THEMES.midnight.name} is free. ${planTag('themes')} opens the rest.</p>`}<div class="pals wrap">${paletteCards()}</div>
     ${hueRow()}
     ${slider('Background glow', 'glowVal', `${glow}%`, glow, 100, 'themeGlow')}
     ${slider('Glass blur', 'blurVal', `${blur}px`, blur, 50, 'themeBlur')}
@@ -586,7 +589,7 @@ function viewMe() {
 let settingsSec = null;
 const SETTINGS_SECS = [
   { id: 'notifications', title: 'Notifications', icon: 'bell', c: 'var(--danger)', sub: () => S.settings.notif.enabled ? 'On' : 'Off' },
-  { id: 'appearance', title: 'Appearance & music colors', icon: 'palette', c: 'var(--accent)', sub: () => THEMES[themeNow().preset].name },
+  { id: 'appearance', title: 'Appearance & music colors', icon: 'palette', c: 'var(--accent)', sub: () => { const t = themeNow(); return t.helm != null ? HELMETS[t.helm].name : THEMES[t.preset].name; } },
   { id: 'widgets', title: 'Widgets', icon: 'home', c: 'var(--success)', app: true, plan: 'widgets', sub: () => 'Habits, training and helmet on your home screen' },
   { id: 'language', title: 'Language', icon: 'globe', c: 'var(--accent-hi)', sub: () => langName(I18N.pref) },
   { id: 'insights', title: 'Reviews & insights', icon: 'chart', c: 'var(--xp)', plan: 'analytics', sub: () => !can('analytics') ? 'Scores, charts and reviews' : revSet().auto ? `Weekly review on ${insDayName(revSet().day)}` : 'Reviews wait on Today' },
@@ -603,7 +606,7 @@ function settingsSection(id) {
     case 'insights': return planView('analytics', () => card(insSettingsHTML()));
     case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Galeo's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
       <div class="choice-list mt">${LANGS.map(([v, l]) => `<button class="choice glass-btn ${I18N.pref === v ? 'on' : ''}" data-act="setLang" data-v="${v}"><b>${l}</b>${v === 'auto' ? `<span class="small muted">Follows your phone · ${langName(I18N.sys)}</span>` : ''}</button>`).join('')}</div>`);
-    case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Choose a palette, then tune any color — accent, glows, XP, streak flames, water, food${faithOn() ? ', faith' : ''}.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
+    case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Wear a helmet's theme or choose a palette, then tune any color — accent, glows, XP, streak flames, water, food${faithOn() ? ', faith' : ''}.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
     case 'general': return card(`${cardHead('Settings', '', 'settings')}
       <button class="btn soft wide" data-act="trainSetup">${icon('dumbbell', 'sm')} Training setup — discipline, goal, level, days, equipment</button>
       <div class="form-grid mt">
@@ -904,8 +907,8 @@ const ACT = {
   /* Habits */
   /* Appearance */
   appearance: () => openSheet(`<div class="row between center"><h3 class="sheet-title">Appearance & music colors</h3><button class="round-btn glass" data-act="closeSheet" aria-label="Close">${icon('x')}</button></div>
-    <p class="small muted">Pick a palette, then fine-tune any color. Changes apply instantly.</p><div class="mt" id="appearanceBody">${appearanceHTML()}</div>`, { cls: 'tall' }),
-  themePreset: d => { if (!THEMES[d.v] || (!FREE_THEMES.includes(d.v) && !requirePlan('themes'))) return; S.settings.theme.preset = d.v; if (can('colors')) S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
+    <p class="small muted">Wear a helmet's theme or pick a palette. Changes apply instantly.</p><div class="mt" id="appearanceBody">${appearanceHTML()}</div>`, { cls: 'tall' }),
+  themePreset: d => { if (!THEMES[d.v] || (!FREE_THEMES.includes(d.v) && !requirePlan('themes'))) return; S.settings.theme.preset = d.v; S.settings.theme.helm = null; if (can('colors')) S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); haptic(); },
   themeReset: () => { S.settings.theme.colors = {}; applyTheme(); save(); render(); rerenderAppearance(); },
   start: d => startWorkout(d.tpl),
   startSkill: d => startWorkout('skill', d.skill),
@@ -1116,7 +1119,7 @@ const ACT = {
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 };
 
-Object.assign(ACT, HABIT_ACT, HZ_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, WIDGET_ACT, INSIGHTS_ACT, SHOWCASE_ACT, { manageHabits: () => go('habits') });
+Object.assign(ACT, HABIT_ACT, HZ_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, WIDGET_ACT, INSIGHTS_ACT, SHOWCASE_ACT, HELM_THEME_ACT, { manageHabits: () => go('habits') });
 guardActions(ACT, PLAN_GATES.act);   // paid actions check the plan first (plans.js)
 
 function addFoodItem(f, qty) {

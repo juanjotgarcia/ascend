@@ -8,7 +8,7 @@ const lookButton = () => '<button class="look-btn" data-act="appearance" aria-la
 
 /* One card: a small piece of the app in those colors (its light at the top and four strips of paint) */
 function paletteCards() {
-  const t = themeNow(), custom = Object.keys(t.colors || {}).length > 0;
+  const t = themeNow(), custom = t.helm != null || Object.keys(t.colors || {}).length > 0;
   return Object.entries(THEMES).map(([id, T]) => {
     const c = T.colors, on = t.preset === id && !custom, free = FREE_THEMES.includes(id) || can('themes');
     return `<button class="pal ${on ? 'on' : ''}" data-act="themePreset" data-v="${id}" data-key="pal-${id}" aria-pressed="${on}">

@@ -71,7 +71,8 @@ let svgIdPrefix = '';
    wears its standard look, and what the person had chosen stays saved for when the plan is back. */
 function themeNow() {
   const t = S.settings.theme || THEME_DEFAULTS, preset = can('themes') || FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset;
-  return can('colors') ? { ...t, preset } : { ...THEME_DEFAULTS, preset };
+  const helm = helmThemeWorn(t);   // earned by level, on every plan
+  return can('colors') ? { ...t, preset, helm } : { ...THEME_DEFAULTS, preset, helm };
 }
 /* album: false leaves out the colors taken from the song that is playing */
 function themeColors(album = true) {
@@ -79,7 +80,7 @@ function themeColors(album = true) {
   const music = album && typeof Music !== 'undefined' && Music.overlay && Music.on() ? Music.overlay : {};
   // Album colors repaint the live workout bar too, except a color the person picked themselves
   const m = { ...music }; for (const k of ['workout', 'rest']) if (t.colors && t.colors[k]) delete m[k];
-  const mine = { ...THEMES.midnight.colors, ...(THEMES[t.preset] || {}).colors, ...(t.colors || {}) };
+  const mine = { ...THEMES.midnight.colors, ...(t.helm != null ? helmThemeColors(t.helm) : (THEMES[t.preset] || {}).colors), ...(t.colors || {}) };
   return { ...mine, theme: mine.accent, ...m };
 }
 function hexToRgb(h) { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -99,6 +100,7 @@ function applyTheme({ fade = false } = {}) {
   root.setProperty('--blur-px', `${t.blur ?? 26}px`);
   // Browser tab / desktop icon follows the logo colors
   const fav = document.querySelector('link[rel=icon]');
+  HelmFx.wear(t.helm);   // the particles around the helmet
   if (typeof Helm !== 'undefined') Helm.theme(c.accent);   // plumes, ribbons and cords
   if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(logoSVG({ mark: c.logo, bg: c.logoBg, size: 32, xmlns: true }));
 }

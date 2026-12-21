@@ -52,7 +52,7 @@ const Helm = (() => {
 
   /* ---------- The one that moves ---------- */
   let canvas = null, R = null, host = null, dead = false, waiting = false, lost = false, seen = false, io = null, ro = null;
-  let at = 0, clock = FIRST, raf = 0, last = 0, lastFire = 0, touched = 0, yaw = 0, spin = 0, drag = null, react = -9, born = -9, size = [0, 0], acc = linear(BLUE), accTo = acc;
+  let css = [0, 0], at = 0, clock = FIRST, raf = 0, last = 0, lastFire = 0, touched = 0, yaw = 0, spin = 0, drag = null, react = -9, born = -9, size = [0, 0], acc = linear(BLUE), accTo = acc;
   const held = new WeakSet();   // the places that already listen to the finger
   let slow = 0, gaps = [], best = 99, calmSig = '';
   const mode = () => { try { return localStorage.getItem('ledger.helm') || 'live'; } catch (e) { return 'live'; } };   // per device, like the graphics setting
@@ -78,7 +78,7 @@ const Helm = (() => {
     calmSig = ''; wake();
   }
   function resize(w, h) {
-    if (!w || !h) return;
+    if (!w || !h) return; css = [w, h];
     const k = min(devicePixelRatio || 1, [3, 2, 1.5, 1.25][level()], Math.sqrt(1.3e6 / (w * h))); size = [Math.round(w * k), Math.round(h * k)]; calmSig = '';
     if (R && host && host.classList.contains('live')) frame(0); wake();
   }
@@ -135,6 +135,7 @@ const Helm = (() => {
     const r = min(1, (clock - react) / 1.1), g = min(1, max(0, (clock - born) / .95));
     draw(R, at, clock, { w: size[0], h: size[1], acc, yaw: yaw + (r < 1 ? TAU * ease(r) : 0), hop: r < 1 ? .045 * sin(r * Math.PI) : 0, grow: born < 0 ? 1 : max(.02, g) });
     if (!host.classList.contains('live')) { canvas.classList.add('on'); host.classList.add('live'); }
+    if (calm()) HelmFx.clear(); else if (dt) HelmFx.paint(host, clock, dt, css);   // the theme's particles (helmthemes.js) live and stop with the helmet
   }
   /* Reduce motion, or "Still picture": one sharp frame, drawn again only when something changes */
   function picture() {

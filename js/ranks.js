@@ -53,8 +53,8 @@ const rankIndex = lvl => lastReached(RANKS, lvl), helmIndex = lvl => lastReached
 /* ---------- The level card: Today and the top of the path ----------
    The helmet (tap it or turn it), and under it who you are and how far the next level is. */
 function levelPlate(li) {
-  const day = xpOnDay(today());
-  return `<span class="lvl-name"><b>${esc(li.title)}</b><span>Level ${li.lvl}</span></span>
+  const day = xpOnDay(today()), worn = helmThemeWorn();
+  return `<span class="lvl-name"><b>${worn != null ? helmMark(worn) : ''}${esc(li.title)}</b><span>Level ${li.lvl}</span></span>
       <span class="lvl-bar"><i style="transform:translateX(${(Math.min(1, li.pct) * 100 - 100).toFixed(2)}%)"></i></span>
       <span class="lvl-sub"><span>${fmtN(li.need - li.into)} XP to level ${li.lvl + 1}</span>${day ? `<span class="gold">+<span data-count="${day}" data-ck="xpday">${fmtN(day)}</span> <span>today</span></span>` : ''}</span>`;
 }
@@ -62,7 +62,7 @@ function fireButton() {
   const st = streak(); return st ? `<button class="lvl-fire" data-act="fireInfo" aria-label="${st}-day streak">${Fire.html(st)}<b data-count="${st}" data-ck="streak">${st}</b></button>` : '';
 }
 function levelCard() {
-  const li = levelInfo(), h = helmIndex(li.lvl);
+  const li = levelInfo(), h = helmThemeWorn() ?? helmIndex(li.lvl);   // a helmet theme puts its own helmet on Today
   return `<section class="level" data-key="level">
     ${Helm.stage(h, 'today', HELMETS[h].name)}
     <button class="lvl" data-go="path" aria-label="Level ${li.lvl}, view path">${levelPlate(li)}</button>

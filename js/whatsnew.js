@@ -10,6 +10,16 @@
 
 const RELEASES = [
   {
+    v: '1.44.0', date: '2026-12-21',
+    title: 'Every helmet has its world',
+    intro: 'Wear the theme of any helmet you have earned.',
+    items: [
+      ['new', 'A theme for every helmet', 'Each helmet you have earned has its own colors, its own particles and a small mark: petals for the Samurai, green leaves for the Scout cap, embers for the Dragon. Settings → Appearance.'],
+      ['new', 'Free, and earned by training', 'Helmet themes are on every plan. The ones ahead show the level that unlocks them.'],
+      ['new', 'Try it when you earn it', 'A new helmet shows its world on the level-up screen, with a button to wear it. Your look never changes by itself.'],
+    ],
+  },
+  {
     v: '1.42.0', date: '2026-12-19',
     title: 'Caleb, for beginners',
     intro: 'Caleb now answers the first questions people ask.',

@@ -1897,3 +1897,12 @@ details.ia-more[open] > summary .ic { transform: rotate(180deg); }
 .z-how-list { display: grid; gap: 12px; margin-top: 16px; font-size: var(--fs-3); color: var(--text-2); }
 .z-how-list b { color: var(--text); }
 .z-lines p { animation: z-rise .45s var(--z-ease) both; animation-delay: calc(var(--i) * 260ms); }
+/* Helmet themes (js/helmthemes.js): the particles over the helmet, the mark beside the rank, the grid in Appearance */
+.helm-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lvl-mark { width: 16px; height: 16px; margin-right: 8px; color: var(--accent); vertical-align: -1px; }
+.hth { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.hth-c { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r-s); background: var(--g, var(--fill)); border: 2px solid transparent; overflow: hidden; }
+.hth-c .helm-img { width: 82%; height: auto; }
+.hth-c.on { border-color: var(--c); }
+.hth-c.lock .helm-img { opacity: .25; }
+.hth-c.lock i { position: absolute; bottom: 4px; font-size: var(--fs-1); font-style: normal; font-weight: 600; color: var(--text-2); }
