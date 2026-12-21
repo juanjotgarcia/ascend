@@ -350,7 +350,7 @@ const THEMES = {
   dune:     { name: 'Dune',     colors: { accent: '#e6b27a', accent2: '#c8694a', glow1: '#6b4424', glow2: '#2d1a10', xp: '#ffe1a3', streak: '#ff8a4c', success: '#8fcf7a', water: '#8ccbe0', kcal: '#ffb66b', protein: '#ec7a6c', faith: '#d9c2a0', danger: '#ff453a', logo: '#f0cda0', logoBg: '#000000' } },
   mono:     { name: 'Graphite', colors: { accent: '#f2f2f7', accent2: '#8e8e93', glow1: '#3a3a3f', glow2: '#1a1a1c', xp: '#e5e5ea', streak: '#ff9f0a', success: '#30d158', water: '#c7c7cc', kcal: '#aeaeb2', protein: '#8e8e93', faith: '#d1d1d6', danger: '#ff453a', logo: '#ffffff', logoBg: '#000000' } },
 };
-const THEME_DEFAULTS = { preset: 'midnight', colors: {}, glow: 0.55, blur: 26, helm: null };   // helm: the helmet theme worn (helmthemes.js)
+const THEME_DEFAULTS = { preset: 'midnight', colors: {}, glow: 0.55, blur: 26, helm: null };   // helm: true = the colors of your helmet (helmthemes.js)
 /* Live workout bar (v1.15.1–1.15.2): green while training, the palette's blend color while resting */
 for (const t of Object.values(THEMES)) { if (!t.colors.workout) t.colors.workout = t.colors.success; if (!t.colors.rest) t.colors.rest = t.colors.accent2; }
 

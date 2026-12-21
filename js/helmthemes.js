@@ -1,13 +1,14 @@
-/* GALEO — helmet themes (v1.43.0). Every helmet earned on the Path to King brings its own theme: its colors, its own
-   particles around the helmet and one small mark beside the rank on Today. Free on every plan: they are earned by
-   training, never bought. A Basic palette or Pro's own colors and music colors only recolor the app; they never bring
-   a helmet's particles or mark.
+/* GALEO — helmet themes (v1.44.0; since v1.44.1 the theme is always the one of the helmet you have now). Every helmet on
+   the Path to King has its colors, its own particles around it and one small mark beside the rank on Today. Leveling up to
+   a new helmet changes the theme by itself. Nobody picks one: not an old one, not one still to come (the owner's choice).
+   What people choose is where the colors come from: their helmet (every plan), a palette (Basic) or their own colors (Pro).
+   The song's colors (Pro) paint over any of them. Palettes and own colors never bring the particles or the mark.
 
-   Stored: S.settings.theme.helm = the index of the helmet theme worn, or null. It counts only while that helmet is
-   reached (helmThemeWorn). themeNow / themeColors (ui.js) put its colors under the person's own; a palette card clears it.
+   Stored: S.settings.theme.helm = true (the helmet's theme) or false (a palette or own colors). null = never chosen: the
+   helmet's theme, unless they had already moved to a palette or a color. v1.44.0 stored a number: it counts as true.
    Particles: HelmFx, a 2D canvas inside the moving helmet's place, painted from the helmet's own loop (helm.js frame), so
    they stop with it: off screen, under a sheet, in the background, with Reduce motion, "Still picture" or no WebGL.
-   On Today they follow the theme worn; on a level-up ('new') they show the new helmet's own, as a preview. */
+   On a level-up ('new') they are the new helmet's own. */
 
 /* [accent, background light, particle kind, particle colors, mark] — in the order of HELMETS (ranks.js) */
 const HELM_THEMES = [
@@ -53,10 +54,17 @@ function helmThemeColors(i) {
   const base = c < .05 ? { ...THEMES.mono.colors, accent: acc, logo: '#ffffff' } : harmony(h);
   return (helmColorMemo[i] = { ...base, glow1: glow, glow2: oklch(.2, .05, c < .05 ? 260 : h + 40) });
 }
-/* The helmet theme in use, or null: one that was chosen and whose helmet is reached */
+/* The index of the helmet theme in use, or null when the colors come from a palette or are the person's own */
 function helmThemeWorn(t = (S && S.settings && S.settings.theme) || {}) {
-  const i = t.helm;
-  return Number.isInteger(i) && i >= 0 && i < HELM_THEMES.length && S && i <= helmIndex(levelInfo().lvl) ? i : null;
+  if (!S) return null;
+  const on = t.helm == null ? t.preset === THEME_DEFAULTS.preset && !Object.keys(t.colors || {}).length : t.helm !== false;
+  return on ? helmIndex(levelInfo().lvl) : null;
+}
+/* Called by every render: a new helmet (or one lost by undoing XP) changes the theme at once */
+let helmThemeSeen;
+function helmThemeSync() {
+  const i = helmThemeWorn(); if (i === helmThemeSeen) return;
+  helmThemeSeen = i; applyTheme(); rerenderAppearance();
 }
 
 /* ---------- The mark: one small shape beside the rank on Today ---------- */
@@ -82,24 +90,22 @@ function helmMark(i) {
   return `<svg class="lvl-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" ${s ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' : 'fill="currentColor"'}/></svg>`;
 }
 
-/* ---------- Appearance: the themes earned on the road ---------- */
+/* ---------- Appearance: your helmet's theme, one card ---------- */
 function helmThemesHTML() {
-  const reached = helmIndex(levelInfo().lvl), worn = helmThemeWorn();
-  return `<h4>${icon('crown', 'sm')} Helmet themes</h4>
-    <p class="tiny muted">Earned on the Path to King. Each one brings its colors and its own particles around the helmet.</p>
-    <div class="hth">${HELMETS.map((h, i) => i <= reached
-      ? `<button class="hth-c ${worn === i ? 'on' : ''}" data-act="wearHelm" data-v="${i}" aria-pressed="${worn === i}" aria-label="${esc(h.name)}" style="--c:${HELM_THEMES[i][0]};--g:${HELM_THEMES[i][1]}">${Helm.img(i, 52)}</button>`
-      : `<span class="hth-c lock" aria-label="${esc(h.name)}: level ${h.lvl}">${Helm.img(i, 52)}<i>Lv ${h.lvl}</i></span>`).join('')}</div>`;
+  const i = helmIndex(levelInfo().lvl), on = helmThemeWorn() != null, next = HELMETS[i + 1];
+  return `<h4>${icon('crown', 'sm')} Your helmet's theme</h4>
+    <button class="hth ${on ? 'on' : ''}" data-act="helmTheme" aria-pressed="${on}" style="--c:${HELM_THEMES[i][0]};--g:${HELM_THEMES[i][1]}">${Helm.img(i, 64)}
+      <span class="grow"><b>${esc(HELMETS[i].name)}</b><span class="small">${on ? 'In use' : 'Tap to use it'}</span></span>${on ? icon('check', 'sm') : ''}</button>
+    <p class="tiny muted">${next ? `It changes with your helmet. The next one comes at level ${next.lvl}.` : 'It changes with your helmet. You have the last one.'}</p>`;
 }
 const HELM_THEME_ACT = {
-  wearHelm: d => {
-    const i = +d.v; if (!(i >= 0 && i <= helmIndex(levelInfo().lvl))) return;
-    const t = S.settings.theme; t.helm = helmThemeWorn() === i && !d.keep ? null : i; if (can('colors')) t.colors = {};   // a second tap takes it off; the theme's colors replace your own
-    applyTheme(); save(); render(); rerenderAppearance(); haptic(12);
-    if (t.helm != null) toast(`${icon('crown', 'xs')} ${esc(HELMETS[i].name)} theme`);
+  helmTheme: () => {
+    const t = S.settings.theme; closeLevelUp(); if (t.helm === true) return;
+    t.helm = true; if (can('colors')) t.colors = {};   // the theme's colors replace your own
+    helmThemeSeen = helmThemeWorn(); applyTheme(); save(); render(); rerenderAppearance(); haptic(12);
   },
-  wearNew: d => { closeSheet(); HELM_THEME_ACT.wearHelm({ v: d.v, keep: 1 }); },   // from the level-up screen
 };
+const closeLevelUp = () => { if (document.querySelector('.sheet .levelup')) closeSheet(); };
 
 /* ---------- The particles ----------
    A small world per theme: what falls, rises, drifts or circles around the helmet. At most 24, sized for a phone. */

@@ -62,7 +62,7 @@ function fireButton() {
   const st = streak(); return st ? `<button class="lvl-fire" data-act="fireInfo" aria-label="${st}-day streak">${Fire.html(st)}<b data-count="${st}" data-ck="streak">${st}</b></button>` : '';
 }
 function levelCard() {
-  const li = levelInfo(), h = helmThemeWorn() ?? helmIndex(li.lvl);   // a helmet theme puts its own helmet on Today
+  const li = levelInfo(), h = helmIndex(li.lvl);
   return `<section class="level" data-key="level">
     ${Helm.stage(h, 'today', HELMETS[h].name)}
     <button class="lvl" data-go="path" aria-label="Level ${li.lvl}, view path">${levelPlate(li)}</button>

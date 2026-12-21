@@ -50,4 +50,4 @@ function hueRow() {
     <input type="range" min="0" max="359" value="${accentHue()}" ${open ? 'data-input="themeHue" data-change="themeColorDone"' : 'disabled'} aria-label="Your color"></div>`;
 }
 
-const PALETTE_INP = { themeHue: el => { S.settings.theme.colors = harmony(+el.value); applyTheme(); save(); } };
+const PALETTE_INP = { themeHue: el => { S.settings.theme.colors = harmony(+el.value); S.settings.theme.helm = false; applyTheme(); save(); } };

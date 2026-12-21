@@ -71,7 +71,7 @@ let svgIdPrefix = '';
    wears its standard look, and what the person had chosen stays saved for when the plan is back. */
 function themeNow() {
   const t = S.settings.theme || THEME_DEFAULTS, preset = can('themes') || FREE_THEMES.includes(t.preset) ? t.preset : THEME_DEFAULTS.preset;
-  const helm = helmThemeWorn(t);   // earned by level, on every plan
+  const helm = helmThemeWorn(t);   // your helmet's theme, on every plan
   return can('colors') ? { ...t, preset, helm } : { ...THEME_DEFAULTS, preset, helm };
 }
 /* album: false leaves out the colors taken from the song that is playing */

@@ -10,13 +10,22 @@
 
 const RELEASES = [
   {
+    v: '1.44.1', date: '2026-12-21',
+    title: 'A theme that grows with you',
+    intro: 'Your helmet now decides how Galeo looks.',
+    items: [
+      ['improved', 'Your theme follows your helmet', 'The colors and the particles are always those of the helmet you have now. Earn the next one and Galeo changes with you.'],
+      ['improved', 'One choice in Appearance', 'Use your helmet\'s theme, a palette or your own colors. Past themes don\'t come back and the next ones are a surprise.'],
+    ],
+  },
+  {
     v: '1.44.0', date: '2026-12-21',
     title: 'Every helmet has its world',
-    intro: 'Wear the theme of any helmet you have earned.',
+    intro: 'Every helmet now has a theme of its own.',
     items: [
-      ['new', 'A theme for every helmet', 'Each helmet you have earned has its own colors, its own particles and a small mark: petals for the Samurai, green leaves for the Scout cap, embers for the Dragon. Settings → Appearance.'],
-      ['new', 'Free, and earned by training', 'Helmet themes are on every plan. The ones ahead show the level that unlocks them.'],
-      ['new', 'Try it when you earn it', 'A new helmet shows its world on the level-up screen, with a button to wear it. Your look never changes by itself.'],
+      ['new', 'A theme for every helmet', 'Each helmet has its own colors, its own particles and a small mark: petals for the Samurai, green leaves for the Scout cap, embers for the Dragon. Settings → Appearance.'],
+      ['new', 'Free, and earned by training', 'Helmet themes are on every plan.'],
+      ['new', 'See it when you earn it', 'A new helmet shows its world on the level-up screen.'],
     ],
   },
   {
