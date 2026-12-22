@@ -1,16 +1,18 @@
 /* GALEO — Insights (v1.16.0): reviews and analytics for a day, week, month, quarter or year.
 
-   Everything is computed from what Galeo already logs: workouts, skill practice, habits, food, water, bodyweight
+   Everything is computed from what Galeo already logs: workouts, skill practice, habits, bodyweight
    and XP (whose timestamps give the day's timeline). Nothing new has to be tracked.
 
    - insCompute(start, end) → one metrics object for any span of days (remembered until the next save).
      Days before the person started (S.created) and after today are left out. Today is unfinished: it counts in
      full when it's the only day so far, otherwise only when it raises the period's average.
-   - Score 0–100: training days vs planned (35), habits done (30), nutrition vs targets (20), water (15).
-     A pillar the person doesn't track (no food logged, no water ever) drops out and the rest are re-weighted.
+   - Score 0–100: training days vs planned (55) and habit goals (45). One of them with nothing due (no habits, a week
+     without training days) drops out and the other counts for all.
+   - A habit counts by the part of its goal reached: 1 liter of 3 = 33% (habitPart, habits.js). Its streak is another
+     question: any amount keeps it. A perfect day asks for every whole goal.
    - Reviews: when a week (starting on the review day, Me → Settings → Reviews & insights), month, quarter or year
      ends, its review opens full-screen the first time the app opens, once. Unopened, it waits on Today for a few days.
-   - Every finished period is stored as a compact snapshot in S.reviews (schema v1: plain numbers, English
+   - Every finished period is stored as a compact snapshot in S.reviews (schema v2: plain numbers, English
      names, documented in INS_SCHEMA), so it syncs and backs up with the rest of the data, and an algorithm or an
      AI can read the history without the UI (Settings → Reviews & insights → Export for AI).
    - Tips are rules over those numbers. Each one quotes the numbers it used and says what to do next. */
@@ -25,10 +27,8 @@ const INS_META = {
 };
 const INS_KIND_ID = { d: 'day', w: 'week', m: 'month', q: 'quarter', y: 'year' };
 const INS_PILLARS = [
-  ['train', 'Training', 'var(--accent)', 'dumbbell', 35],
-  ['habits', 'Habits', 'var(--success)', 'habits', 30],
-  ['food', 'Nutrition', 'var(--kcal)', 'fuel', 20],
-  ['water', 'Water', 'var(--water)', 'drop', 15],
+  ['train', 'Training', 'var(--accent)', 'dumbbell', 55],
+  ['habits', 'Habits', 'var(--success)', 'habits', 45],
 ];
 const INS_PUSH = ['chest', 'triceps', 'shoulders'], INS_PULL = ['back', 'biceps'], INS_LEGS = ['quads', 'hamstrings', 'glutes', 'calves'];
 let insKind = 'week', insAt = today(), insStripDone = false;
@@ -77,18 +77,15 @@ const insGrade = s => s == null ? 'No data yet' : s >= 85 ? 'Outstanding' : s >=
 const insScoreColor = s => s == null ? 'var(--text-3)' : s >= 70 ? 'var(--success)' : s >= 40 ? 'var(--xp)' : 'var(--danger)';
 const insBarColor = b => b.a === today() ? 'var(--accent)' : insScoreColor(b.s);   // today isn't over: no red or green yet
 const insPct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
-const insLogged = k => !!(S.food[k] && S.food[k].items && S.food[k].items.length);
 
 const insCompute = memoState(function (start, end) {
   const now = today(), born = S.created || start;
   const from = start > born ? start : born, to = end < now ? end : now;
   const M = {
-    v: 1, start, end, from, to, days: 0, active: 0, score: null, xp: 0,
-    pillars: { train: null, habits: null, food: null, water: null },
+    v: 2, start, end, from, to, days: 0, active: 0, score: null, xp: 0,
+    pillars: { train: null, habits: null },
     train: { days: 0, planned: 0, sessions: 0, mins: 0, sets: 0, reps: 0, secs: 0, kg: 0, prs: 0, skills: 0, groups: {}, missed: [0, 0, 0, 0, 0, 0, 0] },
-    habits: { due: 0, done: 0, rate: null, perfect: 0, per: [] },
-    food: { days: 0, kcal: 0, kcalT: 0, p: 0, pT: 0, pHit: 0, kcalOk: 0 },
-    water: { days: 0, avg: 0, target: 0, hit: 0 },
+    habits: { due: 0, done: 0, rate: null, perfect: 0, per: [] },   // done: times with any amount · rate: the part of the goals reached (goalShare)
     body: { n: 0, first: null, last: null, change: null, pts: [] },
     dow: [null, null, null, null, null, null, null], daily: [],
   };
@@ -98,16 +95,11 @@ const insCompute = memoState(function (start, end) {
   for (const l of S.skillLog) if (l.date >= from && l.date <= to) skBy[l.date] = (skBy[l.date] || 0) + 1;
   const t0 = parseDay(from).getTime(), t1 = parseDay(addDays(to, 1)).getTime();   // compare timestamps first: only entries in range get a date
   for (const v of Object.values(S.xpLog)) if (v[1] >= t0 && v[1] < t1) { const k = dayKey(new Date(v[1])); xpBy[k] = (xpBy[k] || 0) + v[0]; }
-  // Water counts once it's tracked: any glass in the period or the 30 days before it
-  const wFrom = addDays(from, -30);
-  let waterOn = false;
-  for (const k in S.food) if (k >= wFrom && k <= to && S.food[k].water > 0) { waterOn = true; break; }
 
-  const per = {}, dowS = [0, 0, 0, 0, 0, 0, 0], dowN = [0, 0, 0, 0, 0, 0, 0], T = M.train;
-  let fScore = 0, wScore = 0, tH = null, tF = null, tW = null;   // today's numbers, folded in after the loop
+  const days = {}, dowS = [0, 0, 0, 0, 0, 0, 0], dowN = [0, 0, 0, 0, 0, 0, 0], T = M.train;
   for (let k = from; k <= to; k = addDays(k, 1)) {
     const isNow = k === now, dw = parseDay(k).getDay(), ws = wBy[k] || [], trained = ws.length > 0 || !!skBy[k], plan = isTrainingDay(k);
-    const dp = { train: null, habits: null, food: null, water: null };
+    const dp = { train: null, habits: null };
     M.days++;
     // Training: a day counts when there's a workout or skill practice
     if (trained) { T.days++; dp.train = 1; } else if (plan && !isNow) { dp.train = 0; T.missed[dw]++; }
@@ -124,53 +116,35 @@ const insCompute = memoState(function (start, end) {
     T.skills += skBy[k] || 0;
     // Habits (yes/no and amount habits; quit habits keep their own clean-time count)
     const due = buildDue(k);
-    let hd = 0;
+    let hd = 0, hs = 0, full = 0;   // how many with any of it · the parts of the goals, added up · whole goals
     for (const h of due) {
-      const ok = habitDone(h, k); if (ok) hd++;
-      if (ok || !isNow) { const p = per[h.id] || (per[h.id] = [0, 0]); p[1]++; if (ok) p[0]++; }
+      const ok = habitKept(h, k); if (ok) hd++;
+      hs += habitPart(h, k);
+      if (habitDone(h, k)) full++;
+      if (ok || !isNow) { const p = days[h.id] || (days[h.id] = [0, 0]); p[1]++; if (ok) p[0]++; }
     }
     if (due.length) {
-      dp.habits = hd / due.length;
-      if (isNow) tH = [hd, due.length]; else { M.habits.done += hd; M.habits.due += due.length; }
-      if (hd === due.length) M.habits.perfect++;
-    }
-    // Nutrition and water against that day's targets
-    const tg = targets(k), tot = dayTotals(k), fl = insLogged(k);
-    if (fl) {
-      const pS = Math.min(1, tot.p / tg.protein), kS = Math.max(0, 1 - Math.abs(tot.kcal - tg.kcal) / tg.kcal / .3), fs = (pS + kS) / 2;
-      dp.food = fs;
-      const fx = () => { const F = M.food; F.days++; F.kcal += tot.kcal; F.p += tot.p; F.kcalT += tg.kcal; F.pT += tg.protein; fScore += fs; if (tot.p >= tg.protein) F.pHit++; if (Math.abs(tot.kcal - tg.kcal) <= tg.kcal * .1) F.kcalOk++; };
-      if (isNow) tF = [fs, fx]; else fx();
-    }
-    if (waterOn) {
-      const wv = Math.min(1, tot.water / tg.water); dp.water = wv;
-      const wx = () => { const W = M.water; W.days++; W.avg += tot.water; W.target += tg.water; wScore += wv; if (wv >= 1) W.hit++; };
-      if (isNow) tW = [wv, wx]; else wx();
+      dp.habits = hs / due.length;
+      M.habits.done += hd; M.habits.due += due.length;
+      if (full === due.length) M.habits.perfect++;
     }
     const sc = insScore(dp), xp = xpBy[k] || 0;
-    if (trained || hd || fl || tot.water > 0) M.active++;
+    if (trained || hd) M.active++;
     M.xp += xp;
     if (sc != null && !isNow) { dowS[dw] += sc; dowN[dw]++; }
-    M.daily.push({ k, s: sc, dp, tr: ws.length, sk: skBy[k] || 0, plan, hd, hu: due.length, fl, kcal: tot.kcal, p: tot.p, w: tot.water, kt: tg.kcal, pt: tg.protein, wt: tg.water, xp });
+    M.daily.push({ k, s: sc, dp, tr: ws.length, sk: skBy[k] || 0, plan, hs, hu: due.length, xp });
   }
-  /* Today is still going: it counts in full when it's the only day so far, otherwise only when it raises the
-     average, so an unfinished morning never drags a good week down (and a fresh week never reads 100). */
-  const H0 = M.habits;
-  if (tH && (!H0.due || (H0.done + tH[0]) / (H0.due + tH[1]) > H0.done / H0.due)) { H0.done += tH[0]; H0.due += tH[1]; }
-  if (tF && (!M.food.days || tF[0] > fScore / M.food.days)) tF[1]();
-  if (tW && (!M.water.days || tW[0] > wScore / M.water.days)) tW[1]();
+  /* Today is still going: goalShare counts it only when it raises the result (or it's the only day so far), so an
+     unfinished morning never drags a good week down, and a fresh week never reads 100. */
+  const rows = goalRows(from, to);
   M.pillars.train = T.planned ? Math.min(1, T.days / T.planned) : T.days ? 1 : null;
-  M.pillars.habits = M.habits.due ? M.habits.done / M.habits.due : null;
-  M.pillars.food = M.food.days ? fScore / M.food.days : null;
-  M.pillars.water = M.water.days ? wScore / M.water.days : null;
+  M.pillars.habits = rows.length ? goalShare(rows) : null;
   M.score = insScore(M.pillars);
   M.habits.rate = M.pillars.habits;
   T.kg = Math.round(T.kg);
-  if (M.food.days) for (const f of ['kcal', 'p', 'kcalT', 'pT']) M.food[f] = Math.round(M.food[f] / M.food.days);
-  if (M.water.days) { M.water.avg = Math.round(M.water.avg / M.water.days); M.water.target = Math.round(M.water.target / M.water.days); }
-  M.habits.per = Object.entries(per).map(([id, [d, u]]) => {
-    const h = S.habits.find(x => x.id === id);
-    return { id, name: h ? h.name : id, color: h ? habitColor(h) : 'var(--accent)', icon: (h && h.icon) || 'check', auto: !!(h && h.auto), done: d, due: u, rate: u ? d / u : 0 };
+  M.habits.per = rows.filter(r => days[r.h.id]).map(r => {
+    const h = r.h, [d, u] = days[h.id];
+    return { id: h.id, name: h.name, color: habitColor(h), icon: h.icon || 'check', auto: !!h.auto, amount: h.type === 'count', done: d, due: u, rate: goalShare([r]) };
   }).sort((a, b) => b.rate - a.rate || b.due - a.due);
   M.dow = dowS.map((s, i) => dowN[i] ? Math.round(s / dowN[i]) : null);
   // Bodyweight: the last weigh-in before the period is where it started
@@ -195,19 +169,16 @@ function insBuckets(r, M) {
   const byK = {}; for (const d of M.daily) byK[d.k] = d;
   const now = today(), out = [];
   const agg = (a, b) => {
-    const o = { a, b, future: a > now, s: null, tr: 0, hd: 0, hu: 0, fl: 0, kcal: 0, p: 0, w: 0, wn: 0, kt: 0, pt: 0, wt: 0, n: 0 };
+    const o = { a, b, future: a > now, s: null, tr: 0, h: null };   // s: score · tr: workouts · h: the part of the habit goals reached
     let ss = 0, sn = 0;
     for (let k = a; k <= b; k = addDays(k, 1)) {
       const d = byK[k]; if (!d) continue;
-      o.n++; if (d.s != null) { ss += d.s; sn++; }
-      o.tr += d.tr; o.hd += d.hd; o.hu += d.hu; o.kt += d.kt; o.pt += d.pt; o.wt += d.wt;
-      if (d.fl) { o.fl++; o.kcal += d.kcal; o.p += d.p; }
-      if (d.w > 0 || d.dp.water != null) { o.wn++; o.w += d.w; }
+      if (d.s != null) { ss += d.s; sn++; }
+      o.tr += d.tr;
     }
+    const rows = goalRows(a < M.from ? M.from : a, b < M.to ? b : M.to);
+    if (rows.length) o.h = goalShare(rows);
     if (sn) o.s = Math.round(ss / sn);
-    if (o.fl) { o.kcal = Math.round(o.kcal / o.fl); o.p = Math.round(o.p / o.fl); }
-    if (o.wn) o.w = Math.round(o.w / o.wn);
-    if (o.n) { o.kt = Math.round(o.kt / o.n); o.pt = Math.round(o.pt / o.n); o.wt = Math.round(o.wt / o.n); }
     return o;
   };
   const short = { month: 'short', day: 'numeric' };
@@ -216,7 +187,7 @@ function insBuckets(r, M) {
     for (let k = r.start; k <= r.end; k = addDays(k, 1), i++) {
       const o = agg(k, k), dn = parseDay(k).getDate();
       o.label = r.kind === 'week' ? fmtDate(k, { weekday: 'short' }) : (dn === 1 || dn % 7 === 1 ? String(dn) : '');
-      o.tl = fmtDate(k); o.one = true; out.push(o);
+      o.tl = fmtDate(k); out.push(o);
     }
   } else if (r.kind === 'quarter') {
     for (let a = r.start, i = 0; a <= r.end; a = addDays(a, 7), i++) {
@@ -255,7 +226,7 @@ function insHeadline(r, M, P) {
 /* A change of 3 points or less is a normal week: shown in grey, so red and green keep meaning something */
 function insDelta(d, { unit = '%', good = 1 } = {}) {
   if (d == null || !isFinite(d)) return '';
-  // A change of 3 or less is noise: grey, never red (DESIGN.md). good = 0: no better or worse (calories), always grey.
+  // A change of 3 or less is noise: grey, never red (DESIGN.md). good = 0: no better or worse, always grey.
   const cls = !good || Math.abs(d) <= 3 ? 'flat' : (d > 0) === (good > 0) ? 'up' : 'down';
   return `<span class="ia-delta ${cls}">${d === 0 ? '' : icon(d > 0 ? 'up' : 'down', 'xs')}${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}${unit}</span>`;
 }
@@ -267,11 +238,11 @@ const insDayName = dw => parseDay(addDays('2026-11-01', dw)).toLocaleDateString(
 
 /* ---------- Tips: rules over the numbers, most important first ---------- */
 function insTips(r, M, P) {
-  const m = INS_META[r.kind], T = M.train, PT = P.train, F = M.food, W = M.water, H = M.habits, out = [];
+  const m = INS_META[r.kind], T = M.train, PT = P.train, H = M.habits, out = [];
   const add = (pri, id, ic, c, title, lines, act) => out.push({ pri, id, ic, c, title, lines, act });
   const long = r.kind !== 'day', goal = S.profile.bodyGoal;
   if (M.active === 0) {
-    add(100, 'start', 'bolt', 'var(--accent)', 'Start small', ['Log one workout, one habit or one glass of water and this review fills itself in.'], { go: 'today', label: 'Go to Today' });
+    add(100, 'start', 'bolt', 'var(--accent)', 'Start small', ['Log one workout or one habit and this review fills itself in.'], { go: 'today', label: 'Go to Today' });
     return out;
   }
   // Training
@@ -292,36 +263,19 @@ function insTips(r, M, P) {
   // Habits
   const weak = H.per.filter(h => !h.auto && h.due >= 3 && h.rate < .6).sort((a, b) => a.rate - b.rate)[0];
   if (H.due >= 7 && H.rate < .5)
-    add(80, 'habits_many', 'habits', 'var(--success)', 'Fewer habits, done better', [`You completed ${Math.round(H.rate * 100)}% of your habits.`, 'Pause one or two for now and nail the rest. Consistency beats quantity.'], { go: 'habits', label: 'Open Habits' });
+    add(80, 'habits_many', 'habits', 'var(--success)', 'Fewer habits, done better', [`You reached ${goalPct(H.rate)}% of your habit goals.`, 'Pause one or two for now and nail the rest. Consistency beats quantity.'], { go: 'habits', label: 'Open Habits' });
   else if (weak)
-    add(75 - 30 * weak.rate, 'habit_weak', 'habits', 'var(--success)', `Make “${weak.name}” easier`, [`Done on ${weak.done} of ${weak.due} days.`, 'Shrink it to a 2-minute version and tie it to something you already do every day.'], { go: 'habits', label: 'Open Habits' });
+    add(75 - 30 * weak.rate, 'habit_weak', 'habits', 'var(--success)', `Make “${weak.name}” easier`, [weak.amount ? `${goalPct(weak.rate)}% of the goal on average.` : `Done on ${weak.done} of ${weak.due} days.`, weak.amount && weak.done >= weak.due * .8 ? 'You already show up. Lower the goal to what you do most days, then raise it little by little.' : 'Shrink it to a 2-minute version and tie it to something you already do every day.'], { go: 'habits', label: 'Open Habits' });
   const dows = M.dow.map((s, i) => [s, i]).filter(x => x[0] != null);
   if (M.days >= 21 && dows.length >= 5) {
     const lo = dows.reduce((a, b) => b[0] < a[0] ? b : a), hi = dows.reduce((a, b) => b[0] > a[0] ? b : a);
     if (hi[0] - lo[0] >= 20) add(50, 'dow', 'calendar', 'var(--xp)', `${insDayName(lo[1])} is your hardest day`, [`Average score ${lo[0]} on ${insDayName(lo[1])} vs ${hi[0]} on ${insDayName(hi[1])}.`, 'Plan that day the night before: one workout time and one habit to win.']);
   }
-  // Nutrition
-  const want = r.kind === 'day' ? 1 : Math.max(2, Math.round(M.days * .4));
-  if (F.days < want && r.kind !== 'day') add(62, 'food_log', 'fuel', 'var(--kcal)', 'Log your meals', [`You logged food on ${F.days} of ${M.days} days.`, 'Log at least 4 days a week so your nutrition insights are accurate.'], { go: 'fuel', label: 'Open Fuel' });
-  if (F.days >= 2 && F.pHit < F.days * .6 && F.p < F.pT) {   // not when the average already meets the target
-    const foods = FOODS.filter(f => f.p >= 8).sort((a, b) => b.p / b.kcal - a.p / a.kcal).slice(0, 3);
-    add(72 - 30 * F.pHit / F.days, 'protein', 'fuel', 'var(--protein)', 'Hit your protein', [`Protein target reached on ${F.pHit} of ${F.days} logged days (average ${F.p} g of ${F.pT} g).`, 'Easy protein adds:'], { go: 'fuel', label: 'Open Fuel' });
-    out[out.length - 1].foods = foods;
-  }
-  if (F.days >= 3 && F.kcalT) {
-    const diff = F.kcal - F.kcalT, x = Math.max(100, Math.round(Math.abs(diff) / 50) * 50);
-    if (goal === 'gain' && diff < -F.kcalT * .12) add(64, 'kcal_low', 'fuel', 'var(--kcal)', 'Eat a little more', [`You averaged ${fmtN(F.kcal)} kcal a day, ${fmtN(-diff)} under your ${fmtN(F.kcalT)} kcal target.`, `Lean gain needs a small surplus: add about ${x} kcal a day, like rice and beans or a banana with peanut butter.`], { go: 'fuel', label: 'Open Fuel' });
-    else if (goal === 'cut' && diff > F.kcalT * .1) add(64, 'kcal_high', 'fuel', 'var(--kcal)', 'Trim your calories', [`You averaged ${fmtN(F.kcal)} kcal a day, ${fmtN(diff)} over your ${fmtN(F.kcalT)} kcal target.`, `Fat loss needs a steady deficit: cut about ${x} kcal a day, starting with drinks and snacks.`], { go: 'fuel', label: 'Open Fuel' });
-    else if (goal === 'maintain' && Math.abs(diff) > F.kcalT * .15) add(45, 'kcal_off', 'fuel', 'var(--kcal)', 'Steady your calories', [diff > 0 ? `You averaged ${fmtN(F.kcal)} kcal a day, ${fmtN(diff)} over your ${fmtN(F.kcalT)} kcal target.` : `You averaged ${fmtN(F.kcal)} kcal a day, ${fmtN(-diff)} under your ${fmtN(F.kcalT)} kcal target.`, 'To maintain, stay within 10% of your target most days.']);
-  }
-  // Water
-  if (!W.days && !(M.daily.some(d => d.dp.water != null))) add(48, 'water_off', 'drop', 'var(--water)', 'Track your water', ['Tap + Glass on Fuel each time you drink to see your hydration here.'], { go: 'fuel', label: 'Open Fuel' });
-  else if (W.days && W.avg < W.target * .8) add(66 - 30 * W.avg / W.target, 'water_low', 'drop', 'var(--water)', 'Drink more water', [`Average ${fmtL(W.avg)} of ${fmtL(W.target)} a day.`, `A glass with each meal and one after training adds about ${fmtL(S.settings.glassMl * 4)}.`], { go: 'fuel', label: 'Open Fuel' });
   // Bodyweight
   if (long && r.kind !== 'week' && !M.body.n) add(40, 'weigh', 'scale', 'var(--water)', 'Weigh in once a week', [`No weigh-ins ${m.this}.`, 'Same time each week, in the morning, keeps the trend honest.'], { act: 'weighIn', label: 'Log weight' });
   if (long && M.body.n >= 2 && M.days >= 21) {
-    if (goal === 'gain' && M.body.change < -.2) add(60, 'w_down', 'scale', 'var(--water)', 'Your weight is going down', [`${M.body.first} kg → ${M.body.last} kg while aiming for lean gain.`, 'Add about 200 kcal a day and check again in two weeks.']);
-    if (goal === 'cut' && M.body.change > .3) add(60, 'w_up', 'scale', 'var(--water)', 'Your weight is going up', [`${M.body.first} kg → ${M.body.last} kg while aiming for fat loss.`, 'Trim about 200 kcal a day and keep protein high.']);
+    if (goal === 'gain' && M.body.change < -.2) add(60, 'w_down', 'scale', 'var(--water)', 'Your weight is going down', [`${M.body.first} kg → ${M.body.last} kg while aiming for lean gain.`, 'Eat a little more at each meal and check again in two weeks.']);
+    if (goal === 'cut' && M.body.change > .3) add(60, 'w_up', 'scale', 'var(--water)', 'Your weight is going up', [`${M.body.first} kg → ${M.body.last} kg while aiming for fat loss.`, 'Make your portions a little smaller and check again in two weeks.']);
   }
   if (!out.length) add(10, 'keep', 'star', 'var(--xp)', 'Keep it going', ['Everything is on track. Repeat what worked: same days, same habits.']);
   return out.sort((a, b) => b.pri - a.pri);
@@ -336,8 +290,6 @@ function insWins(r, M, P) {
   if (H.perfect) W.push(['star', 'var(--success)', H.perfect === 1 ? '1 perfect habit day' : `${H.perfect} perfect habit days`]);
   const top = H.per.find(h => h.rate >= 1 && h.due >= 3);
   if (top) W.push(['habits', top.color, `${top.name}: every time`]);
-  if (M.water.hit >= 2 && M.water.hit >= M.water.days / 2) W.push(['drop', 'var(--water)', `Water goal on ${M.water.hit} of ${M.water.days} days`]);
-  if (M.food.pHit >= 2 && M.food.pHit >= M.food.days / 2) W.push(['fuel', 'var(--protein)', `Protein goal on ${M.food.pHit} of ${M.food.days} logged days`]);
   if (M.score != null && P.score != null && M.score - P.score >= 5) W.push(['up', 'var(--success)', `+${M.score - P.score} points vs ${m.last}`]);
   if (M.xp) W.push(['bolt', 'var(--xp)', `${fmtN(M.xp)} XP earned`]);
   return W.slice(0, 5);
@@ -361,14 +313,12 @@ function insBars(items, { h = 132, goal = 0, max = 1, legend = '' } = {}) {
 function insPillars(M) {
   const T = M.train, sub = {
     train: T.planned || T.days ? `${T.days}/${T.planned || T.days} days` : 'Rest',
-    habits: M.habits.due ? `${M.habits.done}/${M.habits.due} done` : 'No habits due',
-    food: M.food.days ? (M.food.days === 1 ? '1 day logged' : `${M.food.days} days logged`) : 'Not tracked',
-    water: M.water.days ? `avg ${fmtL(M.water.avg)}` : 'Not tracked',
+    habits: M.habits.due ? 'of your goals' : 'No habits due',
   };
   return `<div class="ia-pillars">${INS_PILLARS.map(([k, name, c, ic]) => {
     const v = M.pillars[k];
     return `<div class="ia-pillar${v == null ? ' off' : ''}" style="--pc:${c}">${ring({ pct: v || 0, size: 58, sw: 5.5, color: c, inner: icon(ic, 'xs'), glow: false })}
-      <b>${v == null ? '–' : Math.round(v * 100) + '%'}</b><span data-i18n="pillar">${name}</span><small>${sub[k]}</small></div>`;
+      <b>${v == null ? '–' : goalPct(v) + '%'}</b><span data-i18n="pillar">${name}</span><small>${sub[k]}</small></div>`;
   }).join('')}</div>`;
 }
 function insHero(r, M, P, big = false) {
@@ -400,15 +350,14 @@ function insHabitList(M, n = 8) {
   const list = M.habits.per;
   if (!list.length) return '<p class="small muted">No habits were due.</p>';
   return `<ul class="ia-hlist">${list.slice(0, n).map(h => `<li style="--hc:${h.color}"><span class="ia-hic">${icon(h.icon, 'xs')}</span>
-    <span class="grow"><b>${esc(h.name)}</b><span class="ia-hbar"><i style="width:${(h.rate * 100).toFixed(0)}%"></i></span></span>
-    <span class="tiny muted">${h.done}/${h.due}</span></li>`).join('')}</ul>${list.length > n ? `<p class="tiny muted mt-s">+${list.length - n} more</p>` : ''}`;
+    <span class="grow"><b>${esc(h.name)}</b><span class="ia-hbar"><i style="width:${goalPct(h.rate)}%"></i></span></span>
+    <span class="tiny muted">${goalPct(h.rate)}%</span></li>`).join('')}</ul>${list.length > n ? `<p class="tiny muted mt-s">+${list.length - n} more</p>` : ''}`;
 }
 function insTipsHTML(tips, n = 99) {
   return `<ol class="ia-tips">${tips.slice(0, n).map((t, i) => `<li class="ia-tip" style="--c:${t.c}">
     <span class="ia-tip-n">${i + 1}</span>
     <div class="grow"><b>${esc(t.title)}</b>
       <p class="small muted">${t.lines.filter(Boolean).map(l => `<span>${esc(l)}</span>`).join(' ')}</p>
-      ${t.foods ? `<div class="ia-foods">${t.foods.map(f => `<span class="chip">${esc(f.name)} · ${Math.round(f.p)} g</span>`).join('')}</div>` : ''}
       ${t.act ? `<button class="btn soft xs mt-s" ${t.act.go ? `data-go="${t.act.go}"` : `data-act="${t.act.act}"`}>${esc(t.act.label)} ${icon('right', 'xs')}</button>` : ''}
     </div></li>`).join('')}</ol>`;
 }
@@ -421,17 +370,14 @@ function insCompare(r, M, P) {
     ['Minutes trained', T.mins, PT.mins],
     ['Sets', T.sets, PT.sets],
     T.kg || PT.kg ? ['Volume (kg)', T.kg, PT.kg] : ['Reps', T.reps, PT.reps],
-    ['Habits done', M.habits.rate == null ? null : Math.round(M.habits.rate * 100), P.habits.rate == null ? null : Math.round(P.habits.rate * 100), '%'],
+    ['Habit goals', M.habits.rate == null ? null : goalPct(M.habits.rate), P.habits.rate == null ? null : goalPct(P.habits.rate), '%'],
     ['Perfect days', M.habits.perfect, P.habits.perfect],
-    ['Avg calories', M.food.days ? M.food.kcal : null, P.food.days ? P.food.kcal : null, '', 0],
-    ['Avg protein (g)', M.food.days ? M.food.p : null, P.food.days ? P.food.p : null],
-    ['Avg water', M.water.days ? M.water.avg : null, P.water.days ? P.water.avg : null, 'ml'],
     ['XP earned', M.xp, P.xp],
   ].filter(([, a, b]) => (a || b));
   if (!rows.length) return '<p class="small muted">Nothing to compare yet.</p>';
-  const f = (v, u) => v == null ? '–' : u === 'ml' ? fmtL(v) : u === '%' ? v + '%' : fmtN(v);
+  const f = (v, u) => v == null ? '–' : u === '%' ? v + '%' : fmtN(v);
   return `<div class="ia-cmp"><div class="ia-cmp-h"><span></span><span>${insThis(r)}</span><span>${insLast(r)}</span><span></span></div>
-    ${rows.map(([name, a, b, u, good]) => `<div class="ia-cmp-r"><span>${name}</span><b>${f(a, u)}</b><span class="muted">${f(b, u)}</span>${a == null || b == null ? '<span></span>' : u === 'pts' || u === '%' ? insDelta(a - b, { unit: u === 'pts' ? '' : ' pts' }) : b ? insDelta(insPct(a, b), { good: good ?? 1 }) : '<span></span>'}</div>`).join('')}
+    ${rows.map(([name, a, b, u]) => `<div class="ia-cmp-r"><span>${name}</span><b>${f(a, u)}</b><span class="muted">${f(b, u)}</span>${a == null || b == null ? '<span></span>' : u === 'pts' || u === '%' ? insDelta(a - b, { unit: u === 'pts' ? '' : ' pts' }) : b ? insDelta(insPct(a, b)) : '<span></span>'}</div>`).join('')}
   </div>`;
 }
 function scoreItems(r, M, P, prevR) {
@@ -443,31 +389,10 @@ function scoreItems(r, M, P, prevR) {
     else if (b.s == null) parts.push('Nothing logged');
     else {
       parts.push(`Score ${b.s}`, insWorkouts(b.tr));
-      if (b.hu) parts.push(`${b.hd} of ${b.hu} habits`);
-      if (b.wn && b.w) parts.push(b.one ? `${fmtL(b.w)} water` : `${fmtL(b.w)} water a day`);
+      if (b.h != null) parts.push(`Habits ${goalPct(b.h)}%`);
     }
     return { v: b.s == null ? null : b.s / 100, c: insBarColor(b), pv, label: b.label, future: b.future, tip: parts.join(' · ') };
   });
-}
-function insNutritionHTML(r, M) {
-  const F = M.food, W = M.water, bs = insBuckets(r, M);
-  if (!F.days && !W.days) return `<p class="small muted">Log meals and water on Fuel to see how your nutrition supports your training.</p><button class="btn soft sm mt-s" data-go="fuel">${icon('fuel', 'xs')} Open Fuel</button>`;
-  let h = '';
-  if (F.days) {
-    h += insTiles([[fmtN(F.kcal), `avg kcal · target ${fmtN(F.kcalT)}`], [`${F.p} g`, `avg protein · target ${F.pT} g`], [`${F.pHit}/${F.days}`, 'protein goal days'], [`${F.kcalOk}/${F.days}`, 'calories on target']]);
-    if (bs.length) {
-      const mx = Math.max(F.kcalT * 1.35, ...bs.map(b => b.kcal));
-      h += `<p class="ia-sub">Calories</p>` + insBars(bs.map(b => ({ v: b.fl ? b.kcal : null, c: 'var(--kcal)', label: b.label, future: b.future, tip: b.fl ? `${b.tl} · ${fmtN(b.kcal)} kcal · ${b.p} g protein` : `${b.tl} · Nothing logged` })), { h: 96, max: mx, goal: F.kcalT, legend: `Line = your ${fmtN(F.kcalT)} kcal target` });
-    }
-  }
-  if (W.days) {
-    h += `<p class="ia-sub">Water</p>` + insTiles([[fmtL(W.avg), `avg a day · target ${fmtL(W.target)}`], [`${W.hit}/${W.days}`, 'water goal days']]);
-    if (bs.length) {
-      const mx = Math.max(W.target * 1.3, ...bs.map(b => b.w));
-      h += insBars(bs.map(b => ({ v: b.wn ? b.w : null, c: b.wn && b.w >= b.wt ? 'var(--water)' : 'color-mix(in srgb, var(--water) 55%, transparent)', label: b.label, future: b.future, tip: b.wn ? `${b.tl} · ${fmtL(b.w)} water` : `${b.tl} · Nothing logged` })), { h: 84, max: mx, goal: W.target });
-    }
-  }
-  return h;
 }
 function insDowHTML(M) {
   if (M.dow.filter(v => v != null).length < 4) return '';
@@ -511,12 +436,12 @@ function insPeriodBody(r, M, C) {
   const P = C.M, T = M.train, PT = P.train, m = INS_META[r.kind], tips = insTips(r, M, P);
   const by = { week: 'Day by day', month: 'Day by day', quarter: 'Week by week', year: 'Month by month' }[r.kind];
   // One decision first (audit M6): the score and its sentence (top card), the one change worth making, the bars.
-  // Everything else (the other tips, the four areas, the comparison, past reviews) opens with one tap.
+  // Everything else (the other tips, training, habits and body, the comparison, past reviews) opens with one tap.
   return `<div class="grid">
     ${tips.length ? card(`${cardHead('Change one thing', '', 'target')}${insTipsHTML(tips.slice(0, 1))}`, 'span2 ia-card ia-one') : ''}
     ${card(`${cardHead(by, '', 'chart')}${insBars(scoreItems(r, M, P, C.r), { legend: `Bars = score · dashes = ${m.last}` })}`, 'span2 ia-card')}
   </div>
-  <details class="ia-more"><summary class="glass-btn">${icon('down', 'sm')} <span>Training, habits, food and body</span></summary><div class="grid mt-s">
+  <details class="ia-more"><summary class="glass-btn">${icon('down', 'sm')} <span>Training, habits and body</span></summary><div class="grid mt-s">
     ${tips.length > 1 ? card(`${cardHead('More ways to improve', `<span class="tiny muted">${tips.length - 1}</span>`, 'target')}${insTipsHTML(tips.slice(1))}`, 'ia-card') : ''}
     ${card(`${cardHead('Training', '', 'dumbbell')}
       ${insTiles([[`${T.days}/${T.planned || T.days}`, 'training days', T.days - PT.days ? insPct(T.days, PT.days) : 0],
@@ -524,11 +449,10 @@ function insPeriodBody(r, M, C) {
         [fmtN(T.sets), 'sets', insPct(T.sets, PT.sets)], T.kg ? [fmtN(T.kg), 'kg lifted', insPct(T.kg, PT.kg)] : [fmtN(T.reps), 'reps', insPct(T.reps, PT.reps)], [T.prs, 'personal records', null]])}
       ${insGroupsHTML(T)}
       ${T.skills ? `<p class="tiny muted mt-s">${T.skills} skill practice logs</p>` : ''}`, 'ia-card')}
-    ${card(`${cardHead('Habits', M.habits.rate == null ? '' : `<span class="chip">${Math.round(M.habits.rate * 100)}%</span>`, 'habits')}
-      ${insTiles([[M.habits.rate == null ? '–' : Math.round(M.habits.rate * 100) + '%', 'completed', M.habits.rate != null && P.habits.rate != null ? Math.round((M.habits.rate - P.habits.rate) * 100) : null],
+    ${card(`${cardHead('Habits', M.habits.rate == null ? '' : `<span class="chip">${goalPct(M.habits.rate)}%</span>`, 'habits')}
+      ${insTiles([[M.habits.rate == null ? '–' : goalPct(M.habits.rate) + '%', 'of your goals', M.habits.rate != null && P.habits.rate != null ? Math.round((M.habits.rate - P.habits.rate) * 100) : null],
         [M.habits.perfect, 'perfect days', null], [`${M.habits.done}`, 'check-ins', insPct(M.habits.done, P.habits.done)]])}
       ${insHabitList(M)}${insDowHTML(M)}`, 'ia-card')}
-    ${card(`${cardHead('Nutrition & water', '', 'fuel')}${insNutritionHTML(r, M)}`, 'ia-card')}
     ${card(`${cardHead('Body', M.body.change != null ? `<span class="chip">${M.body.change > 0 ? '+' : ''}${M.body.change} kg</span>` : '', 'scale')}
       ${M.body.n ? lineChart(M.body.pts.map(b => ({ x: fmtDate(b.date, { month: 'short', day: 'numeric' }), y: b.kg })), { unit: ' kg', h: 120 }) + (M.body.first != null ? `<p class="tiny muted mt-s">${M.body.first} kg → ${M.body.last} kg · ${M.body.n} weigh-ins</p>` : '')
         : `<p class="small muted">No weigh-ins ${m.this}.</p><button class="btn soft sm mt-s" data-act="weighIn">${icon('plus', 'xs')} Log weight</button>`}`, 'ia-card')}
@@ -537,14 +461,12 @@ function insPeriodBody(r, M, C) {
   </div></details>`;
 }
 function insDayBody(r, M, P) {
-  const k = r.start, d = M.daily[0], isNow = k === today(), tg = targets(k), tot = dayTotals(k);
+  const k = r.start, d = M.daily[0], isNow = k === today();
   const ws = workoutsOn(k), due = habitsDue(k), plan = isTrainingDay(k);
   const left = [];
   if (isNow) {
     if (plan && !ws.length) left.push(['dumbbell', 'Today\'s workout']);
     const hl = buildDue(k).filter(h => !habitDone(h, k)).length; if (hl) left.push(['habits', hl === 1 ? '1 habit left' : `${hl} habits left`]);
-    if (tot.water < tg.water) left.push(['drop', `${fmtL(tg.water - tot.water)} of water to go`]);
-    if (tot.p < tg.protein) left.push(['fuel', `${tg.protein - tot.p} g of protein to go`]);
   }
   return `<div class="grid">
     ${isNow && left.length ? card(`${cardHead('To finish today', '', 'target')}<div class="ia-left">${left.map(([ic, t]) => `<span class="chip">${icon(ic, 'xs')} ${esc(t)}</span>`).join('')}</div>`, 'span2 ia-card') : ''}
@@ -552,13 +474,8 @@ function insDayBody(r, M, P) {
     ${card(`${cardHead('Training', '', 'dumbbell')}${ws.length ? `<ul class="ia-wlist">${ws.map(w => { const v = workoutVolume(w), sets = sum(w.entries.map(e => doneSets(e).length));
       return `<li><b>${esc(w.name)}</b><span class="tiny muted">${[`${w.mins || 0} min`, `${sets} sets`, v.kg ? `${fmtN(v.kg)} kg` : `${v.reps} reps`, (w.prs || []).length ? `${w.prs.length} PR` : ''].filter(Boolean).join(' · ')}</span></li>`; }).join('')}</ul>`
       : `<p class="small muted">${d && d.sk ? 'Skill practice logged.' : plan ? (isNow ? 'Training day — not trained yet.' : 'Training day missed.') : 'Rest day.'}</p>`}`, 'ia-card')}
-    ${card(`${cardHead('Habits', d && d.hu ? `<span class="chip">${d.hd}/${d.hu}</span>` : '', 'habits')}${due.length ? `<ul class="ia-hday">${due.map(h => { const ok = habitDone(h, k);
-      return `<li class="${ok ? 'ok' : ''}" style="--hc:${habitColor(h)}"><span class="ia-hic">${icon(ok ? 'check' : (h.icon || 'check'), 'xs')}</span><span class="grow">${esc(h.name)}</span><span class="tiny muted">${ok ? 'Done' : h.type === 'quit' ? 'Slipped' : isNow ? 'Not yet' : 'Not done'}</span></li>`; }).join('')}</ul>` : '<p class="small muted">No habits were due.</p>'}`, 'ia-card')}
-    ${card(`${cardHead('Nutrition & water', '', 'fuel')}
-      <div class="ia-meter"><span>Calories</span><b>${fmtN(tot.kcal)} / ${fmtN(tg.kcal)}</b>${bar(tot.kcal / tg.kcal, 'var(--kcal)')}</div>
-      <div class="ia-meter"><span>Protein</span><b>${tot.p} / ${tg.protein} g</b>${bar(tot.p / tg.protein, 'var(--protein)')}</div>
-      <div class="ia-meter"><span>Water</span><b>${fmtL(tot.water)} / ${fmtL(tg.water)}</b>${bar(tot.water / tg.water, 'var(--water)')}</div>
-      ${insLogged(k) ? '' : `<p class="tiny muted mt-s">No meals logged ${isNow ? 'yet' : 'this day'}.</p>`}`, 'ia-card')}
+    ${card(`${cardHead('Habits', d && d.hu ? `<span class="chip">${goalPct(d.hs / d.hu)}%</span>` : '', 'habits')}${due.length ? `<ul class="ia-hday">${due.map(h => { const ok = habitDone(h, k), part = h.type === 'count' && habitKept(h, k);
+      return `<li class="${ok ? 'ok' : ''}" style="--hc:${habitColor(h)}"><span class="ia-hic">${icon(ok ? 'check' : (h.icon || 'check'), 'xs')}</span><span class="grow">${esc(h.name)}</span><span class="tiny muted">${part ? `${fmtV(habitValue(h, k))} / ${fmtV(habitTarget(h))} ${esc(tr(h.unit))}${ok ? '' : ` · ${goalPct(habitPart(h, k))}%`}` : ok ? 'Done' : h.type === 'quit' ? 'Slipped' : isNow ? 'Not yet' : 'Not done'}</span></li>`; }).join('')}</ul>` : '<p class="small muted">No habits were due.</p>'}`, 'ia-card')}
     ${card(`${cardHead(`Compared with ${insLast(r)}`, '', 'swap')}${insCompare(r, M, P)}`, 'ia-card')}
   </div>`;
 }
@@ -567,7 +484,7 @@ const INS_EV = { workout: ['dumbbell', 'var(--accent)'], water: ['drop', 'var(--
 function insTimeline(k) {
   const t0 = parseDay(k).getTime(), t1 = parseDay(addDays(k, 1)).getTime();
   const ev = Object.entries(S.xpLog).filter(([, v]) => v[1] >= t0 && v[1] < t1).map(([key, v]) => ({ key, t: v[1], xp: v[0], why: v[2], m: INS_EV[key.split(':')[0]] || ['star', 'var(--xp)'] })).sort((a, b) => a.t - b.t);
-  if (!ev.length) return '<p class="small muted">Nothing logged this day. Workouts, habits, meals and water show up here with the time you logged them.</p>';
+  if (!ev.length) return '<p class="small muted">Nothing logged this day. Workouts and habits show up here with the time you logged them.</p>';
   const pos = t => ((t - t0) / (t1 - t0) * 100).toFixed(2);
   return `<div class="ia-tl"><div class="ia-tl-track">${ev.map(e => `<i style="left:${pos(e.t)}%;--c:${e.m[1]}"></i>`).join('')}</div>
     <div class="ia-tl-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
@@ -606,8 +523,8 @@ function insWeekCard() {
       ${ring({ pct: (M.score || 0) / 100, size: 70, sw: 6.5, color: 'var(--tc)', inner: `<b>${M.score ?? '–'}</b>` })}
       <div class="grow ia-wk-stats">
         <div><b>${T.days}/${trainWeekdays().length}</b><span>training days</span></div>
-        <div><b>${M.habits.rate == null ? '–' : Math.round(M.habits.rate * 100) + '%'}</b><span>habits</span></div>
-        <div><b>${M.water.days ? fmtL(M.water.avg) : '–'}</b><span>water a day</span></div>
+        <div><b>${M.habits.rate == null ? '–' : goalPct(M.habits.rate) + '%'}</b><span>habits</span></div>
+        <div><b>${M.habits.perfect}</b><span>${M.habits.perfect === 1 ? 'perfect day' : 'perfect days'}</span></div>
       </div>
     </div>
     <div class="ia-mini">${bs.map(b => `<div class="${b.a === now ? 'now' : ''}"><i style="--v:${b.s == null ? .04 : Math.max(.06, b.s / 100)};background:${b.future ? 'var(--fill-2)' : insBarColor(b)}"></i><span>${esc(fmtDate(b.a, { weekday: 'narrow' }))}</span></div>`).join('')}</div>
@@ -630,8 +547,7 @@ function reviewHTML(r) {
     ${by ? sec(`<h4>${by}</h4>${insBars(scoreItems(r, M, P, C.r), { legend: `Tap a bar · dashes = ${m.last}` })}`) : ''}
     ${wins.length ? sec(`<h4>Wins</h4><div class="rv-wins">${wins.map(([ic, c, t]) => `<div style="--c:${c}"><span>${icon(ic, 'sm')}</span><b>${esc(t)}</b></div>`).join('')}</div>`) : ''}
     ${T.sessions || T.days ? sec(`<h4>Training</h4>${insTiles([[`${T.days}/${T.planned || T.days}`, 'training days', null], [fmtN(T.sets), 'sets', insPct(T.sets, PT.sets)], [fmtN(T.mins), 'minutes', insPct(T.mins, PT.mins)]])}${insGroupsHTML(T)}`) : ''}
-    ${M.habits.per.length ? sec(`<h4>Habits</h4>${insTiles([[M.habits.rate == null ? '–' : Math.round(M.habits.rate * 100) + '%', 'completed', M.habits.rate != null && P.habits.rate != null ? Math.round((M.habits.rate - P.habits.rate) * 100) : null], [M.habits.perfect, 'perfect days', null]])}${insHabitList(M, 5)}`) : ''}
-    ${M.food.days || M.water.days ? sec(`<h4>Nutrition & water</h4>${insNutritionHTML(r, M)}`) : ''}
+    ${M.habits.per.length ? sec(`<h4>Habits</h4>${insTiles([[M.habits.rate == null ? '–' : goalPct(M.habits.rate) + '%', 'of your goals', M.habits.rate != null && P.habits.rate != null ? Math.round((M.habits.rate - P.habits.rate) * 100) : null], [M.habits.perfect, 'perfect days', null]])}${insHabitList(M, 5)}`) : ''}
     ${sec(`<h4>Focus for ${m.next}</h4>${insTipsHTML(tips, 3)}`, 'rv-focus')}
     ${sec(`<h4>Compared with ${m.last}</h4>${insCompare(r, M, P)}`)}
     <div class="rv-end">
@@ -642,29 +558,29 @@ function reviewHTML(r) {
   </div>`;
 }
 
-/* ---------- Stored snapshots (schema v1) ---------- */
+/* ---------- Stored snapshots (schema v2; v1, until Galeo 1.44, also had food and water) ---------- */
 const INS_SCHEMA = {
   about: 'Galeo review snapshots. One per finished week, month, quarter and year. Numbers come from the person\'s own logs.',
-  score: '0–100. Weighted: training 35, habits 30, nutrition 20, water 15; pillars not tracked (null) are left out.',
-  pillars: 'Each 0–100 or null. train = training days / planned days; habits = check-ins / due; food = protein and calories vs targets; water = intake vs target.',
+  score: '0–100. v2: training 55, habits 45. v1 (reviews made before Galeo 1.46): training 35, habits 30, nutrition 20, water 15. Pillars not tracked (null) are left out.',
+  pillars: 'Each 0–100 or null. train = training days / planned days; habits = the average part of the goals reached (1 liter of 3 = 33).',
   train: 'days trained, planned days, sessions, mins, sets, reps, secs (holds), kg (sets × reps × kg), prs, skills (skill practice logs), groups (sets per muscle group)',
-  habits: 'rate 0–100, due, done, perfect (days with every habit done), per: [id, name, done, due]',
-  food: 'days logged; kcal, kcalT (target), p, pT (protein g) are daily averages over logged days; pHit = protein goal days; kcalOk = days within 10% of the calorie target',
-  water: 'days counted; avg and target in ml a day; hit = goal days',
+  habits: 'rate 0–100 (average part of the goals reached), due, done (times with any amount), perfect (days with every whole goal reached), per: [id, name, done, due, rate]',
+  food: 'v1 only. days logged; kcal, kcalT (target), p, pT (protein g) are daily averages over logged days; pHit = protein goal days; kcalOk = days within 10% of the calorie target',
+  water: 'v1 only. days counted; avg and target in ml a day; hit = goal days',
   body: 'n weigh-ins, first/last kg, change kg',
   daily: 'scores per day (week, month), per week (quarter) or per month (year); null = nothing logged',
   tips: 'ids of the improvement tips shown',
 };
 function insSnap(r) {
-  const M = insCompute(r.start, r.end), P = insPrevFor(r).M, pc = v => v == null ? null : Math.round(v * 100), T = M.train;
+  const M = insCompute(r.start, r.end), P = insPrevFor(r).M, pc = v => v == null ? null : goalPct(v), T = M.train;
   const old = (S.reviews || {})[r.id] || {};
   return {
-    v: 1, id: r.id, kind: r.kind, start: r.start, end: r.end, at: Date.now(), seen: old.seen || 0,
+    v: 2, id: r.id, kind: r.kind, start: r.start, end: r.end, at: Date.now(), seen: old.seen || 0,
     score: M.score, prevScore: P.score, days: M.days, active: M.active, xp: M.xp,
-    pillars: { train: pc(M.pillars.train), habits: pc(M.pillars.habits), food: pc(M.pillars.food), water: pc(M.pillars.water) },
+    pillars: { train: pc(M.pillars.train), habits: pc(M.pillars.habits) },
     train: { days: T.days, planned: T.planned, sessions: T.sessions, mins: T.mins, sets: T.sets, reps: T.reps, secs: T.secs, kg: T.kg, prs: T.prs, skills: T.skills, groups: { ...T.groups } },
-    habits: { rate: pc(M.habits.rate), due: M.habits.due, done: M.habits.done, perfect: M.habits.perfect, per: M.habits.per.slice(0, 12).map(h => [h.id, h.name, h.done, h.due]) },
-    food: { ...M.food }, water: { ...M.water }, body: { n: M.body.n, first: M.body.first, last: M.body.last, change: M.body.change },
+    habits: { rate: pc(M.habits.rate), due: M.habits.due, done: M.habits.done, perfect: M.habits.perfect, per: M.habits.per.slice(0, 12).map(h => [h.id, h.name, h.done, h.due, pc(h.rate)]) },
+    body: { n: M.body.n, first: M.body.first, last: M.body.last, change: M.body.change },
     daily: insBuckets(r, M).map(b => b.s), tips: insTips(r, M, P).map(t => t.id),
   };
 }
@@ -766,7 +682,7 @@ const Insights = {
     const data = {
       app: 'Galeo', version: VERSION, generated: new Date().toISOString(), schema: INS_SCHEMA,
       profile: { goal: S.goal ? S.goal.title : null, bodyGoal: S.profile.bodyGoal, discipline: S.profile.discipline, trainDays: S.profile.trainDays, experience: S.profile.experience },
-      targets: targets(), current: cur,
+      current: cur,
       reviews: Object.values(S.reviews).sort((a, b) => a.start < b.start ? -1 : 1),
     };
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
@@ -778,15 +694,13 @@ const Insights = {
     let r = insRange(kind);
     if (kind !== 'day' && daysBetween(r.start, today()) < (INS_META[kind].window || 1)) r = insPrev(r);
     const M = insCompute(r.start, r.end), P = insPrevFor(r).M, m = INS_META[r.kind], T = M.train, tips = insTips(r, M, P);
-    if (M.score == null) return { text: `Nothing logged ${m.this} yet. Log a workout, a habit or a glass of water and I'll have a review for you.`, chips: ['Today\'s workout', 'My progress'] };
+    if (M.score == null) return { text: `Nothing logged ${m.this} yet. Log a workout or a habit and I'll have a review for you.`, chips: ['Today\'s workout', 'My progress'] };
     const d = P.score == null ? null : M.score - P.score;
     const lines = [`**${m.review} · ${insLabel(r)}**`, `• Score ${M.score} · ${insGrade(M.score)}`];
     if (d != null) lines.push(`• ${(d >= 0 ? '+' : '−') + Math.abs(d)} points vs ${m.last}`);
     lines.push(`• Training: ${T.days} of ${T.planned || T.days} planned days · ${T.sets} sets`);
-    if (M.habits.rate != null) lines.push(`• Habits: ${Math.round(M.habits.rate * 100)}% done · ${M.habits.perfect} perfect days`);
-    lines.push(M.food.days ? `• Nutrition: protein goal on ${M.food.pHit} of ${M.food.days} logged days` : '• Nutrition: not tracked');
-    lines.push(M.water.days ? `• Water: average ${fmtL(M.water.avg)} of ${fmtL(M.water.target)}` : '• Water: not tracked');
-    if (tips[0]) { const ls = tips[0].lines.filter(l => l && !/:$/.test(l)); lines.push('', `Focus: ${tips[0].title}`, ls[ls.length - 1]); }
+    if (M.habits.rate != null) lines.push(`• Habits: ${goalPct(M.habits.rate)}% of your goals · ${M.habits.perfect} perfect days`);
+    if (tips[0]) { const ls = tips[0].lines.filter(Boolean); lines.push('', `Focus: ${tips[0].title}`, ls[ls.length - 1]); }
     return { text: lines.join('\n'), chips: kind === 'week' ? ['How was my month?', 'My progress'] : ['How was my week?', 'My progress'], action: { act: 'review', id: r.id, label: 'Open the full review' } };
   },
 };
@@ -822,7 +736,7 @@ document.addEventListener('pointerover', e => {
 function insSettingsHTML() {
   const s = revSet();
   return `${cardHead('Reviews & insights', '', 'chart')}
-    <p class="small muted">Galeo reviews your training, habits, nutrition and water, compares them with the period before and suggests what to do next.</p>
+    <p class="small muted">Galeo reviews your training and habits, compares them with the period before and suggests what to do next.</p>
     <div class="form-grid mt">
       <label class="field span2"><span>Weekly review day <em>· the review of the 7 days before appears that day</em></span>
         <select data-change="reviewDay">${[0, 1, 2, 3, 4, 5, 6].map(i => `<option value="${i}" ${s.day === i ? 'selected' : ''}>${esc(insDayName(i))}</option>`).join('')}</select></label>

@@ -109,7 +109,7 @@ function viewPath() {
   <div class="climb">
     <p class="climb-end">${hi === last ? '<span class="gold">You reached the summit. Long live the King.</span>' : '<span>The summit</span>'}</p>
     ${rows.reverse().join('')}
-    <p class="climb-end">Earn XP from workouts, habits, missions, water, food and skills to climb.</p>
+    <p class="climb-end">Earn XP from workouts, habits, missions and skills to climb.</p>
     <div class="climb-go"><button data-act="pathMe" aria-label="Back to your helmet">${Helm.img(hi, 44)}</button></div>
   </div>`;
 }

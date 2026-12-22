@@ -173,7 +173,6 @@ b.big { font-family: var(--num); font-size: var(--fs-5); font-weight: 800; }
 .btn.soft:hover { background: rgba(255, 255, 255, .16); }
 .btn.ghost { background: transparent; border: 1px solid var(--stroke); color: var(--text-2); }
 .btn.ghost:hover { background: var(--fill); color: var(--text); }
-.btn.teal { color: var(--on-water); background: var(--water);  }
 .btn.danger { color: var(--on-danger); background: var(--danger); }
 .btn.claim { color: var(--on-xp); background: var(--xp);  min-height: 34px; padding: 0 14px; font-size: var(--fs-3); position: relative; }
 .btn.sm { min-height: 36px; padding: 0 13px; font-size: var(--fs-3); }
@@ -305,11 +304,6 @@ button.lvl:active { transform: scale(.98); }
 .hue.off { cursor: pointer; } .hue.off input { opacity: .35; pointer-events: none; }
 /* One sentence that says what the number means (Fuel, a habit's sheet) */
 .day-say { font-size: var(--fs-4); font-weight: 600; line-height: 1.3; text-wrap: balance; }
-/* Fuel: calories lead, protein and water follow */
-.fuel-top { display: flex; align-items: center; gap: 16px; }
-.fuel-bars { display: grid; gap: 16px; }
-.fuel-bars p { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: var(--fs-2); color: var(--text-2); }
-.fuel-bars b { color: var(--text); }
 /* The win: the helmet, one number, what it means */
 .win-pic { display: grid; place-items: center; }
 .win-num { font-family: var(--num); font-size: var(--fs-8); font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin-top: 8px; }
@@ -332,7 +326,6 @@ button.lvl:active { transform: scale(.98); }
 .verse-note { margin-top: 10px; font-size: var(--fs-3); color: var(--text-2); }
 .quote { font-size: var(--fs-5); font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
 .quote::before { content: "“"; color: var(--text-3); font-size: var(--fs-7); line-height: 0; vertical-align: -12px; margin-right: 4px; }
-.water-card { --tc: var(--water); }
 .tpl-ic { width: 46px; height: 46px; border-radius: var(--r-s); display: grid; place-items: center; flex: none; color: var(--text); background: var(--fill-2); border: 1px solid var(--stroke); }
 .ex-preview { margin-top: 12px; display: grid; gap: 2px; }
 .ex-preview li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: var(--fs-3); }
@@ -359,7 +352,7 @@ button.lvl:active { transform: scale(.98); }
 /* minmax(0, 1fr): a long one-line subtitle (Spanish!) must not widen the column past the screen */
 .hlist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hlist > * { min-width: 0; }
-.missions, .progs, .history, .h-sets, .sets, .food-list, .food-pick, .choice-list, .nlist, .wk-list, .rt-list, .next-list, .insights, .mvol, .rec-list, .rt-items, .setup, .ex-preview, .pr-list, .manage, .colors, .slips { grid-template-columns: minmax(0, 1fr); }
+.missions, .progs, .history, .h-sets, .sets, .food-pick, .choice-list, .nlist, .wk-list, .rt-list, .next-list, .insights, .mvol, .rec-list, .rt-items, .setup, .ex-preview, .pr-list, .manage, .colors, .slips { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 760px) { .hlist { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1280px) { .hlist { grid-template-columns: 1fr 1fr 1fr; } }
 .hrow { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: var(--r); min-height: 72px; }
@@ -482,19 +475,11 @@ button.lvl:active { transform: scale(.98); }
 .tip { margin-top: 6px; color: var(--text-2); }
 
 /* ---------- Fuel ---------- */
-.date-nav { display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 4px; font-weight: 600; font-size: var(--fs-3); }
-.date-nav span { min-width: 84px; text-align: center; }
-.date-nav button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
-.date-nav button:hover:not(:disabled) { background: var(--fill-2); }
-.food-list { display: grid; gap: 2px; }
-.food-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: var(--fs-3); }
 .food-pick { margin-top: 12px; display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
 .food-pick button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r); text-align: left; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); transition: transform .2s, background-color .2s, border-color .2s, color .2s, box-shadow .2s, opacity .2s; }
 .food-pick button:hover { background: rgba(255, 255, 255, .07); }
 .food-pick button.added { background: color-mix(in srgb, var(--success) 18%, transparent); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
 .add-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent-hi); flex: none; }
-.custom-food { margin-top: 12px; padding: 12px; border-radius: var(--r); background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .06); }
-.custom-food summary { cursor: pointer; font-weight: 600; display: flex; gap: 8px; align-items: center; }
 
 /* ---------- Me ---------- */
 .profile-card { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; --tc: var(--xp); }
@@ -1302,7 +1287,7 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 4px; 
    cost is two screen-sized pictures, not a page-tall layer) and the tab pill slides between tabs. */
 
 /* Sliding pill behind the active tab (phone layout) */
-.nav-pill { position: absolute; left: 4px; top: 50%; width: calc((100% - 8px) / var(--nc, 5)); height: 54px; margin-top: -27px;
+.nav-pill { position: absolute; left: 4px; top: 50%; width: calc((100% - 8px) / var(--nc, 4)); height: 54px; margin-top: -27px;
   border-radius: 999px; pointer-events: none; box-shadow: var(--rim);
   background: radial-gradient(80% 90% at 50% 108%, color-mix(in srgb, var(--accent) 62%, transparent), transparent), rgba(255, 255, 255, .1);   /* a light behind the glass, under the open tab */
   transform: translateX(calc(var(--ni, 0) * 100%)); transition: transform .42s cubic-bezier(.3, 1.25, .4, 1); view-transition-name: nav-pill; }
@@ -1354,8 +1339,6 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 4px; 
 .slider-row.off input { opacity: .35; pointer-events: none; }   /* a tap on a locked slider explains the plan */
 .slider-row label > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
 button.nrow.lock { width: 100%; text-align: left; }
-.nav-lock { position: absolute; right: -8px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: #1c1c20; color: var(--text-2); }
-.nav-lock .ic, .nav-btn .nav-lock .ic { width: 9px; height: 9px; stroke-width: 2.6; }
 .pay-head { text-align: center; padding: 4px 6px 0; }
 .pay-head h2 { margin: 12px 0 6px; font-size: var(--fs-5); }
 .pay-logo { display: inline-grid; place-items: center; border-radius: var(--r); box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
@@ -1494,7 +1477,7 @@ button.nrow.lock { width: 100%; text-align: left; }
 .ia-delta.down { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .ia-delta.flat { color: var(--text-2); background: var(--fill-2); }
 
-.ia-pillars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 18px; text-align: center; }
+.ia-pillars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; text-align: center; }
 .ia-pillar { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
 .ia-pillar .ring { margin-bottom: 5px; }
 .ia-pillar .ring-in .ic { color: var(--pc); width: 18px; height: 18px; }
@@ -1557,8 +1540,6 @@ button.nrow.lock { width: 100%; text-align: left; }
 .ia-tip-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2); font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .ia-tip b { display: block; font-size: var(--fs-3); margin-bottom: 3px; line-height: 1.3; }
 .ia-tip p { line-height: 1.45; }
-.ia-foods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.ia-foods .chip { white-space: normal; }
 
 .ia-cmp { display: grid; font-size: var(--fs-2); }
 .ia-cmp-h, .ia-cmp-r { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr) 72px; align-items: center; gap: 8px; }
@@ -1584,10 +1565,6 @@ button.nrow.lock { width: 100%; text-align: left; }
 .ia-day i { width: 6px; height: 6px; border-radius: 50%; margin-top: 3px; }
 .ia-day.on { background: color-mix(in srgb, var(--tc) 16%, transparent); border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
 
-.ia-meter { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; margin-bottom: 12px; font-size: var(--fs-2); }
-.ia-meter span { color: var(--text-2); font-weight: 600; }
-.ia-meter b { font-variant-numeric: tabular-nums; }
-.ia-meter .bar { grid-column: span 2; }
 .ia-left { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .ia-arch { gap: 8px; }
@@ -1875,8 +1852,8 @@ button.nrow.lock { width: 100%; text-align: left; }
 
 /* Touch areas (audit M9, v1.38.0): small controls keep their look and get an invisible area of at least 44 × 44 px
    (Apple's minimum) around them. Neighbours that overlap: the one drawn later wins, which is the one nearer the finger. */
-:is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button) { position: relative; }
-:is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .date-nav button, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+:is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button) { position: relative; }
+:is(.icon-btn, .btn.sm, .btn.xs, .btn.claim, .seg button, .chip-btn, .link, .card-head .chip, .qpill, .chip-tap, .num-step button, .stepper button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
 /* The other big numbers that sit in plain <b> tags: ring centers, the small habit maps, Insights tiles, week stats */
 :is(.ring-in b, .hz-mini-b b, .ia-tile b, .wk-stats b) { font-family: var(--num); }
 /* A locked screen shows its example under the unlock card (M4): dimmed, untouchable, cut after about two screens */

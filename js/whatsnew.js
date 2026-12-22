@@ -10,6 +10,29 @@
 
 const RELEASES = [
   {
+    v: '1.46.0', date: '2026-12-22',
+    title: 'Training and habits, nothing else',
+    intro: 'Galeo now puts all its attention on your training and your habits.',
+    items: [
+      ['improved', 'Any amount keeps the streak', 'Your goal is 3 liters and you drank 1? The day counts for your streak. The whole goal still earns the XP and the perfect day.'],
+      ['improved', 'Percentages tell how much', 'That liter of 3 counts as 33% in your statistics, not as a full day. Your past days are counted again the same way, so some numbers may go down.'],
+      ['fixed', 'Habits of a few times a week', 'Doing your 3 days out of 3 a week now counts as the whole goal in your statistics. Before, it read 43%.'],
+      ['improved', 'Insights without food', 'Your score now comes from your training days and your habit goals. Tips, comparisons and reviews follow the same two.'],
+      ['improved', 'Fuel has left', 'The food and calorie section is gone. What you logged there stays saved with your data.'],
+      ['improved', 'Water is a normal habit', 'If you tracked water, its history came along, now in glasses. Want a reminder? Open the habit and set a time.'],
+    ],
+  },
+  {
+    v: '1.45.0', date: '2026-12-22',
+    title: 'Habit deck',
+    intro: 'A new widget for your home screen, in the newest Galeo app.',
+    items: [
+      ['new', 'One habit per card', 'Each habit gets its own card, with its color and heat map. Swipe down on the widget for the next one, up to go back.'],
+      ['new', 'Check off from the card', 'Tap the round button to mark the habit done. Tap the card to open it in Galeo.'],
+      ['improved', 'Same look as your widgets', 'The deck follows what you chose in Customize: tone, days and what it shows.'],
+    ],
+  },
+  {
     v: '1.44.1', date: '2026-12-21',
     title: 'A theme that grows with you',
     intro: 'Your helmet now decides how Galeo looks.',

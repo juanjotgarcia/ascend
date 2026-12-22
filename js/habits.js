@@ -1,7 +1,11 @@
 /* GALEO — advanced habits.
    Three kinds:  check (yes/no) · count (an amount: glasses, pages, minutes…) · quit (break a bad habit).
    Schedules: every day, chosen weekdays, or N times per week. Time of day groups the list.
-   Streaks respect schedules; quit habits track clean time live, with milestones, urges and slips. */
+   Streaks respect schedules; quit habits track clean time live, with milestones, urges and slips.
+   An amount answers three questions (v1.46), here with 1 liter of 3:
+     habitKept  did I do some of it?      yes → streaks and "N times a week"
+     habitDone  did I reach the goal?     no  → "2 of 5 done", the XP and the perfect day
+     habitPart  how much of the goal?     33% → every percentage: rings, 30-day, trends, rhythm, Insights, widgets */
 
 const HABIT_KINDS = {
   check: { name: 'Do it', sub: 'Yes / no each day', icon: 'check' },
@@ -23,6 +27,7 @@ const HABIT_SWATCHES = { Red: '#ff453a', Coral: '#ff7a59', Orange: '#ff9f0a', Ye
 const HABIT_TEMPLATES = [
   { name: 'Read the Bible', type: 'count', target: 10, unit: 'min', step: 5, icon: 'book', cat: 'faith', tod: 'morning' },
   { name: 'Pray', type: 'check', icon: 'cross', cat: 'faith', tod: 'morning' },
+  { name: 'Drink water', type: 'count', target: 3, unit: 'liters', step: 0.5, icon: 'drop', cat: 'fuel', tod: 'any' },
   { name: 'Push-ups through the day', type: 'count', target: 100, unit: 'reps', step: 10, icon: 'bolt', cat: 'body', tod: 'any' },
   { name: 'Walk', type: 'count', target: 8000, unit: 'steps', step: 1000, icon: 'mountain', cat: 'body', tod: 'any' },
   { name: 'Read a book', type: 'count', target: 20, unit: 'pages', step: 5, icon: 'book', cat: 'mind', tod: 'evening' },
@@ -41,7 +46,7 @@ let habitDay = today(), habitTod = 'all', habitMonth = today().slice(0, 7), habi
 
 /* ---------- Model ---------- */
 function normHabit(h) {
-  if (!h.type) h.type = (h.auto === 'water' || h.auto === 'protein') ? 'count' : 'check';
+  if (!h.type) h.type = h.auto === 'protein' ? 'count' : 'check';
   if (!h.sched) h.sched = { kind: 'daily', days: [0, 1, 2, 3, 4, 5, 6], times: 3 };
   if (!h.tod) h.tod = ({ pray: 'morning', word: 'morning', sleep: 'morning', stretch: 'evening', grateful: 'evening' })[h.id] || 'any';
   if (!h.cat) h.cat = 'body';
@@ -52,8 +57,8 @@ function normHabit(h) {
   return h;
 }
 const habitColor = h => h.color || 'var(--accent)';   // the accent is the palette's, or the song's while one plays
-/* Water and protein fill in by themselves from Fuel, so without the Nutrition plan they step aside (nothing is deleted) */
-const habitAway = h => (h.auto === 'water' || h.auto === 'protein') && !can('nutrition');
+/* The old protein habit filled in by itself from Fuel, which left the app in v1.46: it steps aside (nothing is deleted) */
+const habitAway = h => h.auto === 'protein';
 const activeHabits = () => S.habits.filter(h => !h.archived && !habitAway(h));
 /* How many more habits fit in the plan. Everything that adds a habit or brings one back asks here: New habit, saving
    the editor, Restore and Faith mode. Someone who has more from a plan that ended keeps using them all, and can add
@@ -69,29 +74,56 @@ function isDue(h, k = today()) {
   if (k < (h.created || '0')) return false;
   return h.sched.kind === 'days' ? h.sched.days.includes(parseDay(k).getDay()) : true;
 }
-function habitTarget(h, k = today()) {
-  if (h.auto === 'water') return Math.max(1, Math.round(targets(k).water / S.settings.glassMl));
-  if (h.auto === 'protein') return targets(k).protein;
+function habitTarget(h) {
   if (h.type === 'count') return h.target || 1;
   return 1;
 }
 function habitValue(h, k = today()) {
-  if (h.auto === 'water') return dayTotals(k).water / S.settings.glassMl;
-  if (h.auto === 'protein') return dayTotals(k).p;
   if (h.auto === 'train') return workoutsOn(k).length > 0 || S.skillLog.some(l => l.date === k) ? 1 : 0;
   if (h.type === 'quit') return quitCleanOn(h, k) ? 1 : 0;
   if (h.type === 'count') return (S.habitVals[k] || {})[h.id] || 0;
   return (S.habitLog[k] || []).includes(h.id) ? 1 : 0;
 }
-function habitDone(h, k = today()) {
-  if (h.auto === 'water') return dayTotals(k).water >= targets(k).water;
-  return habitValue(h, k) >= habitTarget(h, k);
+const habitDone = (h, k = today()) => habitValue(h, k) >= habitTarget(h);   // the whole goal
+const habitKept = (h, k = today()) => habitValue(h, k) > 0;                 // something of it: 1 liter of 3 still counts as showing up
+const habitPart = (h, k = today()) => clamp(habitValue(h, k) / habitTarget(h));   // how much of the goal, 0–1: 1 liter of 3 = 0.33. Above the goal is still 1
+const goalPct = p => p >= 1 ? 100 : p > 0 ? clamp(Math.round(p * 100), 1, 99) : 0;   // 0–1 → a whole %. 100 only when it's really all of it
+/* The part of the goals reached between two days, 0–1. rows = goalRows(from, to). Every habit weighs its days, and one of
+   "3 times a week" weighs 3 days in 7. Today isn't over, so it counts only if it lifts the result (or if it's all there is). */
+function goalShare(rows) {
+  const upTo = now => {
+    let got = 0, of = 0;
+    for (const r of rows) {
+      const days = now ? r.days : r.days.filter(k => k !== today()), n = days.length; if (!n) continue;
+      const weekly = r.h.sched.kind === 'weekly', w = weekly ? Math.max(1, n * r.h.sched.times / 7) : n;
+      got += w * sum(days.map(k => weekly ? weekPart(r, weekKey(k), now) : habitPart(r.h, k))) / n; of += w;
+    }
+    return of ? got / of : 0;
+  };
+  return Math.round(Math.max(upTo(false), upTo(true)) * 1e9) / 1e9;   // without the crumbs of decimal math: 0.9999999999999999 is 1
+}
+/* One week of "3 times a week": the average of its 3 best days, so many half days never add up to a whole goal. A shorter
+   piece of a week asks for fewer days. A period of a week or more looks at whole weeks, also the ones its edges cut. */
+function weekPart({ h, from, to, days }, wk, now) {
+  const p = [], whole = daysBetween(from, to) >= 6, last = now ? today() : addDays(today(), -1);
+  for (let i = 0; i < 7; i++) { const k = addDays(wk, i); if (k <= last && (whole ? isDue(h, k) : days.includes(k))) p.push(habitPart(h, k)); }
+  const m = Math.max(1, Math.round(h.sched.times * p.length / 7));
+  return sum(p.sort((a, b) => b - a).slice(0, m)) / m;
+}
+/* One row per habit (or only one of them) with the days it was due: { h, from, to, days } */
+function goalRows(from, to, only) {
+  const R = new Map();
+  for (let k = from; k <= to && k <= today(); k = addDays(k, 1)) for (const h of only ? (isDue(only, k) ? [only] : []) : buildDue(k)) {
+    if (!R.has(h.id)) R.set(h.id, { h, from, to, days: [] });
+    R.get(h.id).days.push(k);
+  }
+  return [...R.values()];
 }
 const quitRunStart = h => Math.max(h.quitStart, ...h.slips.map(s => s.t));
 function quitCleanOn(h, k) { return k >= dayOf(h.quitStart) && !h.slips.some(s => dayOf(s.t) === k); }
 function weekCount(h, wk) {
   let n = 0;
-  for (let i = 0; i < 7; i++) { const k = addDays(wk, i); if (k <= today() && k >= (h.created || '0') && habitDone(h, k)) n++; }
+  for (let i = 0; i < 7; i++) { const k = addDays(wk, i); if (k <= today() && k >= (h.created || '0') && habitKept(h, k)) n++; }
   return n;
 }
 
@@ -105,13 +137,13 @@ function habitStreak(h) {
     return n;
   }
   let k = today(), n = 0, g = 0;
-  if (isDue(h, k) && !habitDone(h, k)) k = addDays(k, -1);
-  while (g++ < 3700 && k >= h.created) { if (isDue(h, k)) { if (!habitDone(h, k)) break; n++; } k = addDays(k, -1); }
+  if (isDue(h, k) && !habitKept(h, k)) k = addDays(k, -1);
+  while (g++ < 3700 && k >= h.created) { if (isDue(h, k)) { if (!habitKept(h, k)) break; n++; } k = addDays(k, -1); }
   return n;
 }
 const streakUnit = h => h.sched.kind === 'weekly' && h.type !== 'quit' ? 'week' : 'day';
 function habitStats(h) {
-  const t = today(), k30 = addDays(t, -29), k7 = addDays(t, -6);
+  const t = today(), k7 = addDays(t, -6);
   if (h.type === 'quit') {
     const pts = [h.quitStart, ...h.slips.map(s => s.t).sort((a, b) => a - b), Date.now()];
     let best = 0; for (let i = 1; i < pts.length; i++) best = Math.max(best, pts[i] - pts[i - 1]);
@@ -119,23 +151,28 @@ function habitStats(h) {
     while (k <= t && g++ < 3700) { if (quitCleanOn(h, k)) clean++; k = addDays(k, 1); }
     return { current: habitStreak(h), best: Math.floor(best / 86400000), total: clean, slips: h.slips.length, urges: Object.values(h.urges).reduce((a, b) => a + b, 0) };
   }
-  let k = h.created < t ? h.created : t, run = 0, best = 0, total = 0, due30 = 0, done30 = 0, sum = 0, sum7 = 0, g = 0;
+  let k = h.created < t ? h.created : t, run = 0, best = 0, total = 0, full = 0, sum = 0, sum7 = 0, g = 0;
   while (k <= t && g++ < 3700) {
     if (isDue(h, k)) {
-      const d = habitDone(h, k);
+      const d = habitKept(h, k);
+      if (habitDone(h, k)) full++;
       if (d) { run++; total++; best = Math.max(best, run); } else if (k !== t) run = 0;
-      if (k >= k30 && (k !== t || d)) { due30++; if (d) done30++; }
     }
     if (h.type === 'count') { const v = habitValue(h, k); sum += v; if (k >= k7) sum7 += v; }
     k = addDays(k, 1);
   }
-  return { current: habitStreak(h), best: Math.max(best, habitStreak(h)), total, rate: due30 ? done30 / due30 : 0, sum, avg7: sum7 / 7 };
+  if (h.sched.kind === 'weekly') {   // its streak counts weeks, so the best one too
+    run = best = 0;
+    for (let wk = weekKey(h.created < t ? h.created : t); wk <= t; wk = addDays(wk, 7)) { if (weekCount(h, wk) >= h.sched.times) best = Math.max(best, ++run); else run = 0; }
+  }
+  return { current: habitStreak(h), best: Math.max(best, habitStreak(h)), total, full, sum, avg7: sum7 / 7 };
 }
 function habitsDue(k = today()) { return activeHabits().filter(h => isDue(h, k)); }
 function buildDue(k = today()) { return habitsDue(k).filter(h => h.type !== 'quit'); }
 function habitsDoneCount(k = today()) { return habitsDue(k).filter(h => habitDone(h, k)).length; }
 function dayCompletion(k) { const d = buildDue(k); return d.length ? d.filter(h => habitDone(h, k)).length / d.length : 0; }
-function activeDay(k) { return workoutsOn(k).length > 0 || buildDue(k).some(h => habitDone(h, k)); }
+function dayShare(k) { const d = buildDue(k); return d.length ? sum(d.map(h => habitPart(h, k))) / d.length : 0; }   // the same day in parts of a goal: 1 liter of 3 adds 0.33
+function activeDay(k) { return workoutsOn(k).length > 0 || buildDue(k).some(h => habitKept(h, k)); }
 function streak() {
   let k = today(), n = 0;
   if (!activeDay(k)) k = addDays(k, -1);
@@ -148,17 +185,10 @@ function perfectStreak() {
   while (n < 3650 && buildDue(k).length && dayCompletion(k) >= 1) { n++; k = addDays(k, -1); }
   return n;
 }
-function consistency30() {
-  let due = 0, done = 0;
-  for (let i = 0; i < 30; i++) { const k = addDays(today(), -i), d = buildDue(k); if (k < S.created) break; if (i === 0) { done += d.filter(h => habitDone(h, k)).length; due += d.filter(h => habitDone(h, k)).length; continue; } due += d.length; done += d.filter(h => habitDone(h, k)).length; }
-  return due ? done / due : 0;
-}
+function consistency30() { const a = addDays(today(), -29); return goalShare(goalRows(S.created > a ? S.created : a, today())); }
 
 /* XP for amounts, perfect days and clean-time milestones (idempotent: keys are unique) */
 function syncDailyXP(k = today()) {
-  const t = targets(k), d = dayTotals(k);
-  if (d.water >= t.water) addXP(`water:${k}`, 20, 'Water goal reached'); else removeXP(`water:${k}`);
-  if (d.p >= t.protein) addXP(`protein:${k}`, 20, 'Protein goal reached'); else removeXP(`protein:${k}`);
   for (const h of activeHabits()) {
     if (h.type === 'count' && !h.auto) { if (isDue(h, k) && habitDone(h, k)) habitXP(k, h); else removeXP(`habit:${k}:${h.id}`); }
     if (h.type === 'quit' && k === today()) {
@@ -213,7 +243,7 @@ function schedLabel(h) {
    ===================================================================== */
 function habitSub(h, k) {
   if (!isDue(h, k)) return `Rest · ${schedLabel(h)}`;
-  if (h.type === 'count' || h.auto === 'water' || h.auto === 'protein') return `<b>${fmtV(habitValue(h, k))}</b> / ${fmtV(habitTarget(h, k))} ${esc(h.auto === 'water' ? 'glasses' : h.auto === 'protein' ? 'g protein' : h.unit)}`;
+  if (h.type === 'count') return `<b>${fmtV(habitValue(h, k))}</b> / ${fmtV(habitTarget(h))} ${esc(h.unit)}${habitKept(h, k) && !habitDone(h, k) ? `<span> · ${goalPct(habitPart(h, k))}%</span>` : ''}`;
   if (h.auto === 'train') { const n = workoutsOn(k).length; return n ? `${n} workout${n > 1 ? 's' : ''} logged` : 'Log a workout or skill practice'; }
   if (h.sched.kind === 'weekly') return `<b>${weekCount(h, weekKey(k))}</b> / ${h.sched.times} this week`;
   return TODS[h.tod] === 'Anytime' ? schedLabel(h) : `${TODS[h.tod]} · ${schedLabel(h)}`;
@@ -222,12 +252,10 @@ function habitRing(h, k) {
   const done = habitDone(h, k), c = habitColor(h);
   if (!isDue(h, k)) return `<span class="hring off">${icon('moon', 'sm')}</span>`;
   if (done && h.type === 'check') return `<button class="hring done" data-act="${h.auto ? 'openHabit' : 'toggleHabit'}" data-id="${h.id}" aria-label="Done — tap to undo">${icon('check')}</button>`;
-  const r = 20, circ = 2 * Math.PI * r, pct = clamp(habitValue(h, k) / habitTarget(h, k));
+  const r = 20, circ = 2 * Math.PI * r, pct = habitPart(h, k);
   const dashed = pct === 0 && h.type === 'check';
   let act = 'toggleHabit', glyph = 'check', go = '';
-  if (h.auto === 'water') { act = 'habitWater'; glyph = done ? 'check' : 'plus'; }
-  else if (h.auto === 'protein') { act = ''; go = 'fuel'; glyph = done ? 'check' : 'flame'; }
-  else if (h.auto === 'train') { act = ''; go = 'train'; glyph = 'play'; }
+  if (h.auto === 'train') { act = ''; go = 'train'; glyph = 'play'; }
   else if (h.type === 'count') { act = 'habitInc'; glyph = done ? 'check' : 'plus'; }
   return `<button class="hring ${done ? 'full' : ''}" ${act ? `data-act="${act}"` : `data-go="${go}"`} data-id="${h.id}" aria-label="${h.type === 'count' ? `Add ${h.step || 1}` : 'Complete'}">
     <svg class="r" viewBox="0 0 46 46"><circle cx="23" cy="23" r="${r}" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="2.4" ${dashed ? 'stroke-dasharray="5 4.2"' : ''}/>
@@ -263,7 +291,7 @@ function quitCard(h, i = 0) {
 function weekStrip() {
   let out = '';
   for (let i = 6; i >= 0; i--) {
-    const k = addDays(today(), -i), pct = dayCompletion(k), d = parseDay(k);
+    const k = addDays(today(), -i), pct = dayShare(k), d = parseDay(k);
     out += `<button class="wday ${k === habitDay ? 'on' : ''} ${pct >= 1 ? 'full' : ''}" data-act="habitDayPick" data-k="${k}" aria-label="${fmtDate(k)}">
       <span>${DOW1[d.getDay()]}</span>${ring({ pct, size: 34, sw: 3.4, color: pct >= 1 ? 'var(--success)' : 'var(--accent)', glow: pct >= 1, inner: `<b>${d.getDate()}</b>` })}</button>`;
   }
@@ -283,12 +311,12 @@ function viewHabits() {
   <section class="hero habits-hero glass">
     <p class="eyebrow">${isToday ? 'Today' : relDay(k)} · Habits</p>
     <div class="row center gap">
-      ${ring({ pct: due.length ? done / due.length : 0, size: 112, sw: 10, color: done === due.length && due.length ? 'var(--success)' : 'var(--accent)', inner: `<b class="big">${done}<small>/${due.length}</small></b><span class="tiny muted">done</span>` })}
+      ${ring({ pct: dayShare(k), size: 112, sw: 10, color: done === due.length && due.length ? 'var(--success)' : 'var(--accent)', inner: `<b class="big">${done}<small>/${due.length}</small></b><span class="tiny muted">done</span>` })}
       <div class="grow">
         <h1 class="hero-title">${done === due.length && due.length ? 'Perfect day' : due.length - done === 1 ? 'One to go' : `${due.length - done} to go`}</h1>
         <div class="hero-stats">
           <div><b>${ps ? flame() : ''}${ps}</b><span>perfect days</span></div>
-          ${can('habitStats') ? `<div><b>${Math.round(consistency30() * 100)}%</b><span>30-day</span></div>` : ''}
+          ${can('habitStats') ? `<div><b>${goalPct(consistency30())}%</b><span>30-day</span></div>` : ''}
           ${quits.length ? `<div><b>${Math.max(...quits.map(habitStreak))}</b><span>days free</span></div>` : ''}
         </div>
       </div>
@@ -350,15 +378,13 @@ const habitHead = (h, meta) => `<div class="hz-head"><span class="hz-ic">${icon(
     <button class="icon-btn" data-act="editHabit" data-id="${h.id}" aria-label="Edit habit">${icon('edit', 'sm')}</button></div>${h.why ? `<p class="hz-why">“${esc(h.why)}”</p>` : ''}`;
 function buildSheet(h) {
   const k = habitDay, st = habitStats(h), done = habitDone(h, k), u = streakUnit(h);
-  const isCount = h.type === 'count' || h.auto === 'water' || h.auto === 'protein';
-  const v = habitValue(h, k), t = habitTarget(h, k), unit = h.auto === 'water' ? 'glasses' : h.auto === 'protein' ? 'g' : h.unit;
+  const v = habitValue(h, k), t = habitTarget(h), kept = h.type === 'count' && v > 0 && !done;
   const control = !isDue(h, k) ? `<p class="small muted mt center-t">Not scheduled ${k === today() ? 'today' : 'this day'} (${schedLabel(h)}).</p>`
-    : h.auto === 'water' ? `<div class="amount mt"><b>${fmtV(v)}<small> / ${fmtV(t)} ${unit}</small></b>${bar(v / t, habitColor(h))}</div><button class="btn teal wide mt" data-act="habitWater" data-id="${h.id}" data-sheet="1">${icon('drop', 'sm')} Add a glass (${S.settings.glassMl} ml)</button>`
-    : h.auto === 'protein' ? `<div class="amount mt"><b>${fmtV(v)}<small> / ${fmtV(t)} g</small></b>${bar(v / t, habitColor(h))}</div><button class="btn soft wide mt" data-go="fuel">${icon('fuel', 'sm')} Log food in Fuel</button>`
     : h.auto === 'train' ? `<button class="btn primary wide mt" data-go="train">${icon('play', 'sm')} Go train</button>`
     : h.type === 'count' ? `<div class="amount mt"><button class="round-btn glass" data-act="habitInc" data-id="${h.id}" data-d="-1" data-sheet="1" aria-label="Less">${icon('minus')}</button>
-        <div class="grow center-t"><b>${fmtV(v)}<small> / ${fmtV(t)} ${esc(unit)}</small></b>${bar(v / t, done ? 'var(--success)' : habitColor(h))}</div>
+        <div class="grow center-t"><b>${fmtV(v)}<small> / ${fmtV(t)} ${esc(h.unit)}</small></b>${bar(v / t, done ? 'var(--success)' : habitColor(h))}</div>
         <button class="round-btn glass" data-act="habitInc" data-id="${h.id}" data-d="1" data-sheet="1" aria-label="More">${icon('plus')}</button></div>
+        <p class="small muted center-t mt-s">${done ? 'Goal reached.' : kept ? `<b>${goalPct(habitPart(h, k))}% of the goal.</b> <span>This day already counts for your streak.</span>` : 'Any amount keeps your streak.'}</p>
         <div class="row gap-s mt-s wrap center-j">${[h.step * 2, h.step * 5].filter((x, i, a) => a.indexOf(x) === i).map(n => `<button class="chip-btn" data-act="habitInc" data-id="${h.id}" data-n="${n}" data-sheet="1">+${fmtV(n)}</button>`).join('')}
         <input class="inp sm" type="number" inputmode="decimal" id="habitAmt" placeholder="Amount" data-enter="habitAdd" data-id="${h.id}" data-noautofocus><button class="chip-btn" data-act="habitAdd" data-id="${h.id}">Add</button></div>`
     : `<div class="hd-actions">
@@ -406,7 +432,8 @@ function habitEditor() {
     ${d.type === 'count' && !locked ? `<div class="form-grid mt">
       <label class="field"><span>Daily goal</span><input class="inp" type="number" inputmode="decimal" name="target" value="${esc(d.target)}" data-input="hdraft"></label>
       <label class="field"><span>Unit</span><input class="inp" name="unit" value="${esc(d.unit)}" data-input="hdraft" placeholder="glasses, pages, min…"></label>
-      <label class="field"><span>Tap adds</span><input class="inp" type="number" inputmode="decimal" name="step" value="${esc(d.step)}" data-input="hdraft"></label></div>` : ''}
+      <label class="field"><span>Tap adds</span><input class="inp" type="number" inputmode="decimal" name="step" value="${esc(d.step)}" data-input="hdraft"></label></div>
+      <p class="tiny muted mt-s">Any amount keeps your streak. The whole goal earns the XP and the perfect day.</p>` : ''}
     ${d.type !== 'quit' && !locked ? `<div class="field mt"><span>Schedule</span>${seg('schedKind', [['daily', 'Every day'], ['days', 'Some days'], ['weekly', 'X per week']])}
       ${d.schedKind === 'days' ? `<div class="dows mt-s">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="${d.days.includes(i) ? 'on' : ''}" data-act="hdDay" data-v="${i}">${DOW3[i].slice(0, 2)}</button>`).join('')}</div>` : ''}
       ${d.schedKind === 'weekly' ? `<div class="row center gap mt-s"><button class="round-btn glass" data-act="hdTimes" data-d="-1">${icon('minus', 'sm')}</button><b class="big-num">${d.times}</b><span class="muted">times per week</span><button class="round-btn glass" data-act="hdTimes" data-d="1">${icon('plus', 'sm')}</button></div>` : ''}</div>` : ''}
@@ -479,12 +506,6 @@ const HABIT_ACT = {
     const inp = document.getElementById('habitAmt'), n = parseFloat(String(inp && inp.value).replace(',', '.'));
     if (!(n > 0)) return; const el = document.querySelector('[data-act=habitAdd]'); HABIT_ACT.habitInc({ id: d.id, n, sheet: 1 }, el || document.body);
   },
-  habitWater: (d, el) => {
-    addWater(S.settings.glassMl, today()); SFX.play('water'); fx(`[data-hid="${d.id}"]`, 'pop'); haptic();
-    const h = S.habits.find(x => x.id === d.id), r = el.getBoundingClientRect(); if (h && habitDone(h)) burst(r.left + r.width / 2, r.top + r.height / 2, 14);
-    refresh(); if (d.sheet) rerenderHabitSheet(d.id);
-  },
-  habitAuto: d => { const h = S.habits.find(x => x.id === d.id); if (h && h.auto === 'protein') go('fuel'); else if (h && h.auto === 'train') go('train'); },
   urge: (d, el) => {
     const h = S.habits.find(x => x.id === d.id), k = today(), n = (h.urges[k] || 0) + 1;
     h.urges[k] = n; if (n <= 5) addXP(`urge:${k}:${h.id}:${n}`, 5, 'Urge resisted');
@@ -520,9 +541,9 @@ const HABIT_ACT = {
     const base = d.id ? S.habits.find(h => h.id === d.id) : { id: 'h_' + uid(), created: today() };
     if ((!d.id && !habitFits()) || (d.type === 'quit' && base.type !== 'quit' && !requirePlan('quit'))) return;   // the real limit: whatever opened the editor
     Object.assign(base, { name, icon: d.icon, cat: d.cat, color: d.color || '', why: (d.why || '').trim(), tod: d.type === 'quit' ? 'any' : d.tod, remind: d.type === 'quit' ? '' : (d.remind || '') });
-    if (base.remind) {   // a time on one habit is a yes to habit reminders, not to water, workout and verse ones too
+    if (base.remind) {   // a time on one habit is a yes to habit reminders, not to workout and verse ones too
       const n = S.settings.notif;
-      if (!n.enabled) { n.enabled = true; n.workout.on = false; n.water.on = false; n.verse.on = false; askNotifPermission(); }
+      if (!n.enabled) { n.enabled = true; n.workout.on = false; n.verse.on = false; askNotifPermission(); }
       n.habits = true;
     }
     if (!d.auto) {

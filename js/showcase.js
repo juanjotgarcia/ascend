@@ -1,9 +1,9 @@
 /* GALEO — full plan comparison: every paid feature as a small live screen you can touch (v1.20.0).
 
-   Nothing here is a drawing or an image. Each preview calls the app's own screen code (viewFuel, missionsCard,
+   Nothing here is a drawing or an image. Each preview calls the app's own screen code (habitRow, missionsCard,
    coachTab…) with an example person's data, so it always matches the real screen: same parts, colors and language,
    in every future version too. That example person lives only in memory:
-   - demoBase() builds about ten weeks of training, habits and meals, as data, once a day.
+   - demoBase() builds about ten weeks of training and habits, as data, once a day.
    - Showcase.run() swaps S (and the few globals the screens read) for the example, calls the screen code and puts
      everything back, all in one go. Nothing of the example can reach the person's save, XP, reminders or the cloud.
    - demoHTML() renames data-act to x-data-act, so a tap in a preview can't reach the app's real actions. Each scene
@@ -33,7 +33,7 @@ function demoState() {
   const list = [h('sleep', 'Slept 7+ hours', 'moon', 'body', 'morning', 88), h('d_cold', 'Cold shower', 'drop', 'body', 'morning', 74),
     h('d_read', 'Read a book', 'book', 'mind', 'evening', 82, { type: 'count', target: 20, unit: 'pages', step: 5 }),
     h('train', 'Train or practice a skill', 'bolt', 'body', 'any', 0, { auto: 'train' }), h('stretch', 'Stretch / mobility 10 min', 'leaf', 'body', 'evening', 70),
-    h('water', 'Drink water', 'drop', 'fuel', 'any', 0, { auto: 'water' }), h('d_journal', 'Journal', 'edit', 'mind', 'evening', 78),
+    h('water', 'Drink water', 'drop', 'fuel', 'any', 76, { type: 'count', target: 3, unit: 'liters', step: 0.5 }), h('d_journal', 'Journal', 'edit', 'mind', 'evening', 78),
     h('d_walk', 'Walk', 'mountain', 'body', 'any', 66, { type: 'count', target: 8000, unit: 'steps', step: 1000 }), h('grateful', 'Gratitude: 3 things', 'heart', 'mind', 'evening', 80)];
   D.habits = list.map(x => x.h);
   for (let n = 89; n >= 0; n--) for (const { h: x, pct } of list) {
@@ -43,11 +43,6 @@ function demoState() {
   }
   D.habits.push(normHabit({ id: 'd_quit', name: 'No sugar & sweets', type: 'quit', icon: 'ban', cat: 'fuel', created: ago(40), quitStart: now - 40 * 864e5,
     slips: [{ t: now - 23.4 * 864e5, trigger: 'Stress', note: '' }], urges: { [ago(3)]: 2, [ago(1)]: 1, [t]: 1 } }));
-
-  // Food and water: about 2,700 kcal a day, part of today already logged
-  const item = (id, qty, meal) => { const f = FOODS.find(x => x.id === id); return { id: id + meal, foodId: id, name: f.name, unit: f.unit, qty, kcal: f.kcal * qty, p: f.p * qty, meal }; };
-  for (let n = 63; n > 0; n--) { const q = .88 + (hashStr('f' + n) % 25) / 100; D.food[ago(n)] = { water: 2000 + (hashStr('w' + n) % 6) * 250, items: [{ id: 'a', name: '', kcal: 780 * q, p: 38 * q, qty: 1, meal: 'Breakfast' }, { id: 'b', name: '', kcal: 1050 * q, p: 52 * q, qty: 1, meal: 'Lunch' }, { id: 'c', name: '', kcal: 870 * q, p: 40 * q, qty: 1, meal: 'Dinner' }] }; }
-  D.food[t] = { water: 1250, items: [item('egg', 3, 'Breakfast'), item('arepa', 2, 'Breakfast'), item('milk', 1, 'Breakfast'), item('chicken', 1.5, 'Lunch'), item('rice', 1.5, 'Lunch'), item('beans', 1, 'Lunch')] };
 
   // Ten weeks of training that gets a little harder every week
   D.levels = { vpull: 3, hrow: 1, hpush: 3, dip: 2, vpush: 0, squat: 1, hinge: 1, core: 1, calves: 0 };
@@ -75,20 +70,20 @@ function demoState() {
   for (const [n, v] of [[20, 4], [13, 6], [6, 9], [2, 12]]) D.skillLog.push({ date: ago(n), skill: 'handstand', step: 3, value: v });
   D.goal = { presetId: 'g_handstand', type: 'skill', skill: 'handstand', title: 'Freestanding Handstand', start: ago(40), deadline: addDays(t, 44), why: '', tests: [], target: SKILLS.handstand.steps.length, startValue: 1 };
   for (let n = 63; n >= 0; n -= 7) D.bodyweight.push({ date: ago(n), kg: Math.round((66 + (63 - n) * .028) * 10) / 10 });
-  for (let n = 60; n >= 0; n--) D.xpLog['water:' + ago(n)] = [n ? 70 + hashStr('x' + n) % 50 : 60, parseDay(ago(n)).getTime() + 9 * 36e5, 'Water goal reached'];
-  delete D.xpLog['water:' + t]; D.xpLog['weigh:' + t] = [60, now, 'Weekly weigh-in'];
+  for (let n = 60; n > 0; n--) D.xpLog['allhabits:' + ago(n)] = [70 + hashStr('x' + n) % 50, parseDay(ago(n)).getTime() + 9 * 36e5, 'Perfect day — all habits done'];
+  D.xpLog['weigh:' + t] = [60, now, 'Weekly weigh-in'];
   return D;
 }
 
 /* The globals the screens read besides S. demoVars() returns them; demoVars(list) sets them. */
 function demoVars(v) {
-  if (v) { [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, fuelDay, rtDraft, rtPicking] = v; Object.assign(HZ, v[10]); }
-  return [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, fuelDay, rtDraft, rtPicking, { ...HZ }];
+  if (v) { [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, rtDraft, rtPicking] = v; Object.assign(HZ, v[9]); }
+  return [habitMonth, habitDay, missionTab, insKind, insAt, insStripDone, recFilter, rtDraft, rtPicking, { ...HZ }];
 }
 function demoStart() {
   const t = today(), month = (parseDay(t).getDate() < 12 ? addDays(t.slice(0, 8) + '01', -1) : t).slice(0, 7);   // early in a month the last one says more
   const it = (ex, sets, lo, hi, rest) => ({ ex, sets, lo, hi, rest });
-  return [month, t, 'daily', 'week', addDays(t, -7), true, 'all', t,
+  return [month, t, 'daily', 'week', addDays(t, -7), true, 'all',
     { id: 'd_rt', name: LANG === 'es' ? 'Mi día de torso' : 'My upper body day', icon: 'edit', plan: false, inPlan: true, items: [it('pullup', 4, 5, 10, 120), it('g_bench_bb', 3, 6, 10, 120), it('dip', 3, 6, 12, 90), it('g_lateral', 3, 10, 15, 60)] }, false,
     { zoom: 'year', off: 0, day: '', allDay: '', allOff: 0, trend: 'w', pt: -1, allTrend: 'w', allPt: -1 }];
 }
@@ -109,7 +104,6 @@ const demoPop = (el, n = 16) => { const r = el.getBoundingClientRect(); burst(r.
 const demoLog = {   // the habit buttons, shared by the habit scenes
   toggleHabit: (D, d) => demoToggle(D.habitLog[today()] || (D.habitLog[today()] = []), d.id),
   habitInc: (D, d) => { const h = D.habits.find(x => x.id === d.id); setHabitValue(h, habitValue(h) + (d.n ? +d.n : (h.step || 1) * (+d.d || 1)), today()); return 'tap'; },
-  habitWater: D => { foodDay().water += D.settings.glassMl; return 'water'; },
 };
 const SHOW = [
   { id: 'habits', f: 'habits', say: 'Room for your whole routine', hint: 'Tap a circle to check it off', acts: demoLog,
@@ -130,12 +124,6 @@ const SHOW = [
     acts: { missionTab: (D, d) => { missionTab = d.v; }, manualMission: (D, d) => { D.claimed['done:' + d.key] = true; return 'check'; },
       claim: (D, d, el) => { D.xpLog[d.key] = [+d.xp, Date.now(), '']; demoPop(el); return 'coin'; } },
     play: [[900, 'tap', '[x-data-act=claim], [x-data-act=manualMission]'], [2100, 'tap', '[x-data-act=claim]'], [3400, 'tap', '[x-data-act=missionTab][data-v=weekly]'], [4500, 'tap', '[x-data-act=claim]']] },
-  { id: 'nutrition', f: 'nutrition', say: 'Fuel that matches your training', hint: 'Add a glass of water or some food',
-    view: () => viewFuel(),
-    acts: { water: (D, d) => { const f = foodDay(); f.water = Math.max(0, f.water + +d.ml); return 'water'; },
-      addFood: (D, d) => { const f = FOODS[(foodDay().items.length * 5 + 15) % FOODS.length]; foodDay().items.push({ id: 'n' + (++demoSeq), name: f.name, unit: f.unit, qty: 1, kcal: f.kcal, p: f.p, meal: d.meal }); return 'toggleOn'; },
-      delFood: (D, d) => { const f = foodDay(); f.items = f.items.filter(i => i.id !== d.id); return 'toggleOff'; } },
-    play: [[800, 'tap', '.btn.teal'], [1700, 'tap', '.btn.teal'], [2900, 'to', '[data-meal=Dinner]'], [4000, 'tap', '[data-meal=Dinner]'], [5000, 'tap', '[data-meal=Dinner]']] },
   { id: 'skills', f: 'skills', say: 'Learn the moves you admire', hint: 'Tap a skill to open its tree',
     ctrl: v => v.sk ? `<button class="chip-btn sm on" x-data-act="allSkills">${icon('left', 'xs')} All skills</button>` : '',
     view: v => v.sk ? skillSheet(v.sk) : skillsContent(),

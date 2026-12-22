@@ -29,7 +29,7 @@ const Native = {
   /* Exact reminder times (Android 12+ "Alarms & reminders"): 'granted' | 'denied' | 'na' (older app without the check).
      Opt-in: without it reminders still arrive, Android may just hold them a few minutes to save battery. */
   exact: null,
-  widgetsV: 0,   // 0 not known yet, 1 an app with only the two first widgets, 2 the glass ones
+  widgetsV: 0,   // 0 not known yet, 1 an app with only the two first widgets, 2 the glass ones, 5 also draws days with part of an amount
   ticks: [], ticking: false,   // habits checked on a widget, until they are counted
 
   init() {
@@ -43,7 +43,7 @@ const Native = {
     this.p.ledger.addListener('workoutAction', () => this.drain());
     this.p.ledger.addListener('nowPlayingChanged', () => Music.phoneEvent());   // a music app started, stopped or skipped
     this.p.notif.addListener('localNotificationActionPerformed', e => { const to = e && e.notification && e.notification.extra && e.notification.extra.to; if (to) go(to); });
-    this.p.notif.createChannel({ id: 'reminders', name: 'Reminders', description: 'Habits, workouts and water', importance: 4, vibration: true, visibility: 1 }).catch(() => { });
+    this.p.notif.createChannel({ id: 'reminders', name: 'Reminders', description: 'Habits and workouts', importance: 4, vibration: true, visibility: 1 }).catch(() => { });
     document.addEventListener('visibilitychange', () => {
       this.p.ledger.visible({ on: !document.hidden }).catch(() => { });
       if (document.hidden && this.timer) this.flush();   // going to the home screen: the widgets are about to be seen
@@ -207,7 +207,9 @@ const Native = {
       habits: [...open, ...due.filter(h => habitDone(h, k))].slice(0, 3).map(h => ({ name: tr(h.name), done: habitDone(h, k) })),
       w: widgetData(),   // the glass widgets; older apps ignore it
     }).then(r => {
+      const first = !this.widgetsV;
       this.widgetsV = (r && r.v) || 1;
+      if (first && this.widgetsV >= 5) return this.updateWidgets();   // the first data went out before knowing this app draws part days (widgetData)
       const pic = this.widgetsV > 1 && widgetHelmet(r.helm);
       if (pic) return this.p.ledger.widgetHelmet(pic);
     }).catch(e => console.warn('widgets', e));

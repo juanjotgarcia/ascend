@@ -1,4 +1,4 @@
-/* GALEO — game & training logic: progressive overload, PRs, nutrition targets,
+/* GALEO — game & training logic: progressive overload, PRs,
    habits, streaks, missions, achievements, goal progress and the Coach. */
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -232,29 +232,11 @@ function workoutVolume(w) {
 function totalTonnage() { return sum(S.workouts.map(w => workoutVolume(w).kg)); }
 function totalReps() { return sum(S.workouts.map(w => workoutVolume(w).reps)); }
 
-/* ---------- Nutrition ---------- */
-function targets(k = today()) {
-  const st = S.settings, p = S.profile;
-  const w = latestWeight() || 61, h = p.heightCm || 171, age = p.age || 22;
-  const bmr = 10 * w + 6.25 * h - 5 * age + (p.sex === 'f' ? -161 : 5);
-  const adj = { gain: 300, maintain: 0, cut: -400 }[p.bodyGoal] ?? 0;
-  const kcal = st.kcalTarget || Math.round((bmr * (p.activity || 1.7) + adj) / 50) * 50;
-  const protein = st.proteinTarget || Math.round(w * 1.8);
-  const trained = workoutsOn(k).length > 0 || isTrainingDay(k);
-  const water = st.waterTarget || Math.round((w * 35 + 500 + (trained ? 500 : 0)) / 250) * 250;
-  return { kcal, protein, water };
-}
-function dayTotals(k = today()) {
-  const d = peekFoodDay(k);
-  return { kcal: Math.round(sum(d.items.map(i => i.kcal))), p: Math.round(sum(d.items.map(i => i.p))), water: d.water || 0 };
-}
-function allFoods() { return [...S.customFoods, ...FOODS]; }
 
 /* Habits, streaks and daily habit XP live in habits.js */
 
 /* ---------- Missions ---------- */
-function fmtL(ml) { return ml >= 1000 ? `${(ml / 1000).toFixed(ml % 1000 ? 1 : 0)} L` : `${ml} ml`; }
-function questMission() {
+function questMission(k = today()) {
   const g = S.goal;
   if (!g) return { id: 'setgoal', title: 'Choose your Main Quest', icon: 'target', xp: 30, eval: () => ({ cur: S.goal ? 1 : 0, max: 1 }) };
   if (g.type === 'skill') {
@@ -272,19 +254,21 @@ function questMission() {
     return { id: 'quest', title: `Train ${FAMILIES[ex.fam].short.toLowerCase()} today`, sub: 'Main Quest', icon: 'star', xp: 50,
       eval: k => ({ cur: workoutsOn(k).some(w => w.entries.some(e => getEx(e.ex)?.fam === ex.fam)) ? 1 : 0, max: 1 }) };
   }
-  return { id: 'quest', title: 'Eat to your calorie target', sub: 'Main Quest', icon: 'star', xp: 50,
-    eval: k => ({ cur: dayTotals(k).kcal, max: Math.round(targets(k).kcal * 0.9) }) };
+  // A bodyweight goal: weigh in when the last one is a week old, otherwise the habits that carry it. Decided by the days
+  // before k, so the mission doesn't change under the person when they weigh in.
+  if (!S.bodyweight.some(b => b.date < k && b.date > addDays(k, -7))) return { id: 'quest', title: 'Weigh in today', sub: 'Main Quest', icon: 'star', xp: 50,
+    eval: d => ({ cur: S.bodyweight.some(b => b.date === d) ? 1 : 0, max: 1 }) };
+  return { id: 'quest', title: 'Complete 3 habits', sub: 'Main Quest', icon: 'star', xp: 50,
+    eval: d => ({ cur: habitsDoneCount(d), max: Math.max(1, Math.min(3, habitsDue(d).length)) }) };
 }
 function dailyMissions(k = today()) {
-  const t = targets(k), list = [questMission()];
+  const list = [questMission(k)];
   list.push(isTrainingDay(k)
     ? { id: 'workout', title: 'Complete a workout', icon: 'bolt', xp: 60, eval: d => ({ cur: workoutsOn(d).length, max: 1 }) }
     : { id: 'mobility', title: 'Rest day: 10 min of stretching', icon: 'leaf', xp: 25, manual: true });
   if (faithOn()) list.push({ id: 'faith', title: 'Read today\'s verse & pray', icon: 'cross', xp: 25, manual: true });
   const pool = [
-    { id: 'water',   title: `Drink ${fmtL(t.water)} of water`, icon: 'drop', xp: 30, eval: d => ({ cur: dayTotals(d).water, max: t.water }) },
-    { id: 'protein', title: `Eat ${t.protein} g of protein`, icon: 'flame', xp: 40, eval: d => ({ cur: dayTotals(d).p, max: t.protein }) },
-    { id: 'meals',   title: 'Log 3 meals', icon: 'leaf', xp: 20, eval: d => ({ cur: new Set(peekFoodDay(d).items.map(i => i.meal)).size, max: 3 }) },
+    { id: 'keep',    title: 'Do some of every habit', icon: 'flame', xp: 30, eval: d => { const due = buildDue(d); return { cur: due.filter(h => habitKept(h, d)).length, max: Math.max(1, due.length) }; } },
     { id: 'habits',  title: 'Complete 5 habits', icon: 'check', xp: 35, eval: d => ({ cur: habitsDoneCount(d), max: Math.max(1, Math.min(5, habitsDue(d).length)) }) },
   ];
   if (isTrainingDay(k)) pool.push(
@@ -297,7 +281,7 @@ function weeklyMissions(k = today()) {
   const wk = weekKey(k), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)).filter(d => d <= today());
   const list = [
     { id: 'wtrain', title: `Train ${S.profile.trainDays} days this week`, icon: 'bolt', xp: 200, eval: () => ({ cur: days.filter(d => workoutsOn(d).length).length, max: S.profile.trainDays }) },
-    { id: 'wwater', title: 'Hit your water goal 5 days', icon: 'drop', xp: 150, eval: () => ({ cur: days.filter(d => dayTotals(d).water >= targets(d).water).length, max: 5 }) },
+    { id: 'wperfect', title: 'Have 3 perfect days', icon: 'habits', xp: 150, eval: () => ({ cur: days.filter(d => dayCompletion(d) >= 1).length, max: 3 }) },
     faithOn() && { id: 'wfaith', title: 'Prayer & Scripture 5 days', icon: 'book', xp: 150, eval: () => ({ cur: days.filter(d => ['pray', 'word'].every(id => (S.habitLog[d] || []).includes(id))).length, max: 5 }) },
     { id: 'wweigh', title: 'Weigh in once', icon: 'scale', xp: 50, eval: () => ({ cur: S.bodyweight.some(b => b.date >= wk) ? 1 : 0, max: 1 }) },
   ];
@@ -341,12 +325,10 @@ function goalDaysLeft() { return S.goal ? daysBetween(today(), S.goal.deadline) 
 function checkAchievements() {
   const n = S.workouts.length, prs = sum(S.workouts.map(w => (w.prs || []).length));
   const steps = sum(Object.values(S.skills)), lvl = levelInfo().lvl, st = streak(), reps = totalReps();
-  const days = Object.keys(S.food);
-  const water7 = days.filter(d => dayTotals(d).water >= targets(d).water).length >= 7;
-  const prot7 = days.filter(d => dayTotals(d).p >= targets(d).protein).length >= 7;
+
   const rules = {
     first_workout: n >= 1, w10: n >= 10, w50: n >= 50, w100: n >= 100, first_pr: prs >= 1, pr10: prs >= 10,
-    streak7: st >= 7, streak30: st >= 30, skill1: steps >= 1, skill10: steps >= 10, hydrated7: water7, protein7: prot7,
+    streak7: st >= 7, streak30: st >= 30, skill1: steps >= 1, skill10: steps >= 10,
     reps1000: reps >= 1000, reps10000: reps >= 10000, lvl5: lvl >= 5, lvl10: lvl >= 10, lvl20: lvl >= 20,
     levelup_ex: !!S.flags?.levelupEx, goal_done: S.pastGoals.some(g => g.completed), weighin4: S.bodyweight.length >= 4,
     gym1: S.workouts.some(w => w.entries.some(e => isGym(getEx(e.ex)))), ton10: totalTonnage() >= 10000, ton100: totalTonnage() >= 100000,
@@ -356,6 +338,9 @@ function checkAchievements() {
   for (const a of fresh) addXP(`badge:${a.id}`, 50, `Badge: ${a.name}`);
   return fresh;
 }
+
+/* The badges to show: every one that can still be earned, and the retired ones this person has */
+const badgeList = () => ACHIEVEMENTS.filter(a => !a.retired || S.badges[a.id]);
 
 /* ---------- Daily content ---------- */
 function verseOfDay(k = today()) { return VERSES[hashStr('v' + k) % VERSES.length]; }
@@ -393,16 +378,19 @@ const COACH_TERMS = [
   { re: /\b(set|sets|serie|series)\b/, name: 'Set', say: 'a group of reps done in a row, then a rest. "3 × 8" means 3 sets of 8 reps.' },
   { re: /\b(rest time|descanso entre series|how long.*rest|cuanto descans)/, name: 'Rest between sets', say: 'about 1–2 minutes for most moves, 2–3 for heavy ones. Galeo starts the timer when you tick a set and learns how long you really need.' },
 ];
+/* "I drank 2 glasses" goes to the person's own water habit, whatever unit they count it in */
+const waterMl = u => { const x = String(u || '').trim().toLowerCase(); return /^ml/.test(x) ? 1 : /^(l$|lit)/.test(x) ? 1000 : /^(bottle|botella)/.test(x) ? 500 : /^(glass|vaso|cup|taza)/.test(x) ? S.settings.glassMl || 250 : 0; };
+const waterHabit = () => activeHabits().find(h => h.type === 'count' && waterMl(h.unit) && (h.id === 'water' || /water|agua/i.test(h.name)));
 function coachReply(input) {
   const raw = input.trim(), t = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // accents off, so Spanish "tomé" matches "tome"
   const has = (...w) => w.some(x => x instanceof RegExp ? x.test(t) : t.includes(x));
   const name = S.profile.name || 'friend';
-  const tg = targets(), tot = dayTotals(), li = levelInfo(), gp = goalProgress();
+  const li = levelInfo(), gp = goalProgress(), kgNow = latestWeight(), water = waterHabit();
   const v = VERSES[Math.floor(Math.random() * VERSES.length)];
   const faith = faithOn(), vtag = x => faith ? `\n\n_“${x.text}” — ${x.ref}_` : '', vchip = faith ? 'Give me a verse' : 'Motivate me';
-  /* The chat is free and always answers. What belongs to a plan (tracking water and food, reviews, the skill tree) says
+  /* The chat is free and always answers. What belongs to a plan (reviews, the skill tree) says
      which one, with a button; the advice around it stays. */
-  const nut = can('nutrition'), planBtn = f => ({ act: 'plans', f, label: `See ${PLAN_NAMES[FEATURES[f].need]}` });
+  const planBtn = f => ({ act: 'plans', f, label: `See ${PLAN_NAMES[FEATURES[f].need]}` });
 
   // --- Actions: log weight / water from natural language
   const wm = t.match(/(?:weigh|weight|i'?m|i am|am|peso|pese|estoy en)\D{0,12}(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|kilo|kilos)?\b/);
@@ -417,18 +405,15 @@ function coachReply(input) {
   }
   const wa = t.match(/(\d+(?:[.,]\d+)?)\s*(ml|l\b|liters?|litres?|litros?|glass(?:es)?|vasos?|cups?|tazas?|bottles?|botellas?)/);
   if (wa && has('drank', 'drink', 'water', 'had', 'add', 'tome', 'bebi', 'agua', 'agrega', 'anade', 'suma')) {
-    let n = parseFloat(wa[1].replace(',', '.')), u = wa[2];
-    let ml = u === 'ml' ? n : /^l|lit/.test(u) ? n * 1000 : /bottle|botella/.test(u) ? n * 500 : n * S.settings.glassMl;
-    ml = Math.round(ml);
-    if (!nut) return { text: `I can log your water with **Nutrition**, in the ${PLAN_NAMES[FEATURES.nutrition.need]} plan. Until then, a simple rule: one glass with every meal and one after training.${vtag(VERSE_WATER)}`, chips: ['What should I eat?', 'Today\'s workout'], action: planBtn('nutrition') };
+    const ml = parseFloat(wa[1].replace(',', '.')) * waterMl(wa[2]);
+    if (!water) return { text: `You don't have a water habit yet. Add “Drink water” in **Habits → New habit**, set the goal you want, and tell me again. Any amount keeps the streak.${vtag(VERSE_WATER)}`, chips: ['Today\'s workout', 'Help'], action: { act: 'habits', label: 'Open Habits' } };
     if (ml > 0 && ml <= 5000) {
-      addWater(ml);
-      const left = Math.max(0, tg.water - dayTotals().water);
-      return { text: `Added **${ml} ml** of water. ${left ? `${fmtL(left)} to go today.` : 'Water goal done for today! 💧'}${vtag(VERSE_WATER)}`, chips: ['What should I eat?', 'Today\'s workout'] };
+      setHabitValue(water, habitValue(water) + ml / waterMl(water.unit), today());
+      return { text: `Logged. **${fmtV(habitValue(water))} / ${fmtV(habitTarget(water))} ${tr(water.unit)}** today.\n${habitDone(water) ? 'Goal reached. 💧' : 'Today already counts for your streak.'}${vtag(VERSE_WATER)}`, chips: ['My progress', 'Today\'s workout'] };
     }
   }
 
-  if (has('help', 'what can you', 'commands', 'ayuda', 'que puedes', 'comandos')) return { text: `I'm **Caleb**, your coach. I read your logs and help you climb. Try:\n• “What should I train today?”\n• “What should I focus on?” — weak spots & stalls\n• “Am I recovered?”\n• “How's my progress?”\n• “I weigh 61.5 kg” — I'll log it\n${nut ? '• “I drank 2 glasses” — I\'ll log it\n' : ''}• “How much protein do I need?”\n• “I'm stuck on pull-ups”\n• “I'm sore / tired”\n• ${faith ? '“Give me a verse”' : '“Motivate me”'}`, chips: ['Today\'s workout', 'My progress', vchip] };
+  if (has('help', 'what can you', 'commands', 'ayuda', 'que puedes', 'comandos')) return { text: `I'm **Caleb**, your coach. I read your logs and help you climb. Try:\n• “What should I train today?”\n• “What should I focus on?” — weak spots & stalls\n• “Am I recovered?”\n• “How's my progress?”\n• “I weigh 61.5 kg” — I'll log it\n${water ? '• “I drank 2 glasses” — I\'ll log it\n' : ''}• “How much protein do I need?”\n• “I'm stuck on pull-ups”\n• “I'm sore / tired”\n• ${faith ? '“Give me a verse”' : '“Motivate me”'}`, chips: ['Today\'s workout', 'My progress', vchip] };
 
   /* ---------- What beginners ask first (audit M7, v1.42.0) ---------- */
   // Words: "what is RIR?", "qué significa RPE", or the word alone
@@ -457,11 +442,11 @@ function coachReply(input) {
     return { text: `Listen to your body, ${name}. **Sharp or joint pain is a stop sign** — muscle burn is fine, joint pain is not.\n• Skip the movement that hurts; train what doesn't.\n• Elbows/wrists: warm up longer, reduce volume for 1–2 weeks, avoid the end range that hurts.\n• If pain is sharp, swelling, or lasts more than a week, please see a doctor or physiotherapist.${vtag(VERSES[18])}`, chips: ['Plan a light day', 'Motivate me'] };
 
   if (has('sore', 'tired', 'exhausted', 'fatigue', 'no energy', 'light day', /\brest\b/, 'adolorid', 'agujetas', 'cansad', 'agotad', 'sin energia', 'descans'))
-    return { text: `Soreness means you challenged the muscle; it's not required for growth. Options:\n• **Light day:** mobility + skill practice (handstand / L-sit holds) at easy effort.\n${nut ? `• **Rest day:** walk, stretch, sleep 8 h, eat your protein (${tg.protein} g).` : '• **Rest day:** walk, stretch, sleep 8 h, eat enough protein.'}\n• A physical job counts as activity. If you worked hard today, a short session is enough.${vtag(VERSE_REST)}`, chips: ['How much protein?', vchip] };
+    return { text: `Soreness means you challenged the muscle; it's not required for growth. Options:\n• **Light day:** mobility + skill practice (handstand / L-sit holds) at easy effort.\n• **Rest day:** walk, stretch, sleep 8 h, eat enough protein.\n• A physical job counts as activity. If you worked hard today, a short session is enough.${vtag(VERSE_REST)}`, chips: ['How much protein?', vchip] };
 
   if (has('stuck', 'plateau', 'not improving', 'deload', 'no progress', 'stall', 'estancad', 'meseta', 'no mejoro', 'no avanzo', 'sin progres')) {
     const st = [...new Set([...stalled().map(e => e.name), ...coachReport().stall.filter(x => x.hard).map(x => keyName(x.key))])].slice(0, 4);
-    return { text: `${st.length ? `I see a stall in **${st.join(', ')}** (no improvement over 3 sessions). ` : 'Your numbers are still moving, but here\'s the plateau playbook: '}\n• **Deload** one week: same exercises, half the sets.\n${nut ? `• **Eat & sleep:** at ~${latestWeight() || '60'} kg, eat ~${tg.kcal} kcal and ${tg.protein} g protein. Under-eating is the #1 plateau cause.` : '• **Eat & sleep:** eat enough, with protein in every meal. Under-eating is the #1 plateau cause.'}\n• **Change the stimulus:** slow negatives (5 s), pauses at the hardest point, or add a backpack load.\n• **Grease the groove:** a few easy sets of the stuck move through the day.${vtag(VERSES[6])}`, chips: ['Today\'s workout', 'How much should I eat?'] };
+    return { text: `${st.length ? `I see a stall in **${st.join(', ')}** (no improvement over 3 sessions). ` : 'Your numbers are still moving, but here\'s the plateau playbook: '}\n• **Deload** one week: same exercises, half the sets.\n• **Eat & sleep:** eat enough, with protein in every meal. Under-eating is the #1 plateau cause.\n• **Change the stimulus:** slow negatives (5 s), pauses at the hardest point, or add a backpack load.\n• **Grease the groove:** a few easy sets of the stuck move through the day.${vtag(VERSES[6])}`, chips: ['Today\'s workout', 'How much should I eat?'] };
   }
 
   if (has('deload', 'fatigue', 'overtrain', 'recover', 'readiness', 'descarga', 'sobreentren', 'recupera')) {
@@ -486,11 +471,11 @@ function coachReply(input) {
   }
 
   if (has('water', 'hydrat', 'thirst', 'drink', 'agua', 'hidrat', /\bsed\b/, 'beber'))
-    return !nut ? { text: `A good target is about 35 ml per kilo of bodyweight, plus half a liter on training days.\nWorking or training in the heat? Add 500 ml–1 L, and a pinch of salt + lemon or panela helps replace sweat.\n\nCounting your glasses, with reminders, is in **Nutrition**, in the ${PLAN_NAMES[FEATURES.nutrition.need]} plan.`, chips: ['How much protein?', 'Today\'s workout'], action: planBtn('nutrition') }
-      : { text: `Today: **${fmtL(tot.water)} / ${fmtL(tg.water)}**. ${tot.water >= tg.water ? 'Goal done! 💧' : `${fmtL(tg.water - tot.water)} left.`}\nWorking or training in the heat? Add 500 ml–1 L, and a pinch of salt + lemon or panela helps replace sweat.\n\nTell me “I drank 2 glasses” and I'll log it.`, chips: ['I drank 1 glass', 'How much protein?'] };
+    return { text: `${water ? `Today: **${fmtV(habitValue(water))} / ${fmtV(habitTarget(water))} ${tr(water.unit)}**.\n` : ''}A good target is about 35 ml per kilo of bodyweight, plus half a liter on training days.\nWorking or training in the heat? Add 500 ml–1 L, and a pinch of salt + lemon or panela helps replace sweat.\n\n${water ? 'Tell me “I drank 2 glasses” and I\'ll log it.' : 'Want to keep track? Add “Drink water” in **Habits → New habit**.'}`,
+      chips: water ? ['I drank 1 glass', 'How much protein?'] : ['How much protein?', 'Today\'s workout'], ...(water ? {} : { action: { act: 'habits', label: 'Open Habits' } }) };
 
   if (has('protein', /\beat\b/, 'food', 'calor', 'diet', 'nutrition', 'meal', 'bulk', /\bgain\b/, 'mass', 'hungry', 'proteina', /\bcomer\b/, 'comida', 'dieta', 'nutricion', 'hambre', /\bmasa\b/, 'ganar peso'))
-    return { text: `${nut ? `Your targets: **${tg.kcal} kcal** and **${tg.protein} g protein** (1.8 g/kg).\nToday so far: ${tot.kcal} kcal · ${tot.p} g protein.` : `A solid rule: about 1.8 g of protein per kilo of bodyweight a day, spread over your meals. Your own targets and a food log are in **Nutrition**, in the ${PLAN_NAMES[FEATURES.nutrition.need]} plan.`}\n\nCheap, high-protein foods:\n• **Eggs** — 6 g each. 4 eggs = 25 g\n• **Beans/lentils + rice** — complete protein, ~20 g per plate\n• **Milk** — 8 g per glass; 2–3 glasses a day is easy protein & calories\n• **Canned tuna/sardines** — 22–28 g per can\n• **Fresh cheese, peanut butter, oats, plantain, potatoes** for calories\n\n${S.profile.bodyGoal === 'gain' ? 'To gain lean muscle: aim for +0.25 kg per week. Not gaining after 2 weeks? Add a glass of milk + a banana + 2 tbsp peanut butter (~450 kcal).' : ''}${vtag(VERSE_FOOD)}`, chips: ['I weigh 61 kg', 'Today\'s workout'], ...(nut ? {} : { action: planBtn('nutrition') }) };
+    return { text: `A solid rule: about 1.8 g of protein per kilo of bodyweight a day, spread over your meals.${kgNow ? `\nAt ${kgNow} kg, that is about **${Math.round(kgNow * 1.8)} g**.` : ''}\n\nCheap, high-protein foods:\n• **Eggs** — 6 g each. 4 eggs = 25 g\n• **Beans/lentils + rice** — complete protein, ~20 g per plate\n• **Milk** — 8 g per glass; 2–3 glasses a day is easy protein & calories\n• **Canned tuna/sardines** — 22–28 g per can\n• **Fresh cheese, peanut butter, oats, plantain, potatoes** for calories\n\n${S.profile.bodyGoal === 'gain' ? 'To gain lean muscle: aim for +0.25 kg per week. Not gaining after 2 weeks? Add a glass of milk + a banana + 2 tbsp peanut butter (~450 kcal).' : ''}${vtag(VERSE_FOOD)}`, chips: ['I weigh 61 kg', 'Today\'s workout'] };
 
   if (has('what should', 'today', 'train', 'workout', /\bplan\b/, 'routine', 'session', 'que entreno', 'que hago', 'hoy', 'entren', 'rutina', 'sesion')) {
     if (S.active) return { text: `You've got **${S.active.name}** in progress. Finish strong — head to Train.`, chips: ['Motivate me'] };

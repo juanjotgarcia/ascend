@@ -8,28 +8,29 @@
 
 const HZ = { zoom: 'year', off: 0, day: '', allDay: '', allOff: 0, trend: 'w', pt: -1, allTrend: 'w', allPt: -1 };
 const HZ_C = 12, HZ_G = 3, HZ_P = HZ_C + HZ_G, HZ_TOP = 18;   // square, gap, step and the row of month names
-const hzIsCount = h => h.type === 'count' || h.auto === 'water' || h.auto === 'protein';
-const hzUnit = h => h.auto === 'water' ? 'glasses' : h.auto === 'protein' ? 'g' : h.unit;
+const hzIsCount = h => h.type === 'count';
 const hzHabit = id => S.habits.find(h => h.id === id);
 /* The habit's color, and the text color that reads on top of it */
 const hzStyle = h => `--tc:${habitColor(h)};--hz-on:${!h.color ? 'var(--on-accent)' : h.color.startsWith('var(--') ? h.color.replace('var(--', 'var(--on-') : '#0b0b0d'}`;
 const hzStart = h => h.type === 'quit' ? dayOf(h.quitStart) : h.created;
 
 /* ---------- Numbers ---------- */
-/* How strong a day is: 1–4, 0 nothing done, 5 a slip, -1 it didn't count (not scheduled, or before the habit), -2 future */
+/* How strong a day is: 1–4 (4 = the whole goal), 0 nothing done, 5 a slip, -1 it didn't count (not scheduled, or before the habit), -2 future */
 function hzLevel(h, k) {
   if (k > today()) return -2;
-  if (!h) { const v = k < S.created ? -1 : dayCompletion(k); return v <= 0 ? v : Math.ceil(v * 4); }
+  if (!h) { if (k < S.created) return -1; const p = dayShare(k); return p >= 1 ? 4 : Math.min(3, Math.ceil(p * 4)); }
   if (h.type === 'quit') return k < dayOf(h.quitStart) ? -1 : quitCleanOn(h, k) ? 4 : 5;
   if (!isDue(h, k)) return -1;
   if (habitDone(h, k)) return 4;
-  return hzIsCount(h) ? Math.min(3, Math.ceil(habitValue(h, k) / habitTarget(h, k) * 4)) : 0;
+  return hzIsCount(h) ? Math.min(3, Math.ceil(habitValue(h, k) / habitTarget(h) * 4)) : 0;
 }
 /* n days from a date. id '' = all habits together */
 const hzLevels = memoState((id, from, n) => { const h = id ? hzHabit(id) : null; return Array.from({ length: n }, (_, i) => hzLevel(h, addDays(from, i))); });
 
 /* The trend, oldest first: { a, b: first and last day, v: height, done, due }.
-   d = the last 30 days (amounts) · w = 12 weeks · m = 12 months. Periods before the habit existed are left out. */
+   d = the last 30 days (amounts) · w = 12 weeks · m = 12 months. Periods before the habit existed are left out.
+   A height in % (all habits together), the week's rhythm and the 30 days count each day by the part of the goal reached
+   (habitPart: 1 liter of 3 = 33%). "done" for one habit is a number of days: those with any of it (habitKept). */
 const hzSeries = memoState((id, mode) => {
   const h = id ? hzHabit(id) : null, t = today(), from = h ? hzStart(h) : S.created, out = [];
   const span = i => {
@@ -39,20 +40,20 @@ const hzSeries = memoState((id, mode) => {
   };
   for (let i = mode === 'd' ? 29 : 11; i >= 0; i--) {
     const [a, b] = span(i); if (b < from) continue;
+    if (!h) { out.push({ a, b, v: goalShare(goalRows(a < from ? from : a, b)) * 100 }); continue; }
     let done = 0, due = 0, v = 0;
     for (let k = a < from ? from : a; k <= b && k <= t; k = addDays(k, 1)) {
-      if (!h) { const l = buildDue(k), n = l.filter(x => habitDone(x, k)).length; done += n; due += l.length; continue; }
       if (h.type === 'quit') { v += h.urges[k] || 0; continue; }
       if (!isDue(h, k)) continue;
-      const ok = habitDone(h, k); due++; if (ok) done++;
+      const ok = habitKept(h, k); due++; if (ok) done++;
       if (hzIsCount(h)) v += habitValue(h, k);
     }
-    out.push({ a, b, done, due, v: !h ? (due ? done / due * 100 : 0) : h.type === 'quit' || hzIsCount(h) ? v : done });
+    out.push({ a, b, done, due, v: h.type === 'quit' || hzIsCount(h) ? v : done });
   }
   return out;
 });
 
-/* Monday → Sunday over the last 12 weeks: how often it gets done on each day (quit habits: how many urges) */
+/* Monday → Sunday over the last 12 weeks: how much of the goal gets done on each day (quit habits: how many urges) */
 const hzDow = memoState(id => {
   const h = id ? hzHabit(id) : null, t = today(), from = h ? hzStart(h) : S.created, R = Array.from({ length: 7 }, () => [0, 0]);
   for (let i = 0; i < 84; i++) {
@@ -60,17 +61,18 @@ const hzDow = memoState(id => {
     const r = R[(parseDay(k).getDay() + 6) % 7];
     for (const x of h ? (isDue(h, k) ? [h] : []) : buildDue(k)) {
       if (x.type === 'quit') { r[0] += x.urges[k] || 0; r[1]++; continue; }
-      const ok = habitDone(x, k); if (!ok && k === t) continue;   // today isn't over
-      r[1]++; if (ok) r[0]++;
+      const p = habitPart(x, k); if (p < 1 && k === t) continue;   // today isn't over
+      r[1]++; r[0] += p;
     }
   }
   const n = sum(R.map(r => r[1])), top = Math.max(...R.map(r => r[0]), 1);
   return { n, rate: R.map(([d, u]) => !u ? null : h && h.type === 'quit' ? d / top : d / u), count: R.map(r => r[0]) };
 });
-const hzRate = memoState((id, back) => {   // done / due over 30 days, starting `back` days ago
+/* 30 days, starting `back` days ago: d of u days had some of it; r = the part of the goal reached, 0–1 */
+const hzRate = memoState((id, back) => {
   const h = hzHabit(id); let d = 0, u = 0;
-  for (let i = back; i < back + 30; i++) { const k = addDays(today(), -i); if (!isDue(h, k)) continue; const ok = habitDone(h, k); if (!ok && !i) continue; u++; if (ok) d++; }
-  return { d, u, r: u ? d / u : 0 };
+  for (let i = back; i < back + 30; i++) { const k = addDays(today(), -i); if (!isDue(h, k)) continue; const ok = habitKept(h, k); if (!ok && !i) continue; u++; if (ok) d++; }
+  return { d, u, r: goalShare(goalRows(addDays(today(), -back - 29), addDays(today(), -back), h)) };
 });
 const hzDayName = i => { const s = fmtDate(addDays('2024-01-01', i), { weekday: 'long' }); return s[0].toUpperCase() + s.slice(1); };   // 2024-01-01 was a Monday
 
@@ -88,7 +90,8 @@ function hzSay(h, st) {
     if (lo[0] < .6 && hi[0] - lo[0] >= .3) return `${hzDayName(lo[1])} is where it slips. Plan that day first.`;
   }
   if (P.u >= 10 && up <= -10) return `Down ${-up} points on the 30 days before. Start with today.`;
-  return R.r >= .8 ? 'Solid. This is part of your life now.' : R.r >= .5 ? 'More days than not. Keep it easy to start.' : 'Make it smaller. Two minutes still count.';
+  if (hzIsCount(h) && R.r < .8 && R.d >= R.u * .8) return 'You show up almost every day. Now get a little closer to the goal.';
+  return R.r >= .8 ? 'Solid. This is part of your life now.' : R.r >= .5 && R.d >= R.u / 2 ? 'More days than not. Keep it easy to start.' : 'Make it smaller. Two minutes still count.';
 }
 
 /* ---------- The heat map ---------- */
@@ -129,7 +132,7 @@ function hzDayText(h, k) {
   if (!h) { const d = buildDue(k); return l === -1 || !d.length ? 'Nothing to do that day' : `${d.filter(x => habitDone(x, k)).length} of ${d.length} habits`; }
   if (h.type === 'quit') return l === 5 ? 'A slip' : l === 4 ? 'A clean day' : 'Before you started';
   if (l === -1) return k < h.created ? 'Before you started' : 'Not scheduled';
-  if (hzIsCount(h)) return `${fmtV(habitValue(h, k))} / ${fmtV(habitTarget(h, k))} <i>${esc(hzUnit(h))}</i>`;   // the unit on its own, so it gets translated
+  if (hzIsCount(h)) return `${fmtV(habitValue(h, k))} / ${fmtV(habitTarget(h))} <i>${esc(h.unit)}</i><span> · ${goalPct(habitPart(h, k))}%</span>`;   // the unit on its own, so it gets translated
   return l === 4 ? 'Done' : k === today() ? 'Still open' : 'Missed';
 }
 const hzFoot = (h, k, steps) => `<div class="hz-foot"><p>${k ? `<b>${esc(fmtDate(k))}</b> <span>${hzDayText(h, k)}</span>` : '<span>Tap a day</span>'}</p>
@@ -174,7 +177,7 @@ function hzTrendCard(h) {
   const pts = hzSeries(h ? h.id : '', mode), pt = all ? HZ.allPt : HZ.pt, sel = pt >= 0 && pt < pts.length ? pt : pts.length - 1, p = pts[sel];
   const goal = mode === 'd' ? habitTarget(h) : 0, max = all ? 100 : Math.max(goal * 1.15, ...pts.map(x => x.v), mode === 'w' && !count && !quit ? 7 : 1) || 1;
   const when = !p ? '' : sel === pts.length - 1 ? { d: 'Today so far', w: 'This week so far', m: 'This month so far' }[mode] : mode === 'd' ? fmtDate(p.a) : mode === 'w' ? `${fmtDate(p.a, { month: 'short', day: 'numeric' })} – ${fmtDate(p.b, { month: 'short', day: 'numeric' })}` : fmtDate(p.a, { month: 'long', year: 'numeric' });
-  const val = !p ? '' : all ? `${Math.round(p.v)}<small class="pc">%</small>` : quit ? `${p.v}<small> urges resisted</small>` : count ? `${fmtV(p.v)}<small> ${esc(hzUnit(h))}</small>` : `${p.done}<small> of ${p.due} ${p.due === 1 ? 'day' : 'days'}</small>`;
+  const val = !p ? '' : all ? `${goalPct(p.v / 100)}<small class="pc">%</small>` : quit ? `${p.v}<small> urges resisted</small>` : count ? `${fmtV(p.v)}<small> ${esc(h.unit)}</small>` : `${p.done}<small> of ${p.due} ${p.due === 1 ? 'day' : 'days'}</small>`;
   return `<section class="hz-card"><div class="hz-top"><h3>${quit ? 'Urges resisted' : 'Trend'}</h3>${hzSeg(all ? 'hzAllTrend' : 'hzTrend', opts, mode)}</div>
     ${pts.length < 2 ? `<p class="hz-empty">${mode === 'm' ? 'This line starts with your second month.' : mode === 'w' ? 'This line starts with your second week.' : 'This line starts tomorrow.'}</p>`
       : `<p class="hz-read"><b>${val}</b><span>${esc(when)}</span></p><div class="hz-plot">${hzArea(pts, { max, goal, sel, act: all ? 'hzAllPt' : 'hzPt', id: h ? h.id : '' })}</div>
@@ -191,7 +194,7 @@ function hzRhythmCard(h) {
     : best[0] - low[0] < .12 ? 'Every day is about the same. That is what a habit looks like.' : `${hzDayName(best[1])} is your best day. ${hzDayName(low[1])} is the hardest.`;
   return `<section class="hz-card"><div class="hz-top"><h3>Your week</h3><span class="tiny muted">12 weeks</span></div>
     <p class="hz-say">${say}</p>
-    <div class="hz-week${enough ? '' : ' off'}">${D.rate.map((v, i) => `<div class="${best && best[1] === i ? 'best' : ''}"><span class="hz-pct">${v === null || !enough ? '' : quit ? D.count[i] || '' : Math.round(v * 100) + '%'}</span><span class="hz-bar"><i style="transform:translateY(${v === null || !enough ? 100 : Math.round((1 - Math.max(v, .04)) * 100)}%)"></i></span><b>${DOW1[(i + 1) % 7]}</b></div>`).join('')}</div></section>`;
+    <div class="hz-week${enough ? '' : ' off'}">${D.rate.map((v, i) => `<div class="${best && best[1] === i ? 'best' : ''}"><span class="hz-pct">${v === null || !enough ? '' : quit ? D.count[i] || '' : goalPct(v) + '%'}</span><span class="hz-bar"><i style="transform:translateY(${v === null || !enough ? 100 : Math.round((1 - Math.max(v, .04)) * 100)}%)"></i></span><b>${DOW1[(i + 1) % 7]}</b></div>`).join('')}</div></section>`;
 }
 
 /* ---------- Inside a habit ---------- */
@@ -207,10 +210,10 @@ function hzHabitStats(h, st) {
     ${st.urges ? hzTrendCard(h) : ''}${hzRhythmCard(h)}`;
   const R = hzRate(h.id, 0), week = streakUnit(h) === 'week', amount = h.type === 'count';
   const un = n => week ? (n === 1 ? 'week' : 'weeks') : n === 1 ? 'day' : 'days';
-  return `<section class="hz-card hz-hero">${ring({ pct: R.r, size: 112, sw: 10, color: 'var(--tc)', glow: false, inner: `<b class="day-num"><span data-count="${Math.round(R.r * 100)}" data-ck="hz">${Math.round(R.r * 100)}</span><small>%</small></b>` })}
-      <div class="grow"><p class="day-say">${hzSay(h, st)}</p><p class="small muted mt-xs">${R.d} of the last ${R.u} days</p></div></section>
+  return `<section class="hz-card hz-hero">${ring({ pct: R.r, size: 112, sw: 10, color: 'var(--tc)', glow: false, inner: `<b class="day-num"><span data-count="${goalPct(R.r)}" data-ck="hz">${goalPct(R.r)}</span><small>%</small></b>` })}
+      <div class="grow"><p class="day-say">${hzSay(h, st)}</p>${amount ? `<p class="small muted mt-xs">${goalPct(R.r)}% of your goal on average</p><p class="small muted">Some of it on ${R.d} of the last ${R.u} days</p>` : `<p class="small muted mt-xs">${R.d} of the last ${R.u} days</p>`}</div></section>
     ${hzMapCard(h)}
-    ${hzTiles([[st.current, 'Current streak', 'flame', un(st.current)], [st.best, 'Best streak', 'trophy', un(st.best)], [fmtN(st.total), 'Days done', 'check'],
+    ${hzTiles([[st.current, 'Current streak', 'flame', un(st.current)], [st.best, 'Best streak', 'trophy', un(st.best)], [fmtN(st.full), 'Days done', 'check'],
       amount ? [fmtN(st.sum), `<i>${esc(h.unit)}</i> <i>in total</i>`, 'plus'] : [hzSeries(h.id, 'm').slice(-1)[0].done, 'This month', 'calendar', 'days']])}
     ${hzTrendCard(h)}${hzRhythmCard(h)}`;
 }
@@ -228,7 +231,7 @@ function hzMini(h) {
   return `<button class="hz-mini" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">
     <span class="hz-mini-t">${icon(h.icon || 'check', 'xs')}<b>${esc(h.name)}</b></span>
     <svg viewBox="-1.5 -1.5 114 81" aria-hidden="true">${hzPaths(L, i => [i % 7 * 16.2, Math.floor(i / 7) * 16.2], 13.5)}${(i => `<rect class="hz-now" x="${i % 7 * 16.2 - 1}" y="${Math.floor(i / 7) * 16.2 - 1}" width="15.5" height="15.5" rx="4.5"/>`)(daysBetween(start, today()))}</svg>
-    <span class="hz-mini-b"><b>${R ? Math.round(R.r * 100) + '%' : `${st}<small> ${st === 1 ? 'day free' : 'days free'}</small>`}</b>${R && st ? `<span>${flame()}${st}</span>` : ''}</span></button>`;
+    <span class="hz-mini-b"><b>${R ? goalPct(R.r) + '%' : `${st}<small> ${st === 1 ? 'day free' : 'days free'}</small>`}</b>${R && st ? `<span>${flame()}${st}</span>` : ''}</span></button>`;
 }
 function hzHabitsCards() {
   const list = activeHabits();

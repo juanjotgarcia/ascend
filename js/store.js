@@ -35,8 +35,8 @@ function defaultState() {
     skills: {},            // skillId -> number of steps achieved
     skillLog: [],          // { date, skill, step, value }
     bodyweight: [],        // { date, kg }
-    food: {},              // date -> { water: ml, items: [{id, foodId, name, qty, kcal, p, meal}] }
-    customFoods: [],
+    food: {},              // date -> { water: ml, items: [...] }: from the Fuel screen, which left in v1.46. Nothing writes it now;
+    customFoods: [],       // it stays in the save (with the kcal/protein/water targets in settings) so the person's log isn't lost
     habits: DEFAULT_HABITS.filter(h => !h.faith).map(({ later, ...h }) => normHabit({ ...h, created: today(), ...(later ? { archived: true } : {}) })),   // Faith mode adds the rest
     habitLog: {},          // date -> [habitId] (yes/no habits)
     habitVals: {},         // date -> {habitId: amount} (amount habits)
@@ -147,8 +147,25 @@ function migrate(s) {
     if (!h.cat) h.cat = def ? def.cat : 'body';
     if (def && h.id === 'water' && h.name === 'Hit water goal') h.name = def.name;
   }
-  S = s; s.habits.forEach(normHabit);   // types, schedules, time of day (habits.js)
+  S = s; waterFromFuel(s); s.habits.forEach(normHabit);   // types, schedules, time of day (habits.js)
   return s;
+}
+/* v1.46: "Drink water" used to fill in by itself from the Fuel screen. It becomes a normal amount habit in glasses, with the
+   goal it had and its history. Runs once: afterwards the habit has no `auto`. */
+function waterFromFuel(s) {
+  const h = s.habits.find(x => x.auto === 'water'); if (!h) return;
+  const st = s.settings, glass = st.glassMl >= 50 ? +st.glassMl : 250;
+  const ml = +st.waterTarget > 0 ? +st.waterTarget : Math.round(((latestWeight() || 61) * 35 + 500) / 250) * 250;
+  delete h.auto;
+  Object.assign(h, { type: 'count', unit: 'glasses', step: 1, target: Math.max(1, Math.round(ml / glass)) });
+  let logged = false;
+  for (const [k, f] of Object.entries(s.food)) {
+    if (!(f.water > 0) || !/^\d{4}-\d\d-\d\d$/.test(k)) continue;
+    logged = true;
+    const day = isObj(s.habitVals[k]) ? s.habitVals[k] : (s.habitVals[k] = {});
+    if (day[h.id] === undefined) day[h.id] = Math.round(f.water / glass * 100) / 100;
+  }
+  if (!logged && !can('habits')) h.archived = true;   // Free never showed it: it doesn't take one of the five places now
 }
 let saveTimer = null;
 /* Every save stamps the state; the cloud layer (if signed in) pushes it a few seconds later */
@@ -212,8 +229,6 @@ function xpOnDay(k) { let t = 0; for (const v of Object.values(S.xpLog)) if (day
 
 /* ---------- Common selectors ---------- */
 function latestWeight() { const b = S.bodyweight; return b.length ? b[b.length - 1].kg : null; }
-function foodDay(k = today()) { if (!S.food[k]) S.food[k] = { water: 0, items: [] }; return S.food[k]; }
-function peekFoodDay(k) { return S.food[k] || { water: 0, items: [] }; }
 function workoutsOn(k) { return S.workouts.filter(w => w.date === k); }
 function familyLevel(fam) {
   if (S.levels[fam] === undefined) S.levels[fam] = 0;

@@ -1,4 +1,4 @@
-/* GALEO — content library: exercises, skills, foods, verses, quotes, levels, missions.
+/* GALEO — content library: exercises, skills, verses, quotes, levels, habits, badges.
    Everything here is static data; app state lives in store.js. */
 
 /* ---------- Movement families & progression ladders ----------
@@ -183,44 +183,6 @@ const GOAL_PRESETS = [
   { id: 'g_mass',      type: 'weight', target: 66,   title: 'Build Lean Muscle',  icon: 'scale' },
 ];
 
-/* ---------- Budget food list (per typical serving, approximate) ---------- */
-const FOODS = [
-  { id: 'egg',       name: 'Egg',                         unit: '1 large',        kcal: 72,  p: 6.3 },
-  { id: 'rice',      name: 'White rice, cooked',          unit: '1 cup',          kcal: 205, p: 4.3 },
-  { id: 'beans',     name: 'Beans, cooked',               unit: '1 cup',          kcal: 225, p: 15 },
-  { id: 'lentils',   name: 'Lentils, cooked',             unit: '1 cup',          kcal: 230, p: 18 },
-  { id: 'milk',      name: 'Whole milk',                  unit: '1 glass (250 ml)', kcal: 150, p: 8 },
-  { id: 'oats',      name: 'Oats, dry',                   unit: '½ cup (40 g)',   kcal: 150, p: 5 },
-  { id: 'banana',    name: 'Banana',                      unit: '1 medium',       kcal: 105, p: 1.3 },
-  { id: 'plantain',  name: 'Plantain, cooked',            unit: '1 medium',       kcal: 220, p: 2 },
-  { id: 'arepa',     name: 'Arepa / corn cake',           unit: '1 medium',       kcal: 150, p: 3.5 },
-  { id: 'tortilla',  name: 'Corn tortilla',               unit: '1',              kcal: 55,  p: 1.5 },
-  { id: 'bread',     name: 'Bread',                       unit: '1 slice',        kcal: 75,  p: 3 },
-  { id: 'pasta',     name: 'Pasta, cooked',               unit: '1 cup',          kcal: 220, p: 8 },
-  { id: 'potato',    name: 'Potato, boiled',              unit: '1 medium',       kcal: 150, p: 4 },
-  { id: 'yuca',      name: 'Cassava (yuca), boiled',      unit: '1 cup',          kcal: 200, p: 1.7 },
-  { id: 'corn',      name: 'Corn on the cob',             unit: '1 ear',          kcal: 90,  p: 3 },
-  { id: 'chicken',   name: 'Chicken breast, cooked',      unit: '100 g',          kcal: 165, p: 31 },
-  { id: 'chicken_t', name: 'Chicken thigh, cooked',       unit: '100 g',          kcal: 210, p: 26 },
-  { id: 'beef',      name: 'Beef, cooked',                unit: '100 g',          kcal: 215, p: 26 },
-  { id: 'pork',      name: 'Pork, cooked',                unit: '100 g',          kcal: 240, p: 27 },
-  { id: 'fish',      name: 'Fish fillet (tilapia)',       unit: '100 g',          kcal: 130, p: 26 },
-  { id: 'tuna',      name: 'Canned tuna, drained',        unit: '1 can',          kcal: 130, p: 28 },
-  { id: 'sardines',  name: 'Canned sardines',             unit: '1 can',          kcal: 190, p: 22 },
-  { id: 'cheese',    name: 'Fresh white cheese',          unit: '50 g',           kcal: 140, p: 9 },
-  { id: 'yogurt',    name: 'Plain yogurt',                unit: '1 cup',          kcal: 150, p: 8.5 },
-  { id: 'pb',        name: 'Peanut butter',               unit: '2 tbsp',         kcal: 190, p: 7 },
-  { id: 'peanuts',   name: 'Peanuts',                     unit: 'handful (30 g)', kcal: 170, p: 7 },
-  { id: 'avocado',   name: 'Avocado',                     unit: '½ fruit',        kcal: 120, p: 1.5 },
-  { id: 'fruit',     name: 'Fruit (apple, orange, mango)', unit: '1 piece',       kcal: 90,  p: 1 },
-  { id: 'veg',       name: 'Mixed vegetables',            unit: '1 cup',          kcal: 50,  p: 2 },
-  { id: 'soup',      name: 'Hearty soup with meat & tubers', unit: '1 bowl',      kcal: 320, p: 18 },
-  { id: 'aguapanela',name: 'Cane sugar drink (aguapanela)', unit: '1 glass',     kcal: 100, p: 0 },
-  { id: 'coffee_m',  name: 'Coffee with milk',            unit: '1 cup',          kcal: 60,  p: 3 },
-  { id: 'whey',      name: 'Whey protein',                unit: '1 scoop',        kcal: 120, p: 24 },
-];
-const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
-
 /* ---------- Scripture (KJV, public domain) ---------- */
 const VERSES = [
   { ref: 'Isaiah 40:31', text: 'But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.', note: 'Strength is renewed, not just spent. Train hard, then rest in Him.' },
@@ -300,14 +262,13 @@ const TITLES = [
 ]
 
 /* ---------- Habits ---------- */
-/* A new person starts with training and sleep switched on (plus water and protein with Nutrition), so the Free plan has
-   room for habits of their own. `later`: waits in New habit → Archived, one tap away. */
+/* A new person starts with training and sleep switched on, so the Free plan has room for habits of their own.
+   `later`: waits in New habit → Archived, one tap away. */
 const DEFAULT_HABITS = [
   { id: 'pray',     name: 'Morning prayer',          icon: 'cross', cat: 'faith', faith: true },   // faith: only in Faith mode
   { id: 'word',     name: 'Read Scripture',          icon: 'book',  cat: 'faith', faith: true },
   { id: 'train',    name: 'Train or practice a skill', icon: 'bolt', auto: 'train', cat: 'body' },
-  { id: 'water',    name: 'Drink water',             icon: 'drop',  auto: 'water', cat: 'fuel' },
-  { id: 'protein',  name: 'Hit protein goal',        icon: 'flame', auto: 'protein', cat: 'fuel' },
+  { id: 'water',    name: 'Drink water',             icon: 'drop',  type: 'count', target: 8, unit: 'glasses', step: 1, cat: 'fuel', later: true },
   { id: 'stretch',  name: 'Stretch / mobility 10 min', icon: 'leaf', cat: 'body', later: true },
   { id: 'sleep',    name: 'Slept 7+ hours',          icon: 'moon',  cat: 'body' },
   { id: 'grateful', name: 'Gratitude: 3 things',     icon: 'heart', cat: 'mind', later: true },
@@ -316,7 +277,7 @@ const DEFAULT_HABITS = [
 const HABIT_CATS = {
   faith: { name: 'Faith', color: 'var(--faith)' },
   body:  { name: 'Body',  color: 'var(--accent)' },
-  fuel:  { name: 'Fuel',  color: 'var(--water)' },
+  fuel:  { name: 'Food & water', color: 'var(--water)' },
   mind:  { name: 'Mind',  color: 'var(--xp)' },
 };
 
@@ -330,9 +291,9 @@ const THEME_ROLES = [
   ['success', 'Completed',         'Checks, done habits, PRs'],
   ['workout', 'Live workout',      'The workout bar while you train'],
   ['rest',    'Rest timer',        'The workout bar while you rest'],
-  ['water',   'Water',             'Hydration rings'],
-  ['kcal',    'Calories',          'Calorie ring'],
-  ['protein', 'Protein',           'Protein ring'],
+  ['water',   'Detail color 1',    'Weight chart, weigh-ins, rows and biceps'],
+  ['kcal',    'Detail color 2',    'Chest, push-ups and "ease off" notes'],
+  ['protein', 'Detail color 3',    'Triceps, glutes and dips'],
   ['faith',   'Faith & verses',    'Scripture and prayer'],
   ['danger',  'Warnings',          'Delete, reset'],
   ['logo',    'Logo',              'The hat'],
@@ -354,7 +315,8 @@ const THEME_DEFAULTS = { preset: 'midnight', colors: {}, glow: 0.55, blur: 26, h
 /* Live workout bar (v1.15.1–1.15.2): green while training, the palette's blend color while resting */
 for (const t of Object.values(THEMES)) { if (!t.colors.workout) t.colors.workout = t.colors.success; if (!t.colors.rest) t.colors.rest = t.colors.accent2; }
 
-/* ---------- Achievements ---------- */
+/* ---------- Achievements ----------
+   `retired`: can't be earned any more (they came from Fuel). Whoever has one keeps it (badgeList, engine.js). */
 const ACHIEVEMENTS = [
   { id: 'first_workout', name: 'First Step',      desc: 'Log your first workout',       icon: 'bolt' },
   { id: 'w10',           name: 'Showing Up',      desc: 'Log 10 workouts',          icon: 'shield' },
@@ -366,8 +328,8 @@ const ACHIEVEMENTS = [
   { id: 'streak30',      name: 'Rooted',          desc: '30-day active streak',         icon: 'flame' },
   { id: 'skill1',        name: 'Skill Unlocked',  desc: 'Complete a skill step',        icon: 'star' },
   { id: 'skill10',       name: 'Artisan',         desc: 'Complete 10 skill steps',      icon: 'star' },
-  { id: 'hydrated7',     name: 'Well Hydrated',   desc: 'Hit your water goal 7 days',   icon: 'drop' },
-  { id: 'protein7',      name: 'Protein Week',    desc: 'Hit your protein goal 7 days', icon: 'flame' },
+  { id: 'hydrated7',     name: 'Well Hydrated',   desc: 'Hit your water goal 7 days',   icon: 'drop', retired: true },
+  { id: 'protein7',      name: 'Protein Week',    desc: 'Hit your protein goal 7 days', icon: 'flame', retired: true },
   { id: 'reps1000',      name: 'Thousand Reps',   desc: '1,000 total reps logged',      icon: 'bolt' },
   { id: 'reps10000',     name: 'Ten Thousand',    desc: '10,000 total reps logged',     icon: 'bolt' },
   { id: 'lvl5',          name: 'Squire',         desc: 'Reach level 5',                icon: 'up' },

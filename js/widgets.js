@@ -4,7 +4,10 @@
    A widget can't run this code, and it lives for days without the app being opened. So each habit travels with its days
    already counted, one character per day: the widget knows by itself which one is today, counts the streak and lets you
    check a habit. What was checked out there comes back as notes ("ticks") and is counted here, once, with its XP.
-     4 done · 1–3 part of it · 0 open or missed · 5 a slip · x it doesn't count that day */
+     4 done · 1–3 part of it · 0 open or missed · 5 a slip · x it doesn't count that day
+   For one habit, part of it is enough to keep the streak (habitKept), here and in Widgets.java (Habit.kept). The
+   "% in 30 days" counts the part of the goal: `pt` has it for the last 36 days, in thousandths, from the day `p0` on
+   (36: the 30 days and the whole week the first of them is in). */
 
 const WG_AHEAD = 21;   // days to come: enough to keep working three weeks without opening the app
 
@@ -21,14 +24,15 @@ function iconPath(n) {
 }
 
 /* The streak that comes from before the first day we send. The widget counts the rest on the squares (Habit.streak) */
+const wgKept = c => c >= '1' && c <= '4';
 function wgBefore(h, lv, at) {
   if (h.type === 'quit') return 0;
   let n = 0;
   if (h.sched.kind === 'weekly') {
-    const done = w => [...lv.slice(w * 7, Math.min(w * 7 + 7, at + 1))].filter(c => c === '4').length;
+    const done = w => [...lv.slice(w * 7, Math.min(w * 7 + 7, at + 1))].filter(wgKept).length;
     let w = Math.floor(at / 7); if (done(w) < h.sched.times) w--;
     for (; w >= 0; w--, n++) if (done(w) < h.sched.times) return 0;
-  } else for (let i = '4x'.includes(lv[at]) ? at : at - 1; i >= 0; i--) { if (lv[i] === '4') n++; else if (lv[i] !== 'x') return 0; }
+  } else for (let i = wgKept(lv[at]) || lv[at] === 'x' ? at : at - 1; i >= 0; i--) { if (wgKept(lv[i])) n++; else if (lv[i] !== 'x') return 0; }
   return Math.max(0, habitStreak(h) - n);
 }
 
@@ -39,12 +43,14 @@ function widgetData() {
   const mine = themeColors(false), own = (themeNow().colors || {}).workout, li = levelInfo();
   const days = (past, ahead) => past.map(l => l === -1 ? 'x' : l < 0 ? '0' : l).join('') + Array.from({ length: WG_AHEAD }, (_, i) => ahead(addDays(k, i + 1))).join('');
   const color = h => !h.color ? 'song' : h.color[0] === '#' ? h.color : mine[h.color.slice(6, -1)] && h.color !== THEME_COLOR ? mine[h.color.slice(6, -1)] : 'theme';
+  const part = Native.widgetsV >= 5;   // older Android apps count a streak only on full days: for them a past day with part of the goal goes as done
+  const rateOk = part || !activeHabits().some(h => hzIsCount(h) && hzLevels(h.id, addDays(k, -29), 29).some(l => l > 0 && l < 4));   // …and their "% in 30 days" would be wrong with those days: it isn't shown
   const habits = activeHabits().map(h => {
-    const lv = days(hzLevels(h.id, from, at + 1), d => h.type === 'quit' ? '4' : isDue(h, d) ? '0' : 'x');
-    const kind = h.type === 'quit' ? 'quit' : h.auto === 'water' || (h.type === 'count' && !h.auto) ? 'count' : h.auto ? 'open' : 'check';
-    return { id: h.id, name: tr(h.name), ic: iconPath(h.icon || 'check'), c: color(h), kind, to: { train: 'train', protein: 'fuel' }[h.auto] || 'habits', lv, pre: wgBefore(h, lv, at),
+    const lv = days(hzLevels(h.id, from, at + 1).map((l, i) => !part && i < at && l > 0 && l < 4 ? 4 : l), d => h.type === 'quit' ? '4' : isDue(h, d) ? '0' : 'x');
+    const kind = h.type === 'quit' ? 'quit' : h.auto ? 'open' : h.type === 'count' ? 'count' : 'check';
+    return { id: h.id, name: tr(h.name), ic: iconPath(h.icon || 'check'), c: color(h), kind, to: h.auto === 'train' ? 'train' : 'habits', lv, pre: wgBefore(h, lv, at),
       ...(h.type === 'quit' ? { quit: quitRunStart(h) } : { week: h.sched.kind === 'weekly' ? h.sched.times : 0 }),
-      ...(hzIsCount(h) ? { v: habitValue(h, k), goal: h.auto === 'water' ? targets(k).water / S.settings.glassMl : habitTarget(h, k), step: h.auto ? 1 : h.step || 1 } : {}) };
+      ...(hzIsCount(h) ? { v: habitValue(h, k), goal: habitTarget(h), step: h.step || 1, p0: at - 35, pt: Array.from({ length: 36 }, (_, i) => Math.round(habitPart(h, addDays(k, i - 35)) * 1000)) } : {}) };
   });
   habits.push({ id: '', name: tr('All habits'), ic: iconPath('habits'), c: 'song', kind: 'open', to: 'habits', lv: days(hzLevels('', from, at + 1), () => '0') });
 
@@ -57,7 +63,7 @@ function widgetData() {
     song: Music.on() && Music.src() === 'phone',   // habits that follow the song do it out there too, also with the app closed
     c: { accent: mine.accent, workout: mine.workout, ownWorkout: !!own, lvl: mine.xp },
     helm: { i: helmIndex(li.lvl), rank: tr(li.title), level: tr(`Level ${li.lvl}`), pct: li.pct, togo: tr(`${fmtN(li.need - li.into)} XP to level ${li.lvl + 1}`) },
-    t: { perfect: tr('Perfect day'), habits: tr('habits done'), day1: tr('1-day streak'), days: tr('{}-day streak'), week1: tr('1-week streak'), weeks: tr('{}-week streak'), d: 'd', w: LANG === 'es' ? 's' : 'w', rate: tr('{}% in 30 days'),
+    t: { perfect: tr('Perfect day'), habits: tr('habits done'), day1: tr('1-day streak'), days: tr('{}-day streak'), week1: tr('1-week streak'), weeks: tr('{}-week streak'), d: 'd', w: LANG === 'es' ? 's' : 'w', rate: rateOk ? tr('{}% in 30 days') : '',
       none: tr('No habits yet. Add one in Galeo.'), gone: tr('This habit is gone. Tap to choose another one.'), pick: tr('Which habit?'),
       day: tr('Training day'), rest: tr('Rest day'), live: tr('In progress'), trained: tr('Trained today'), recover: tr('Recover well'), week: tr('this week'), next: tr('Next: {}') } };
 }
@@ -78,7 +84,6 @@ function widgetTick({ id, k, on, add }) {
   if (!h || h.archived || !/^\d{4}-\d\d-\d\d$/.test(k) || k > today()) return;
   if (typeof on === 'boolean') { if (h.type === 'check' && !h.auto && habitDone(h, k) !== on) toggleHabit(id, undefined, k); }
   else if (!(add > 0)) return;
-  else if (h.auto === 'water') { if (can('nutrition')) addWater(Math.round(add * S.settings.glassMl), k); }
   else if (h.type === 'count' && !h.auto) setHabitValue(h, habitValue(h, k) + add, k);
   syncDailyXP(k);
 }
@@ -87,6 +92,7 @@ function widgetTick({ id, k, on, add }) {
 const WIDGETS = [
   ['habits', 'Habits', 'Today\'s list with the last days of each one. Check them off without opening Galeo.'],
   ['habit', 'One habit', 'The heat map of the habit you choose. Add as many as you like.'],
+  ['deck', 'Habit deck', 'Every habit on its own card, with its color and heat map. Swipe down for the next one, up for the one before.'],
   ['train', 'Train', 'Your next workout and your week.'],
   ['helmet', 'Helmet', 'Your helmet, your rank and the way to the next level.'],
 ];
@@ -130,7 +136,7 @@ function widgetCustomize() {
     ${card(`${cardHead('Show')}
       ${flip('streak', 'Streak')}${flip('letters', 'Days of the week')}${WG.kind === 'habit' ? flip('rate', 'Last 30 days', 'How often you did it. It hides when there is no room.') : ''}`, 'wg-set')}
     ${isObj(S.settings.widgets) ? `<button class="btn ghost wide mt" data-act="wgReset">${icon('refresh', 'sm')} Back to the standard look</button>` : ''}
-    <p class="small muted center-t mt">Habits and One habit share this look. The ones on your home screen change by themselves.</p>`;
+    <p class="small muted center-t mt">Habits, One habit and Habit deck share this look. The ones on your home screen change by themselves.</p>`;
 }
 const wgUpdate = say => card(`<p class="small">${say}</p>
       ${Native.store ? '' : `<a class="btn soft wide mt" href="${APK_URL}" target="_blank" rel="noopener">${icon('download', 'sm')} Get the newest Galeo app</a>`}`);
@@ -140,7 +146,7 @@ function widgetGallery() {
   const old = Native.widgetsV === 1;   // an app from before the glass widgets answers without a version
   return `${lockedRows('widgets')}${old ? wgUpdate('These widgets come with the newest Galeo app. Install it over this one; your progress stays.') : ''}
     ${WIDGETS.map(([id, name, say]) => card(`<img class="wg-pic ${id}" src="icons/widgets/${LANG === 'es' ? 'es/' : ''}${id}.webp" alt="" loading="lazy" decoding="async">
-      <div class="row center gap mt"><div class="grow"><b>${name}</b><p class="small muted">${say}</p></div>${old ? '' : `<button class="btn soft" data-act="addWidget" data-kind="${id}" aria-label="Add this widget">${icon('plus', 'sm')}</button>`}</div>`, 'wg-card')).join('')}
+      <div class="row center gap mt"><div class="grow"><b>${name}</b><p class="small muted">${say}</p>${id === 'deck' && Native.widgetsV > 1 && Native.widgetsV < 4 ? '<p class="small mt-s">Comes with the newest Galeo app.</p>' : ''}</div>${old || (id === 'deck' && Native.widgetsV && Native.widgetsV < 4) ? '' : `<button class="btn soft" data-act="addWidget" data-kind="${id}" aria-label="Add this widget">${icon('plus', 'sm')}</button>`}</div>`, 'wg-card')).join('')}
     <p class="small muted center-t mt">Each habit keeps its color: the song that is playing, your theme or its own. To resize a widget, hold it.</p>`;
 }
 /* Which habit the new One habit widget shows ('' = all of them together) */

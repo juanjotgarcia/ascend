@@ -1,7 +1,7 @@
 /* GALEO — notifications.
    • Banners: iOS-style liquid-glass notifications that drop from the top (swipe up to dismiss, tap to open).
    • Live Activity: a floating "island" during workouts — elapsed time, next set, rest ring; tap to expand.
-   • Reminders: habits (each can have a time), workout, water and the daily verse.
+   • Reminders: habits (each can have a time), workout and the daily verse.
      Shown as banners while Galeo is open, and as system notifications while it's in the background.
      (Exact reminders while the app is fully closed need the Android app or a push server — see README.) */
 
@@ -250,11 +250,11 @@ function closeLbMenu() {
 }
 
 /* ---------- Reminders (v1.35.0: fewer, and never starting from what you haven't done) ----------
-   • At most DAY_MAX a day from Galeo itself. Water is the first to step aside; habit times the person set are never dropped.
+   • Galeo itself adds at most two a day (the workout, and the verse in Faith mode); habit times the person set always ring.
    • Habit reminders within half an hour of each other arrive as one.
-   • Water: two checks a day, only when behind, and only for someone who logs water (see waterListening). */
+   `water` is not used since v1.46 (water is a habit, with its own time); older versions on another device still read it. */
 const NOTIF_DEFAULTS = { enabled: false, workout: { on: true, time: '17:00' }, water: { on: false, every: 2, from: '08:00', to: '20:00' }, verse: { on: true, time: '07:00' }, habits: true };
-const DAY_MAX = 3, HABIT_MERGE = 30;
+const HABIT_MERGE = 30;
 const toMin = hm => { const [h, m] = String(hm || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 // toLocaleTimeString is slow (~0.2 ms a call) and the Me screen re-renders often: remember each answer.
 const fmtHMMemo = new Map();
@@ -272,10 +272,6 @@ function remindersFor(k) {
     out.push({ key: 'workout', at: toMin(n.workout.time), title: `Today: ${tplInfo(tpl).name}`, body: trainNudge(tpl), ic: 'bolt', tone: 'accent', to: 'train' });
   }
   if (n.habits) out.push(...habitReminders(k, isToday));
-  if (n.water.on && can('nutrition')) {
-    const room = Math.min(2, DAY_MAX - out.length);   // water steps aside first
-    if (room > 0) out.push(...waterReminders(k, isToday).slice(-room));   // with room for one, the later check matters more
-  }
   return out;
 }
 /* Habits with a time. Those within HABIT_MERGE minutes of each other arrive together, at the first one's time. */
@@ -311,39 +307,14 @@ function habitLine(h, k, isToday) {
   const pick = a => a[hashStr(k + h.id) % a.length];
   if (isToday && streakUnit(h) === 'day') {   // a streak and today's amount are only known today
     const st = habitStreak(h), y = addDays(k, -1), y2 = addDays(k, -2);
-    if (!st && isDue(h, y) && !habitDone(h, y) && isDue(h, y2) && habitDone(h, y2)) return 'Yesterday slipped. Today counts just the same.';
+    if (!st && isDue(h, y) && !habitKept(h, y) && isDue(h, y2) && habitKept(h, y2)) return 'Yesterday slipped. Today counts just the same.';
     const opts = [];
-    if (st > 1) opts.push(`${st} days in a row. Make it ${st + 1}.`);
+    if (st > 1 && !habitKept(h, k)) opts.push(`${st} days in a row. Make it ${st + 1}.`);
     if (h.why) opts.push(h.why);
-    if (h.type === 'count') { const v = habitValue(h, k), t = habitTarget(h, k); if (v > 0 && v < t) opts.push(`Already ${Math.round(v / t * 100)}% done today. Finish it when you can.`); }
+    if (h.type === 'count') { const v = habitValue(h, k), t = habitTarget(h); if (v > 0 && v < t) opts.push(`Already ${goalPct(v / t)}% done today. Finish it when you can.`); }
     if (opts.length) return pick(opts);
   }
   return h.why || pick(HABIT_LINES[h.tod] || HABIT_LINES.any);
-}
-/* Water talks only to someone who logs it: a glass in the last 7 days, or the reminder switched on in the last 7 days.
-   Otherwise it goes quiet by itself (Settings says so) and wakes up with the next glass. */
-function waterListening() {
-  const k = today(), since = S.settings.notif.water.since;
-  if (since && since > addDays(k, -7)) return true;
-  for (let i = 0; i < 7; i++) if (peekFoodDay(addDays(k, -i)).water > 0) return true;
-  return false;
-}
-/* Two checks, about 40% and 75% into the window, rounded to the quarter hour */
-function waterTimes() {
-  const w = S.settings.notif.water, from = toMin(w.from), to = toMin(w.to);
-  return [.4, .75].map(f => Math.round((from + (to - from) * f) / 15) * 15);
-}
-const hmOf = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-function waterReminders(k, isToday) {
-  if (!waterListening()) return [];
-  const w = S.settings.notif.water, from = toMin(w.from), to = toMin(w.to), goal = targets(k).water, have = isToday ? dayTotals(k).water : 0, out = [];
-  for (const m of waterTimes()) {
-    if (have >= goal * (m - from) / Math.max(1, to - from) * 0.85) continue;   // on pace: nothing to say
-    out.push({ key: `water${m}`, at: m, ic: 'drop', tone: 'water', to: 'habits', ...(have > 0
-      ? { title: 'How\'s the water going?', body: `${fmtL(have)} so far, ${Math.round(have / goal * 100)}% of today's goal. A glass now keeps you on pace.` }
-      : { title: 'Time for some water', body: `Start with one glass. Today's goal is ${fmtL(goal)}.` }) });
-  }
-  return out;
 }
 /* One exercise, what it was last time and what to aim for: a number to beat says more than "time to train" */
 function trainNudge(tpl) {
@@ -391,7 +362,6 @@ function notifCardHTML() {
       <button class="switch ${n.enabled ? 'on' : ''}" data-act="notifToggle" data-k="enabled" role="switch" aria-checked="${n.enabled}" aria-label="Notifications"><i></i></button></div>
     ${n.enabled ? `<div class="nlist mt">
       ${row('Workout reminder', 'On training days, if you haven\'t trained yet', 'workout', n.workout.on, `<input class="inp time" type="time" value="${n.workout.time}" data-change="notifTime" data-k="workout">`)}
-      ${!can('nutrition') ? `<button class="nrow lock" data-act="openPlans" data-f="nutrition"><span class="grow"><b class="small">Water</b><span class="tiny muted">Reminders that only ring when you're behind</span></span>${lockTag('nutrition')}</button>` : row('Water', n.water.on && !waterListening() ? 'Paused: no water logged in 7 days. Log a glass and it starts again.' : `At ${waterTimes().map(m => fmtHM(hmOf(m))).join(' and ')}, only if you're behind`, 'water', n.water.on)}
       ${!faithOn() ? '' : row('Verse of the day', 'Morning Scripture', 'verse', n.verse.on, `<input class="inp time" type="time" value="${n.verse.time}" data-change="notifTime" data-k="verse">`)}
       ${row('Habit reminders', habitsWithTimes.length ? habitsWithTimes.map(h => `${esc(h.name)} ${fmtHM(h.remind)}`).join(' · ') : 'Set a time on any habit (edit habit → Reminder)', 'habits', n.habits)}
       ${Native.isApp && (Native.exact === 'granted' || Native.exact === 'denied') ? `<div class="nrow"><div class="grow"><b class="small">Exact times</b><span class="tiny muted">${Native.exact === 'granted' ? 'Reminders arrive at the exact minute' : 'Off: Android may hold reminders a few minutes to save battery. Turn on in Alarms &amp; reminders'}</span></div><button class="switch ${Native.exact === 'granted' ? 'on' : ''}" data-act="notifExact" role="switch" aria-checked="${Native.exact === 'granted'}" aria-label="Exact times"><i></i></button></div>` : ''}
@@ -415,13 +385,12 @@ const NOTIF_ACT = {
     if (d.k === 'enabled') { if (!n.enabled) { await askNotifPermission(); n.enabled = true; } else n.enabled = false; }
     else if (d.k === 'habits') n.habits = !n.habits;
     else n[d.k].on = !n[d.k].on;
-    if (n.enabled && n.water.on && (d.k === 'water' || d.k === 'enabled')) n.water.since = today();   // a fresh yes: a week to log the first glass
     save(); render(); SFX.play('tap');
   },
-  /* From the finished-workout screen: training days only. Water and the rest stay off until someone turns them on. */
+  /* From the finished-workout screen: training days only. The rest stays off until someone turns it on. */
   remindMe: async (d, el) => {
     if (!(await askNotifPermission())) return toast('Allow notifications for Galeo in your phone settings');
-    const n = S.settings.notif; n.enabled = true; n.workout.on = true; n.water.on = false; n.verse.on = false;
+    const n = S.settings.notif; n.enabled = true; n.workout.on = true; n.verse.on = false;
     save(); SFX.play('toggleOn');
     const box = el.closest('.win-ask'); if (box) box.innerHTML = `<p class="small">${icon('check', 'sm')} <span>Done. See you on your next training day.</span></p>`;
   },

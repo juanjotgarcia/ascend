@@ -1,26 +1,23 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.44.1';
+const VERSION = '1.46.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
   { id: 'today', label: 'Today', icon: 'home' },
   { id: 'train', label: 'Train', icon: 'train' },
   { id: 'habits', label: 'Habits', icon: 'habits' },
-  { id: 'fuel', label: 'Fuel', icon: 'fuel' },
   { id: 'me', label: 'Me', icon: 'user' },
 ];
 let route = 'today';
-let fuelDay = today();
 let missionTab = 'daily';
 let rest = null;            // { end, total }
 let pendingLevelUp = 0;
 let installEvt = null;
-let foodServings = 1, foodMeal = 'Breakfast', foodQuery = '';
 let trainTab = 'workouts';
 
 /* ---------- XP hook (called by addXP) ---------- */
-/* One signal per thing (audit M8): a small tick (a habit, a meal, water) gets the XP rising from the finger and nothing
+/* One signal per thing (audit M8): a small tick (a habit, an amount) gets the XP rising from the finger and nothing
    more. Banners, the glint in the level bar and the helmet's hop are for what's big: a workout, a badge, a perfect day,
    a quest, a skill step, 50 XP or more. */
 const BIG_XP = /^(Badge|Perfect day|Quest|Unlocked|Progressed|New Main Quest|Weekly weigh-in|Max test)|complete$/;
@@ -105,7 +102,7 @@ function render(scrollTop = false) {
   if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); Helm.sync(); return; }   // js/intro.js
   app.classList.remove('onboarding'); Intro.hide(); clockSeen(); helmThemeSync();
   let html, key = route;
-  try { html = stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, fuel: viewFuel, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]); }
+  try { html = stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]); }
   catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
   paintView(v, key, html, scrollTop);
   Helm.sync();   // the moving helmet, on the screens that have a place for it (ranks.js, helm.js)
@@ -133,7 +130,7 @@ function renderNav() {
     <i class="nav-pill" aria-hidden="true"></i>
     <div class="brand">${logoSVG({ size: 34 })}<span>GALEO</span></div>
     ${NAV.map(n => { const on = route === n.id || ((route === 'path' || route === 'settings') && n.id === 'me') || (route === 'insights' && n.id === 'today'); return `<button class="nav-btn ${on ? 'on' : ''}" data-go="${n.id}" aria-label="${n.label}"${on ? ' aria-current="page"' : ''}>
-      <span class="nav-ic">${icon(n.icon)}${n.id === 'fuel' && !can('nutrition') ? `<i class="nav-lock">${icon('lock')}</i>` : ''}${n.id === 'me' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`; }).join('')}
+      <span class="nav-ic">${icon(n.icon)}${n.id === 'me' && claim ? `<b class="dot">${claim}</b>` : ''}${n.id === 'train' && S.active ? '<b class="dot live"></b>' : ''}</span><span class="nav-l">${n.label}</span></button>`; }).join('')}
     <button class="nav-btn coach-side" data-act="coach"><span class="nav-ic">${icon('chat')}</span><span class="nav-l">Coach</span></button>`);
   document.getElementById('fab').style.display = S.onboarded ? '' : 'none';
 }
@@ -169,7 +166,7 @@ function clockNote() {
   if (!clockBehind()) return '';
   const when = fmtDate(dayKey(new Date(S.seenAt)), { month: 'long', day: 'numeric' });
   return card(`<p class="small"><b>Your phone's date is earlier than the last time Galeo was open (${when}).</b> XP is paused until then, so a changed date can't earn the same days twice.</p>
-    <p class="tiny muted mt-s">Was the date wrong before? Use today's date: XP earned on dates after today is removed. Workouts, habits and meals stay.</p>
+    <p class="tiny muted mt-s">Was the date wrong before? Use today's date: XP earned on dates after today is removed. Workouts and habits stay.</p>
     <button class="btn soft sm mt-s" data-act="clockReset">Use today's date</button>`, 'clock-note mt');
 }
 function questCard() {
@@ -236,7 +233,7 @@ function missionRow(m) {
   return `<li class="mission ${m.done ? 'done' : ''} ${m.claimed ? 'claimed-row' : ''}" data-mkey="${m.key}">
     <span class="m-ic">${icon(m.icon)}</span>
     <div class="grow"><p class="m-title">${esc(m.title)}${m.sub ? ` <span class="chip gold xs">${m.sub}</span>` : ''}</p>
-      ${m.max > 1 && !m.claimed ? `<div class="row center gap-s">${bar(pct, m.done ? 'var(--green)' : 'var(--blue)', 'thin')}<span class="tiny muted nowrap">${m.max < 500 ? `${fmtN(m.cur)} / ${fmtN(m.max)}` : m.icon === 'drop' ? `${fmtL(m.cur)} / ${fmtL(m.max)}` : `${fmtN(m.cur)} / ${fmtN(m.max)} kcal`}</span></div>` : ''}
+      ${m.max > 1 && !m.claimed ? `<div class="row center gap-s">${bar(pct, m.done ? 'var(--green)' : 'var(--blue)', 'thin')}<span class="tiny muted nowrap">${fmtN(m.cur)} / ${fmtN(m.max)}</span></div>` : ''}
     </div>${right}</li>`;
 }
 /* The tab whose reward is waiting (the red dot on Me counts these), or '' */
@@ -275,17 +272,6 @@ function appearanceHTML() {
     ${musicSettingsHTML()}`;
 }
 
-function waterMini() {
-  const t = targets(), d = dayTotals();
-  return card(`${cardHead('Water', '', 'drop')}
-    <div class="row center gap">
-      ${ring({ pct: d.water / t.water, size: 84, sw: 8, color: 'var(--teal)', inner: `${icon('drop', 'sm teal')}` })}
-      <div class="grow"><p class="big-num">${fmtL(d.water)}</p><p class="muted small">of ${fmtL(t.water)} goal</p></div>
-    </div>
-    <div class="row gap mt"><button class="btn soft grow" data-act="water" data-ml="-${S.settings.glassMl}">${icon('minus', 'sm')}</button>
-    <button class="btn teal grow2" data-act="water" data-ml="${S.settings.glassMl}">${icon('plus', 'sm')} ${S.settings.glassMl} ml</button>
-    <button class="btn soft grow" data-act="water" data-ml="500">+500</button></div>`, 'water-card');
-}
 
 /* =====================================================================
    TRAIN
@@ -485,60 +471,6 @@ function skillSheet(id) {
     <button class="btn primary grow" data-act="startSkill" data-skill="${id}">${icon('play', 'sm')} Practice now</button></div>`;
 }
 
-/* =====================================================================
-   FUEL
-   ===================================================================== */
-function viewFuel() {
-  if (!can('nutrition')) return head('Fuel', 'Nutrition & water') + lockedHTML('nutrition') + lockedPreview(() => viewFuel().replace(/^\s*<header[\s\S]*?<\/header>/, ''));
-  const k = fuelDay, t = targets(k), d = dayTotals(k), fd = peekFoodDay(k);
-  const isToday = k === today();
-  return `${head('Fuel', 'Nutrition & water', `<div class="date-nav glass"><button data-act="fuelDay" data-d="-1" aria-label="Previous day">${icon('left', 'sm')}</button><span>${relDay(k)}</span><button data-act="fuelDay" data-d="1" ${isToday ? 'disabled' : ''} aria-label="Next day">${icon('right', 'sm')}</button></div>`)}
-  ${card(`<div class="fuel-top">
-      ${ring({ pct: d.kcal / t.kcal, size: 132, sw: 10, color: 'var(--kcal)', inner: `<b class="big" data-count="${Math.round(d.kcal)}" data-ck="kcal">${fmtN(d.kcal)}</b><span class="tiny muted">of ${fmtN(t.kcal)} kcal</span>` })}
-      <div class="fuel-bars grow">
-        <div><p><span>Protein</span><span><b>${d.p}</b> / ${t.protein} g</span></p>${bar(d.p / t.protein, 'var(--protein)')}</div>
-        <div><p><span>Water</span><span><b>${fmtL(d.water)}</b> / ${fmtL(t.water)}</span></p>${bar(d.water / t.water, 'var(--water)')}</div>
-      </div>
-    </div>
-    ${isToday ? `<p class="day-say mt">${fuelSay(d, t)}</p>` : ''}
-    <div class="row gap mt"><button class="btn soft grow" data-act="water" data-ml="-${S.settings.glassMl}">${icon('minus', 'sm')}</button><button class="btn teal grow2" data-act="water" data-ml="${S.settings.glassMl}">${icon('drop', 'sm')} + Glass (${S.settings.glassMl} ml)</button><button class="btn soft grow" data-act="water" data-ml="500">+500</button></div>
-    <p class="tiny muted mt-s center-t">${S.profile.bodyGoal === 'gain' ? 'Lean gain: small surplus, high protein.' : S.profile.bodyGoal === 'cut' ? 'Fat loss: moderate deficit, high protein.' : 'Maintenance: fuel performance.'} Targets adjust with your weight.</p>`, 'hero fuel-hero')}
-  <div class="grid">
-  ${MEALS.map(m => {
-    const items = fd.items.filter(i => i.meal === m);
-    return card(`${cardHead(m, `<span class="tiny muted">${fmtN(sum(items.map(i => i.kcal)))} kcal · ${Math.round(sum(items.map(i => i.p)))} g</span>`)}
-      ${items.length ? `<ul class="food-list">${items.map(i => `<li><div class="grow"><p>${esc(i.name)}</p><p class="tiny muted">${i.qty} × <span>${esc(i.unit || 'serving')}</span></p></div><span class="small">${Math.round(i.kcal)} kcal · ${Math.round(i.p)} g</span><button class="icon-btn" data-act="delFood" data-id="${i.id}" aria-label="Remove">${icon('x', 'xs')}</button></li>`).join('')}</ul>` : '<p class="tiny muted">Nothing logged.</p>'}
-      <button class="btn ghost sm mt-s" data-act="addFood" data-meal="${m}">${icon('plus', 'xs')} Add food</button>`);
-  }).join('')}
-  </div>
-  ${faithOn() ? card(`<p class="verse-text small">“${esc(VERSE_FOOD.text)}”</p><p class="verse-ref">${VERSE_FOOD.ref}</p>`, 'verse-card') : ''}`;
-}
-
-/* What the numbers mean right now: protein first, then calories, then water */
-function fuelSay(d, t) {
-  const p = Math.round(t.protein - d.p), c = Math.round(t.kcal - d.kcal);
-  if (!d.kcal) return 'Nothing logged yet. Start with your last meal.';
-  if (p > 0) return `${p} g of protein to go. Make it your next meal.`;
-  if (c > 150) return `Protein is done. ${fmtN(c)} kcal left for today.`;
-  return d.water < t.water ? 'Food is done. Finish your water.' : 'You hit every target today.';
-}
-function foodSheet() {
-  const q = foodQuery.toLowerCase();
-  const list = allFoods().filter(f => !q || f.name.toLowerCase().includes(q));
-  return `<h3 class="sheet-title">Add to ${esc(foodMeal)}</h3>
-    <input class="inp" type="search" placeholder="Search foods…" value="${esc(foodQuery)}" data-input="foodSearch" id="foodSearch" data-noautofocus>
-    <div class="row center gap-s mt-s wrap"><span class="small muted">Servings</span>${[0.5, 1, 1.5, 2, 3, 4].map(n => `<button class="chip-btn ${foodServings === n ? 'on' : ''}" data-act="servings" data-n="${n}">${n === 0.5 ? '½' : n === 1.5 ? '1½' : n}</button>`).join('')}</div>
-    <ul class="food-pick" id="foodPick">${list.map(f => `<li><button data-act="pickFood" data-id="${f.id}"><div class="grow"><p>${esc(f.name)}</p><p class="tiny muted">${esc(f.unit)} · ${f.kcal} kcal · ${f.p} g protein</p></div><span class="add-ic">${icon('plus', 'sm')}</span></button></li>`).join('') || '<li class="muted small">No match. Add it as a custom food below.</li>'}</ul>
-    <details class="custom-food"><summary>${icon('edit', 'xs')} Custom food</summary>
-      <div class="form-grid mt-s">
-        <label class="field"><span>Name</span><input class="inp" id="cfName" value="${esc(foodQuery)}"></label>
-        <label class="field"><span>Serving</span><input class="inp" id="cfUnit" placeholder="1 plate"></label>
-        <label class="field"><span>kcal</span><input class="inp" id="cfKcal" type="number" inputmode="numeric"></label>
-        <label class="field"><span>Protein g</span><input class="inp" id="cfP" type="number" inputmode="decimal"></label>
-      </div>
-      <button class="btn primary wide mt-s" data-act="customFood">Save & add</button>
-    </details>`;
-}
 
 /* =====================================================================
    ME
@@ -593,8 +525,8 @@ const SETTINGS_SECS = [
   { id: 'widgets', title: 'Widgets', icon: 'home', c: 'var(--success)', app: true, plan: 'widgets', sub: () => 'Habits, training and helmet on your home screen' },
   { id: 'language', title: 'Language', icon: 'globe', c: 'var(--accent-hi)', sub: () => langName(I18N.pref) },
   { id: 'insights', title: 'Reviews & insights', icon: 'chart', c: 'var(--xp)', plan: 'analytics', sub: () => !can('analytics') ? 'Scores, charts and reviews' : revSet().auto ? `Weekly review on ${insDayName(revSet().day)}` : 'Reviews wait on Today' },
-  { id: 'general', title: 'Training & app', icon: 'settings', c: 'var(--text-2)', sub: () => 'Days, goal, targets, sound, graphics' },
-  { id: 'badges', title: 'Badges', icon: 'trophy', c: 'var(--xp)', sub: () => `${Object.keys(S.badges).length} of ${ACHIEVEMENTS.length} earned` },
+  { id: 'general', title: 'Training & app', icon: 'settings', c: 'var(--text-2)', sub: () => 'Days, goal, sound, graphics' },
+  { id: 'badges', title: 'Badges', icon: 'trophy', c: 'var(--xp)', sub: () => `${badgeList().filter(a => S.badges[a.id]).length} of ${badgeList().length} earned` },
   { id: 'data', title: 'Your data', icon: 'shield', c: 'var(--success)', sub: () => 'Backup, restore, reset' },
 ];
 const SETTINGS_GROUPS = [['notifications', 'appearance', 'widgets'], ['general', 'insights', 'language'], ['badges'], ['data']];
@@ -606,29 +538,24 @@ function settingsSection(id) {
     case 'insights': return planView('analytics', () => card(insSettingsHTML()));
     case 'language': return card(`${cardHead('Language', '', 'globe')}<p class="small muted">Galeo's screens, coach and reminders. Your own habit names and notes stay as you wrote them.</p>
       <div class="choice-list mt">${LANGS.map(([v, l]) => `<button class="choice glass-btn ${I18N.pref === v ? 'on' : ''}" data-act="setLang" data-v="${v}"><b>${l}</b>${v === 'auto' ? `<span class="small muted">Follows your phone · ${langName(I18N.sys)}</span>` : ''}</button>`).join('')}</div>`);
-    case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Use your helmet's theme or choose a palette, then tune any color — accent, glows, XP, streak flames, water, food${faithOn() ? ', faith' : ''}.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
+    case 'appearance': return card(`${cardHead('Appearance', '', 'palette')}<p class="small muted" style="margin-bottom:12px">Use your helmet's theme or choose a palette, then tune any color — accent, glows, XP, streak flames${faithOn() ? ', faith' : ''} and more.</p><div id="appearanceBody">${appearanceHTML()}</div>`, 'span2');
     case 'general': return card(`${cardHead('Settings', '', 'settings')}
       <button class="btn soft wide" data-act="trainSetup">${icon('dumbbell', 'sm')} Training setup — discipline, goal, level, days, equipment</button>
       <div class="form-grid mt">
         <label class="field"><span>Training days / week</span><select data-change="setting" data-k="trainDays">${[2, 3, 4, 5, 6].map(n => `<option ${p.trainDays === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field"><span>Body goal</span><select data-change="setting" data-k="bodyGoal">${[['gain', 'Lean muscle gain'], ['maintain', 'Maintain'], ['cut', 'Fat loss']].map(([v, l]) => `<option value="${v}" ${p.bodyGoal === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field"><span>Rest timer (s)</span><input class="inp" type="number" inputmode="numeric" value="${S.settings.restSec}" data-change="setting" data-k="restSec"></label>
-        ${!can('nutrition') ? '' : `<label class="field"><span>Glass size (ml)</span><input class="inp" type="number" inputmode="numeric" value="${S.settings.glassMl}" data-change="setting" data-k="glassMl"></label>
-        <label class="field"><span>Calorie target <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.kcalTarget}" data-change="setting" data-k="kcalTarget"></label>
-        <label class="field"><span>Protein g <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.proteinTarget}" data-change="setting" data-k="proteinTarget"></label>
-        <label class="field"><span>Water ml <em>(0 = auto)</em></span><input class="inp" type="number" inputmode="numeric" value="${S.settings.waterTarget}" data-change="setting" data-k="waterTarget"></label>`}
         <label class="field"><span>Sound effects</span><select data-change="setting" data-k="sound"><option value="1" ${S.settings.sound ? 'selected' : ''}>On</option><option value="0" ${S.settings.sound ? '' : 'selected'}>Off</option></select></label>
         <label class="field"><span>Volume <em id="volVal">${Math.round((S.settings.volume ?? 0.7) * 100)}%</em></span><input type="range" min="0" max="100" value="${Math.round((S.settings.volume ?? 0.7) * 100)}" data-input="volume" data-change="volumeDone" aria-label="Volume"></label>
         <label class="field"><span>Graphics</span><select data-change="gfx">${[['auto', 'Auto'], ['full', 'Full glass'], ['smooth', 'Smooth (less blur)']].map(([v, l]) => `<option value="${v}" ${Gfx.pref() === v ? 'selected' : ''}>${l}${v === 'auto' ? ` · now ${Gfx.lite() ? 'Smooth' : 'Full'}` : ''}</option>`).join('')}</select></label>
         <label class="field"><span>Helmet</span><select data-change="helmMode">${[['live', 'Moving'], ['still', 'Still picture (saves battery)']].map(([v, l]) => `<option value="${v}" ${Helm.mode() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${Native.isApp && Native.renderMode ? `<label class="field"><span>Drawing mode <em>(Android)</em></span><select data-change="rendering">${RENDER_MODES.map(([v, l]) => `<option value="${v}" ${Native.renderMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       </div>
-      ${can('nutrition') ? '' : `<div class="mt-s">${lockRow('nutrition')}</div>`}
       ${Native.isApp && Native.renderMode ? '<p class="tiny muted mt-s">Seeing coloured dots or glitches while switching screens? Try another drawing mode; it applies instantly.</p>' : ''}
       <div class="nrow faith-row mt"><div class="grow"><b class="small">Faith mode</b><span class="tiny muted">Adds a verse of the day, Scripture in workouts and level-ups, prayer and Bible habits, and a daily faith mission.</span></div>
         <button class="switch ${faithOn() ? 'on' : ''}" data-act="faithToggle" role="switch" aria-checked="${faithOn()}" aria-label="Faith mode"><i></i></button></div>`);
-    case 'badges': return card(`${cardHead('Badges', `<span class="tiny muted">${nBadges}/${ACHIEVEMENTS.length}</span>`, 'trophy')}
-      <div class="badges">${ACHIEVEMENTS.map(a => `<div class="badge ${S.badges[a.id] ? 'on' : ''}" title="${esc(a.desc)}"><span>${icon(a.icon)}</span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div>`).join('')}</div>`, 'span2');
+    case 'badges': return card(`${cardHead('Badges', `<span class="tiny muted">${nBadges}/${badgeList().length}</span>`, 'trophy')}
+      <div class="badges">${badgeList().map(a => `<div class="badge ${S.badges[a.id] ? 'on' : ''}" title="${esc(a.desc)}"><span>${icon(a.icon)}</span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div>`).join('')}</div>`, 'span2');
     case 'data': return card(`${cardHead('Your data', '', 'shield')}
       <p class="small muted">Everything is stored privately on this device and works offline. Export a backup regularly, and use it to move your progress between your phone and computer.</p>
       <div class="row gap mt wrap">
@@ -772,7 +699,7 @@ function coachHTML() {
 function openCoach() {
   if (!S.chat.length) {
     const r = coachReply('hello');
-    S.chat.push({ who: 'bot', text: `${r.text}\n\nI'm here for training plans, nutrition, water, skills and encouragement — all offline.`, chips: ['Today\'s workout', 'My progress', 'How much protein?', faithOn() ? 'Give me a verse' : 'Motivate me'] });
+    S.chat.push({ who: 'bot', text: `${r.text}\n\nI'm here for training plans, habits, skills and encouragement — all offline.`, chips: ['Today\'s workout', 'My progress', 'How much protein?', faithOn() ? 'Give me a verse' : 'Motivate me'] });
   }
   openSheet(coachHTML(), { cls: 'coach' });
   scrollChat();
@@ -806,11 +733,6 @@ function logWeight(kg) {
   S.bodyweight.sort((a, b) => a.date.localeCompare(b.date));
   addXP(`weigh:${weekKey()}`, 15, 'Weekly weigh-in');
   save();
-}
-function addWater(ml, k = today()) {
-  const d = foodDay(k);
-  d.water = Math.max(0, (d.water || 0) + ml);
-  syncDailyXP(k); save();
 }
 function startWorkout(tpl, skill) {
   if (S.active) { go('train'); toast('Finish or discard your current workout first'); return; }
@@ -879,7 +801,7 @@ const ACT = {
   confirmYes: () => { const cb = confirmCb; confirmCb = null; closeSheet(true); cb && cb(); },
   coach: () => openCoach(),
   missionTab: d => { missionTab = d.v; render(); },
-  clockReset: () => askConfirm('Use today\'s date?', 'XP earned on dates after today is removed. Workouts, habits and meals stay.', 'Use today', () => {
+  clockReset: () => askConfirm('Use today\'s date?', 'XP earned on dates after today is removed. Workouts and habits stay.', 'Use today', () => {
     const now = Date.now(), k = today();
     for (const [key, v] of Object.entries(S.xpLog)) if (v[1] > now) delete S.xpLog[key];
     S.seenAt = now; S.seen = S.seen.filter(d => d <= k); refresh();
@@ -902,7 +824,6 @@ const ACT = {
     refresh();
   },
   manualMission: d => { S.claimed[`done:${d.key}`] = true; SFX.play('check'); if (d.key.endsWith(':faith')) { toggleHabit('pray', true); toggleHabit('word', true); } haptic(); refresh(); },
-  water: d => { addWater(+d.ml, route === 'fuel' ? fuelDay : today()); SFX.play(+d.ml > 0 ? 'water' : 'toggleOff'); haptic(); refresh(); },
 
   /* Habits */
   /* Appearance */
@@ -1045,24 +966,6 @@ const ACT = {
     S.workouts = S.workouts.filter(w => w.id !== d.id); removeXP(`workout:${d.id}`); refresh();
   }),
 
-  /* Fuel */
-  fuelDay: d => { const n = addDays(fuelDay, +d.d); if (n <= today()) { fuelDay = n; render(); } },
-  addFood: d => { foodMeal = d.meal; foodQuery = ''; foodServings = 1; openSheet(foodSheet(), { cls: 'tall' }); },
-  servings: d => { foodServings = +d.n; sheetEl().querySelectorAll('.chip-btn').forEach(b => b.classList.toggle('on', +b.dataset.n === foodServings)); },
-  pickFood: (d, el) => {
-    const f = allFoods().find(x => x.id === d.id); if (!f) return;
-    addFoodItem(f, foodServings);
-    el.classList.add('added'); setTimeout(() => el.classList.remove('added'), 600);
-    toast(`${icon('check', 'xs')} ${foodServings} × ${esc(f.name)} added`); SFX.play('toggleOn'); haptic();
-  },
-  customFood: () => {
-    const name = document.getElementById('cfName').value.trim(), kcal = +document.getElementById('cfKcal').value, p = +document.getElementById('cfP').value || 0;
-    if (!name || !kcal) return toast('Add a name and calories');
-    const f = { id: 'c_' + uid(), name, unit: document.getElementById('cfUnit').value.trim() || '1 serving', kcal, p };
-    S.customFoods.unshift(f); addFoodItem(f, foodServings); closeSheet(); toast(`${icon('check', 'xs')} ${esc(name)} saved`);
-  },
-  delFood: d => { const fd = foodDay(fuelDay); fd.items = fd.items.filter(i => i.id !== d.id); refresh(); },
-
   /* Me */
   editProfile: () => {
     const p = S.profile;
@@ -1071,13 +974,12 @@ const ACT = {
       <label class="field"><span>Height (cm)</span><input class="inp" id="pfH" type="number" value="${p.heightCm}"></label>
       <label class="field"><span>Age</span><input class="inp" id="pfAge" type="number" value="${p.age}"></label>
       <label class="field"><span>Sex</span><select id="pfSex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option></select></label>
-      <label class="field"><span>Activity</span><select id="pfAct">${[[1.5, 'Light'], [1.7, 'Active (farm work)'], [1.9, 'Very active']].map(([v, l]) => `<option value="${v}" ${p.activity == v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </div><button class="btn primary wide mt" data-act="saveProfile">Save</button>`);
   },
   saveProfile: () => {
     const p = S.profile;
     p.name = document.getElementById('pfName').value.trim(); p.heightCm = +document.getElementById('pfH').value || p.heightCm;
-    p.age = +document.getElementById('pfAge').value || p.age; p.sex = document.getElementById('pfSex').value; p.activity = +document.getElementById('pfAct').value;
+    p.age = +document.getElementById('pfAge').value || p.age; p.sex = document.getElementById('pfSex').value;
     closeSheet(); refresh();
   },
   exportData: () => { downloadJSON(JSON.stringify(S, null, 1), `ledger-backup-${today()}.json`); toast('Backup downloaded'); },
@@ -1114,7 +1016,8 @@ const ACT = {
     if (a.act === 'start') startWorkout(a.tpl);
     if (a.act === 'openskill') { closeSheet(true); go('skills'); ACT.openSkill({ skill: a.skill }); }
     if (a.act === 'review') { closeSheet(true); Insights.open(insRangeOf(a.id)); }
-    if (a.act === 'plans') Paywall.open(a.f);
+    if (a.act === 'habits') { closeSheet(true); go('habits'); }
+    if (a.act === 'plans') Paywall.open(FEATURES[a.f] ? a.f : null);   // an old message can name a feature that left
   },
   clearChat: () => { S.chat = []; save(); closeSheet(true); openCoach(); },
 };
@@ -1122,12 +1025,6 @@ const ACT = {
 Object.assign(ACT, HABIT_ACT, HZ_ACT, RANK_ACT, MUSIC_ACT, NOTIF_ACT, TRAIN_ACT, PLAN_ACT, WHATSNEW_ACT, WIDGET_ACT, INSIGHTS_ACT, SHOWCASE_ACT, HELM_THEME_ACT, { manageHabits: () => go('habits') });
 guardActions(ACT, PLAN_GATES.act);   // paid actions check the plan first (plans.js)
 
-function addFoodItem(f, qty) {
-  const fd = foodDay(fuelDay);
-  fd.items.push({ id: uid(), foodId: f.id, name: f.name, unit: f.unit, qty, kcal: f.kcal * qty, p: f.p * qty, meal: foodMeal });
-  addXP(`meal:${fuelDay}:${foodMeal}`, 10, `${foodMeal} logged`);
-  syncDailyXP(fuelDay); checkAchievements(); save(); render(); flushLevelUp();
-}
 function rerenderAppearance() {
   document.querySelectorAll('#appearanceBody').forEach(b => morphHTML(b, appearanceHTML()));
   document.querySelectorAll('#musicBody').forEach(b => morphHTML(b, musicSettingsHTML(true)));
@@ -1144,7 +1041,6 @@ const CHG = {
   addEx: el => { if (!el.value) return; S.active.entries.push(makeEntry(el.value)); save(); render(); setTimeout(() => document.getElementById(`ex-${S.active.entries.length - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); },
   setting: el => {
     const k = el.dataset.k, v = el.value;
-    if (['glassMl', 'kcalTarget', 'proteinTarget', 'waterTarget'].includes(k) && !requirePlan('nutrition')) return;
     if (k === 'trainDays') { S.profile.trainDays = +v; S.profile.schedule = [...(TRAIN_PATTERNS[+v] || TRAIN_PATTERNS[4])]; if (gymMode() && (!S.profile.split || S.profile.split === 'auto')) rebuildPlan(); }
     else if (k === 'bodyGoal') S.profile.bodyGoal = v;
     else if (k === 'sound') S.settings.sound = v === '1';
@@ -1181,11 +1077,6 @@ const INP = {
   ...TRAIN_INP,
   ...PALETTE_INP,
   goalForm: el => { ACT._goalDraft[el.name] = el.value; },
-  foodSearch: el => {
-    foodQuery = el.value;
-    const tmp = document.createElement('div'); tmp.innerHTML = foodSheet();
-    document.getElementById('foodPick').innerHTML = tmp.querySelector('#foodPick').innerHTML;
-  },
   /* Live theme editing: update CSS variables instantly, save on release */
   themeColor: el => {
     S.settings.theme.colors = { ...(S.settings.theme.colors || {}), [el.dataset.k]: el.value };
@@ -1203,7 +1094,7 @@ guardActions(INP, PLAN_GATES.input);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act],[data-go]'); if (!el || el.disabled) return;
   if (el.dataset.go) { SFX.play('nav'); closeSheet(true); go(el.dataset.go); return; }
-  const snd = { missionTab: 'tap', habitTod: 'tap', habitDayPick: 'tap', trainTab: 'tap', newHabit: 'open', themePreset: 'tap', fuelDay: 'tap', servings: 'tap', habitMonth: 'tap', setInc: 'tap', addSet: 'tap', delSet: 'tap', famLevel: 'coin', logSkill: 'toggleOn', setDisc: 'swoosh', libGroup: 'tap', libKit: 'tap', libMech: 'tap', libFav: 'tap', recFilter: 'tap', setupSet: 'tap', setupDay: 'tap', setupKit: 'tap', rtSets: 'tap', rtMove: 'tap', rtAdd: 'open', exInfo: 'open', trainSetup: 'open', setupSave: 'badge', rtSave: 'check', coachChip: 'tap', coachSend: 'tap', restAdd: 'tap', restSkip: 'tap', saveWeight: 'check', saveMax: 'check', saveGoal: 'badge', customFood: 'toggleOn', addHabit: 'toggleOn' }[el.dataset.act];
+  const snd = { missionTab: 'tap', habitTod: 'tap', habitDayPick: 'tap', trainTab: 'tap', newHabit: 'open', themePreset: 'tap', habitMonth: 'tap', setInc: 'tap', addSet: 'tap', delSet: 'tap', famLevel: 'coin', logSkill: 'toggleOn', setDisc: 'swoosh', libGroup: 'tap', libKit: 'tap', libMech: 'tap', libFav: 'tap', recFilter: 'tap', setupSet: 'tap', setupDay: 'tap', setupKit: 'tap', rtSets: 'tap', rtMove: 'tap', rtAdd: 'open', exInfo: 'open', trainSetup: 'open', setupSave: 'badge', rtSave: 'check', coachChip: 'tap', coachSend: 'tap', restAdd: 'tap', restSkip: 'tap', saveWeight: 'check', saveMax: 'check', saveGoal: 'badge', addHabit: 'toggleOn' }[el.dataset.act];
   if (snd) SFX.play(snd);
   const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
 });
@@ -1219,7 +1110,7 @@ window.addEventListener('hashchange', () => {
   go(location.hash.slice(1), true);
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (route === 'me' || route === 'settings') render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { if (fuelDay > today()) fuelDay = today(); render(); Insights.maybeShow(); Promo.opened(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) { render(); Insights.maybeShow(); Promo.opened(); } });
 
 /* Boot */
 /* Safety net: never leave a blank screen — if nothing rendered, offer a reload.
@@ -1237,6 +1128,7 @@ Billing.init();   // Google Play subscriptions (Android app with a RevenueCat ke
 Gfx.init();
 Motion.init();
 dayCompletion = memoState(dayCompletion);
+dayShare = memoState(dayShare);
 weeklyReview = memoState(weeklyReview);
 [route, settingsSec] = parseRoute((location.hash || '#today').slice(1));
 Entry.takeOver();   // the first render

@@ -1,6 +1,6 @@
 /* Galeo service worker — caches the app shell so it works fully offline. Bump CACHE when files change
    (updates also arrive without a bump: see refreshShell). */
-const CACHE = 'ledger-v1.44.1';
+const CACHE = 'ledger-v1.46.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css', './css/fonts/outfit-800-digits.woff2',
   './js/entry.js', './js/i18n.js', './js/lang-es.js', './js/data.js', './js/gym.js', './js/store.js', './js/engine.js', './js/progression.js', './js/dayplan.js', './js/coach.js', './js/ui.js', './js/sfx.js', './js/firebase-config.js', './js/cloud.js', './js/habits.js', './js/habitviz.js', './js/helm3d.js', './js/helmets.js', './js/helm.js', './js/ranks.js', './js/palettes.js', './js/helmthemes.js', './js/spotify-config.js', './js/music.js', './js/notify.js', './js/widgets.js', './js/native.js', './js/billing-config.js', './js/plans.js', './js/whatsnew.js', './js/figures.js', './js/gymui.js', './js/insights.js', './js/showcase.js', './js/motion.js', './js/intro.js', './js/app.js', './auth.html',

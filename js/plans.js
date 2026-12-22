@@ -2,7 +2,7 @@
 
    Free trains you: both disciplines, the overload engine, workout logging and history, the exercise library, the rest
    timer and live notification, up to 5 habits, XP and ranks, Coach Caleb's chat, reminders, the Today and Daily line
-   widgets, cloud backup and Faith mode. Basic adds the daily system (habits without limits, missions, nutrition, skills, progressions, routines,
+   widgets, cloud backup and Faith mode. Basic adds the daily system (habits without limits, missions, skills, progressions, routines,
    palettes, the glass widgets). Pro adds the analysis (training analytics, Coach, Records) and colors of your own, picked or from music.
 
    How access works: one table, and no screen decides a plan by itself.
@@ -11,8 +11,8 @@
    2. PLAN_GATES lists the actions that belong to a paid feature. guardActions() wraps them once (end of ACT, CHG and
       INP in app.js), so a button, the Enter key, Coach Caleb and a direct call all meet the same check.
    3. Code that isn't an action asks can() itself: adding a habit (habitRoom, habits.js), starting a workout
-      (startWorkout), the theme in use (themeNow, ui.js), music colors (Music.on), water reminders (remindersFor),
-      the water and protein habits (activeHabits), reviews that open on their own (Insights.maybeShow).
+      (startWorkout), the theme in use (themeNow, ui.js), music colors (Music.on), reviews that open on their own
+      (Insights.maybeShow).
    When a plan ends nothing is deleted: the data stays in the save and in backups, and comes back with the plan.
 
    Purchases go through Google Play Billing (required for digital goods sold in a Play app) via RevenueCat,
@@ -40,7 +40,6 @@ const FEATURES = {
   habitStats:   { need: 'basic', name: 'Habit analytics',   desc: 'Completion rates, best streaks, charts and a calendar for every habit', icon: 'chart' },
   quit:         { need: 'basic', name: 'Quit habits',       desc: 'Break a habit with a live clean-time clock, milestones and slip tracking', icon: 'ban' },
   missions:     { need: 'basic', name: 'Daily missions',    desc: 'New missions every day, plus weekly ones, for bonus XP', icon: 'target' },
-  nutrition:    { need: 'basic', name: 'Nutrition',         desc: 'Calories, protein and water: your targets, food log, own foods and reminders', icon: 'fuel' },
   skills:       { need: 'basic', name: 'Skills',            desc: '8 skill trees, from the muscle-up to the human flag, step by step', icon: 'star' },
   progressions: { need: 'basic', name: 'Progressions',      desc: 'The ladder of every movement, your step on it and when to level up', icon: 'mountain' },
   routines:     { need: 'basic', name: 'Custom routines',   desc: 'Build and edit your own routines: sets, rep ranges, rest, order', icon: 'edit' },
@@ -56,7 +55,7 @@ const FEATURES = {
 };
 // What the plan cards list (in order)
 const PLAN_PERKS = {
-  basic: ['habits', 'habitStats', 'quit', 'missions', 'nutrition', 'skills', 'progressions', 'routines', 'plan', 'themes', 'widgets'],
+  basic: ['habits', 'habitStats', 'quit', 'missions', 'skills', 'progressions', 'routines', 'plan', 'themes', 'widgets'],
   pro: ['analytics', 'coach', 'weekly', 'records', 'colors', 'music'],
 };
 const FREE_PERKS = [
@@ -71,7 +70,6 @@ const FREE_PERKS = [
 const PLAN_GATES = {
   act: {
     missions: ['missionTab', 'claim', 'manualMission'],
-    nutrition: ['water', 'habitWater', 'fuelDay', 'addFood', 'servings', 'pickFood', 'customFood', 'delFood'],
     skills: ['openSkill', 'startSkill', 'logSkill', 'achieveSkill', 'undoSkill'],
     progressions: ['famLevel'],
     routines: ['newRoutine', 'editRoutine', 'rtSave', 'rtStart', 'rtDelete'],
@@ -338,11 +336,11 @@ function paywallHTML() {
     <div class="pay-head"><div class="pay-logo">${logoSVG({ size: 64 })}</div>
       ${f ? (can(payFeature) ? '<p class="eyebrow mt">Included in your plan</p>' : `<p class="mt"><span class="plan-tag ${f.need}">${icon('lock', 'xs')} Requires ${PLAN_NAMES[f.need]}</span></p>`) : ''}<h2>${f ? esc(f.name) : payDaily ? `Go further${name}` : 'Galeo plans'}</h2>
       <p class="small muted">${f ? esc(f.desc) + '.' : 'Free trains you. Basic adds your daily system. Pro shows you what works.'}</p></div>
-    <button class="pay-compare glass" data-act="showcase" data-f="${f && Showcase.has(payFeature) ? payFeature : ''}"><span class="pc-art">${['fuel', 'star', 'chart'].map(i => `<i>${icon(i, 'sm')}</i>`).join('')}</span>
+    <button class="pay-compare glass" data-act="showcase" data-f="${f && Showcase.has(payFeature) ? payFeature : ''}"><span class="pc-art">${['habits', 'star', 'chart'].map(i => `<i>${icon(i, 'sm')}</i>`).join('')}</span>
       <span class="grow"><b>View full comparison</b><span>See every feature working before you choose</span></span>${icon('right', 'sm')}</button>
     ${Plan.founder() ? `<div class="plan-founder mt">${icon('crown', 'sm')} <span>You're a <b>Founder</b>: Pro is yours for life, on us. Thank you for being here first.</span></div>` : ''}
     <div class="seg mt" role="tablist">${[['monthly', 'Monthly'], ['annual', 'Annual']].map(([v, l]) => `<button class="${payPeriod === v ? 'on' : ''}" data-act="payPeriod" data-v="${v}">${l}${v === 'annual' ? ' · save ~40%' : ''}</button>`).join('')}</div>
-    ${[['basic', 'Basic', 'Habits, missions, nutrition, skills and palettes'], ['pro', 'Pro', 'See what works: analytics, coach and records']]
+    ${[['basic', 'Basic', 'Habits, missions, skills and palettes'], ['pro', 'Pro', 'See what works: analytics, coach and records']]
       .sort((x, y) => f && f.need === 'pro' ? (x[0] === 'pro' ? -1 : 1) : 0).map(c => planCard(...c)).join('')}
     ${later}
     <section class="plan-card lifetime">
@@ -416,7 +414,7 @@ function planCardHTML() {
   return `${cardHead('Your plan', `<span class="plan-tag ${p}">${p === 'free' ? '' : icon('crown', 'xs')} ${esc(PLAN_NAMES[p])}</span>`, 'crown')}
     <h2>${esc(Plan.label())}</h2>
     <p class="small muted mt-s">${Plan.founder() ? `You were here before plans existed, so every Pro feature is yours for life.${founderAsk()}`
-      : p === 'free' ? 'Basic adds nutrition, daily missions, skills, routines and unlimited habits. Pro adds training analytics, the Coach and Records.'
+      : p === 'free' ? 'Basic adds daily missions, skills, routines and unlimited habits. Pro adds training analytics, the Coach and Records.'
       : s && s.lifetime ? 'Paid once. Every Pro feature, forever.'
       : `${s && s.trial ? 'Free trial · ' : ''}${s && s.willRenew === false ? 'Ends' : 'Renews'} ${renew}${s && s.source === 'test' ? ' · test purchase' : ''}`}</p>
     <div class="row gap mt wrap">
