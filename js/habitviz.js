@@ -144,7 +144,7 @@ const hzSpan = w => `${fmtDate(w.start, { month: 'short', year: 'numeric' })} â€
 
 function hzMapCard(h) {
   const year = HZ.zoom === 'year', w = hzWindow(hzStart(h), HZ.off), [y, m] = habitMonth.split('-').map(Number);
-  return `<section class="hz-card"><div class="hz-top"><h3>Your days</h3>${hzSeg('hzZoom', [['month', 'Month'], ['year', 'Year']], HZ.zoom)}</div>
+  return `<section class="hz-card lv hz-lv"><div class="hz-top"><h3>Your days</h3>${hzSeg('hzZoom', [['month', 'Month'], ['year', 'Year']], HZ.zoom)}</div>
     ${year ? (w.more || HZ.off ? hzNav('hzOff', hzSpan(w), w.more, HZ.off > 0, h.id) : '') : hzNav('habitMonth', new Date(y, m - 1, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }), habitMonth > hzStart(h).slice(0, 7), habitMonth < today().slice(0, 7), h.id)}
     <div class="hz-plot">${year ? hzYear(h.id, hzStart(h), HZ.off, HZ.day) : hzMonth(h)}</div>
     ${hzFoot(h, HZ.day, hzIsCount(h))}</section>`;
@@ -221,14 +221,14 @@ function hzHabitStats(h, st) {
 /* ---------- All habits together (Habits screen) ---------- */
 function hzAllMap() {
   const w = hzWindow(S.created, HZ.allOff);
-  return `<section class="card glass span2 hz-all"><div class="hz-top"><h3>Your days</h3><span class="tiny muted">All habits</span></div>
+  return `<section class="card span2 hz-all lv hz-lv"><div class="hz-top"><h3>Your days</h3><span class="tiny muted">All habits</span></div>
     ${w.more || HZ.allOff ? hzNav('hzAllOff', hzSpan(w), w.more, HZ.allOff > 0) : ''}
     <div class="hz-plot">${hzYear('', S.created, HZ.allOff, HZ.allDay)}</div>${hzFoot(null, HZ.allDay, true)}</section>`;
 }
 /* Each habit as a small map of its last five weeks */
 function hzMini(h) {
   const start = addDays(weekKey(), -28), L = hzLevels(h.id, start, 35), R = h.type === 'quit' ? null : hzRate(h.id, 0), st = habitStreak(h);
-  return `<button class="hz-mini" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">
+  return `<button class="hz-mini lv hz-lv" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">
     <span class="hz-mini-t">${icon(h.icon || 'check', 'xs')}<b>${esc(h.name)}</b></span>
     <svg viewBox="-1.5 -1.5 114 81" aria-hidden="true">${hzPaths(L, i => [i % 7 * 16.2, Math.floor(i / 7) * 16.2], 13.5)}${(i => `<rect class="hz-now" x="${i % 7 * 16.2 - 1}" y="${Math.floor(i / 7) * 16.2 - 1}" width="15.5" height="15.5" rx="4.5"/>`)(daysBetween(start, today()))}</svg>
     <span class="hz-mini-b"><b>${R ? goalPct(R.r) + '%' : `${st}<small> ${st === 1 ? 'day free' : 'days free'}</small>`}</b>${R && st ? `<span>${flame()}${st}</span>` : ''}</span></button>`;

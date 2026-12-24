@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.48.0', date: '2026-12-24',
+    title: 'Your days, alive',
+    intro: 'A new way to see your habits, a new welcome and one Galeo.',
+    items: [
+      ['new', 'Habits at a glance', 'Today shows a ring for each habit, and your last two weeks stand below as capsules. Tap a day to go to it, or a ring to open that habit.'],
+      ['improved', 'Your widgets, inside the app', 'Heat maps now wear the glass and the color of each habit, like on your home screen.'],
+      ['new', 'A welcome that listens', 'It draws what stopped you before, and lets you change the ending. You also build your first habits widget and check off day one.'],
+      ['fixed', 'Clock and battery in white', 'With the phone in light mode, the icons at the top were black on black.'],
+    ],
+  },
+  {
     v: '1.47.0', date: '2026-12-24',
     title: 'Your habits, in your order',
     intro: 'Arrange your habits the way your day goes, and meet a new welcome.',

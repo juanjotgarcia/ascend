@@ -36,6 +36,7 @@ const Native = {
     if (!this.isApp) return;
     const reg = n => nativePlugin(n);
     this.p = { notif: reg('LocalNotifications'), app: reg('App'), browser: reg('Browser'), ledger: reg('Ledger') };
+    reg('SystemBars').setStyle({ style: 'DARK' }).catch(() => { });   // white clock and battery: with a phone in light mode they were black on our black
     document.documentElement.classList.add('native');
     this.p.app.addListener('appUrlOpen', e => this.onUrl(e.url));
     this.p.app.getLaunchUrl().then(r => { if (r && r.url) this.onUrl(r.url); }).catch(() => { });

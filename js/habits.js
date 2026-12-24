@@ -298,42 +298,17 @@ function quitCard(h, i = 0) {
     <div class="row gap-s mt-s"><button class="chip-btn" data-act="urge" data-id="${h.id}">${icon('shield', 'xs')} Resisted an urge${urgesToday ? ` <span class="n">${urgesToday}</span>` : ''}</button></div>
   </div>`;
 }
-function weekStrip() {
-  let out = '';
-  for (let i = 6; i >= 0; i--) {
-    const k = addDays(today(), -i), pct = dayShare(k), d = parseDay(k);
-    out += `<button class="wday ${k === habitDay ? 'on' : ''} ${pct >= 1 ? 'full' : ''}" data-act="habitDayPick" data-k="${k}" aria-label="${fmtDate(k)}">
-      <span>${DOW1[d.getDay()]}</span>${ring({ pct, size: 34, sw: 3.4, color: pct >= 1 ? 'var(--success)' : 'var(--accent)', glow: pct >= 1, inner: `<b>${d.getDate()}</b>` })}</button>`;
-  }
-  return `<div class="wstrip">${out}</div>`;
-}
-
 function viewHabits() {
   const k = habitDay, isToday = k === today();
-  const due = buildDue(k), done = due.filter(h => habitDone(h, k)).length;
+  const due = buildDue(k);
   const quits = activeHabits().filter(h => h.type === 'quit');
   const rest = activeHabits().filter(h => h.type !== 'quit' && !isDue(h, k));
   const list = due.filter(h => habitTod === 'all' || h.tod === habitTod);
   const mine = orderMine() && habitTod === 'all';   // their own order is one list; the time of day is still a filter
   const groups = mine ? [['', list]].filter(([, l]) => l.length) : habitTod === 'all' ? Object.keys(TODS).map(t => [t, list.filter(h => h.tod === t)]).filter(([, l]) => l.length) : [[habitTod, list]];
-  const ps = perfectStreak();
   let i = 0;
   return `
-  <section class="hero habits-hero glass">
-    <p class="eyebrow">${isToday ? 'Today' : relDay(k)} · Habits</p>
-    <div class="row center gap">
-      ${ring({ pct: dayShare(k), size: 112, sw: 10, color: done === due.length && due.length ? 'var(--success)' : 'var(--accent)', inner: `<b class="big">${done}<small>/${due.length}</small></b><span class="tiny muted">done</span>` })}
-      <div class="grow">
-        <h1 class="hero-title">${done === due.length && due.length ? 'Perfect day' : due.length - done === 1 ? 'One to go' : `${due.length - done} to go`}</h1>
-        <div class="hero-stats">
-          <div><b>${ps ? flame() : ''}${ps}</b><span>perfect days</span></div>
-          ${can('habitStats') ? `<div><b>${goalPct(consistency30())}%</b><span>30-day</span></div>` : ''}
-          ${quits.length ? `<div><b>${Math.max(...quits.map(habitStreak))}</b><span>days free</span></div>` : ''}
-        </div>
-      </div>
-    </div>
-    ${weekStrip()}
-  </section>
+  ${lvHabitsHero(k)}
   ${verseCard()}
 
   <div class="hcats">

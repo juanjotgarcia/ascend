@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.47.0';
+const VERSION = '1.48.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -599,7 +599,7 @@ function finishOnboarding(d) {
   S.placement = { pullup: pu, pushup: +d.pushups || 0, dip: +d.dips || 0 };
   S.levels = placeLevels(d);
   if (+d.weight > 0) logWeight(+d.weight);   // the question can be skipped
-  if (d.habits) firstHabits(d.habits);
+  if (d.habits) firstHabits(d.habits, d.checked);
   if (gym) { S.flags.gymSetup = true; rebuildPlan(); }
   setGoalFrom(d);
   S.onboarded = true;
@@ -610,7 +610,7 @@ function finishOnboarding(d) {
 }
 
 /* The habits chosen in the welcome, after the workout and in the order they were tapped. The other standard ones wait in Archived */
-function firstHabits(list) {
+function firstHabits(list, checked = []) {
   const mine = list.map(({ id, name, icon, c, make }) => {
     const std = id && S.habits.find(h => h.id === id);
     return std ? Object.assign(std, { archived: false, color: c }) : normHabit({ id: 'h_' + uid(), name, icon, color: c, created: today(), ...make });
@@ -618,11 +618,17 @@ function firstHabits(list) {
   const rest = S.habits.filter(h => !mine.includes(h));
   for (const h of rest) if (!h.auto) h.archived = true;
   S.habits = [...rest.filter(h => !h.archived), ...mine, ...rest.filter(h => h.archived)];
+  // What they checked off in the welcome is real: today counts. XP for the first one only, so the straw hat stays until the first workout
+  checked.forEach((key, i) => {
+    const h = mine[list.findIndex(x => x.key === key)], k = today(); if (!h) return;
+    if (h.type === 'count') setHabitValue(h, h.target, k); else (S.habitLog[k] = S.habitLog[k] || []).push(h.id);
+    if (!i) habitXP(k, h);
+  });
 }
 
 /* Account: Google sign-in keeps progress safe across phones and computers */
-/* The two rings of the welcome around the helmet of now: training outside, habits inside (auth.html draws the same) */
-const signArt = () => `<div class="sign-art" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke="#0a84ff"/><circle cx="100" cy="100" r="87" stroke="#30d158"/></svg>${Helm.img(helmIndex(levelInfo().lvl), 100)}</div>`;
+/* The helmet of now on the name, like the last screen of the welcome (auth.html draws the same) */
+const signArt = () => `<div class="sign-art">${Helm.img(helmIndex(levelInfo().lvl), 132)}${galeoMark()}</div>`;
 function accountCard() {
   if (!Cloud.enabled()) return card(`${cardHead('Account', '', 'shield')}
     <p class="small muted">Google sign-in is almost ready. Once it's connected, your progress is backed up to your Google account and syncs between your phone and computer.</p>`, 'account-card');
@@ -630,7 +636,6 @@ function accountCard() {
   if (!u) return card(`${cardHead('Account', '<span class="chip">Not signed in</span>', 'shield')}
     ${signArt()}<h2 class="center-t">Keep it with you.</h2>
     <p class="small muted center-t mt-s">Sign in to back up your progress and sync it between your phone and computer. New phone? Sign in and everything comes back.</p>
-    <div class="ob-both mt"><div class="t"><i></i><b>Training</b><span>Workouts, records and helmets</span></div><div class="h"><i></i><b>Habits</b><span>Streaks, days and goals</span></div></div>
     <button class="btn google wide mt" data-act="cloudSignIn">${GOOGLE_G} Continue with Google</button>`, 'account-card');
   return card(`${cardHead('Account', `<span class="chip green">${icon('check', 'xs')} Signed in</span>`, 'shield')}
     <div class="row center gap">
