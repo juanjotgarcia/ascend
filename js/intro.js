@@ -1,462 +1,544 @@
-/* GALEO — first-run welcome (v1.17.0). Replaces the old 7-step onboarding card.
-   One question per screen, the person's name in the questions, a typed recap of their answers, a short lesson on
-   progressive overload, how Galeo works, then their plan. Never asks about money (it scares people off).
+/* GALEO — the welcome (v1.47.0): one helmet, two rings, a short conversation. Replaces the questionnaire of v1.17–1.46.
 
-   It is a full-screen layer (#intro) on top of #app while S.onboarded is false; render() calls Intro.show(), and
-   Intro.hide() once onboarded (also after "Restore" brings back a cloud copy).
-   Templates are English; in Spanish the innerHTML hook translates them through js/lang-es.js. The typed recap is
-   written as text nodes (so half-typed words never hit the dictionary) and each piece goes through tr() first.
+   One stage stays on screen the whole time: the moving helmet (helm.js) inside two rings, blue for training and green for
+   habits. Between screens nothing is rebuilt: a "camera" moves the stage (CSS classes cam-*, transform only), the light behind
+   it changes color and the words come and go below. Questions and short stories take turns; every story is something you do with your
+   finger (hold to let days pass, pull the figure up, read a week, try on the armor).
 
-   Saved when it finishes: the usual S.profile / S.levels / S.goal (finishOnboarding in app.js) plus S.intro:
-   { source, trainStyle, ageRange, lastWeekDays, progressScore, struggles[], firstGoal, goalWeeks, account, secondsToFinish, at }
-   which syncs to Firestore with the rest of S when signed in. */
+   What is an example says "Example" on screen. What comes from the person's answers is worked out with the app's own rules
+   (goalTarget, levelFromXP) and says "estimate". Studies are named where they are used. Never asks about money.
+
+   It is a full-screen layer (#intro) on top of #app while S.onboarded is false: render() calls Intro.show(), and
+   Intro.hide() once onboarded (also after signing in brings back a cloud copy). Styles: "The welcome" in styles.css.
+   Saved when it finishes: S.profile / S.levels / S.goal / S.habits (finishOnboarding in app.js) plus S.intro:
+   { trainStyle, struggles[], firstGoal, goalWeeks, ageRange, account, secondsToFinish, at }. */
+
+const OB_GOALS = [
+  ['muscle', 'Build muscle', 'train', 'Muscle is built a little every week. We keep the count.'],
+  ['strong', 'Get strong & learn skills', 'mountain', 'Strength is a skill, and every skill has steps.'],
+  ['fat', 'Lose fat', 'scale', 'Slow is what lasts. We watch the trend, not the day.'],
+  ['endure', 'Improve endurance', 'bolt', 'One more rep than last time. That is the whole secret.'],
+  ['fit', 'Get fit overall', 'heart', 'You don\'t need the perfect plan. You need one that fits you.'],
+  ['habits', 'Build discipline', 'shield', 'Discipline is a promise you keep in small pieces.'],
+];
+/* [id, what they say, icon, what we say back at once] */
+const OB_WALLS = [
+  ['quit', 'I start strong, then quit', 'refresh', 'You don\'t need more willpower. You need a smaller first step.'],
+  ['plan', 'I never know what to train', 'target', 'Then that part is ours. You open Galeo and the workout is there.'],
+  ['stuck', 'My numbers stopped moving', 'chart', 'Stuck often means nobody moved the target. We will.'],
+  ['motiv', 'My motivation comes and goes', 'flame', 'Good to know. We won\'t build this on motivation.'],
+  ['time', 'I never have enough time', 'timer', 'Then we start with what fits. Short still counts.'],
+  ['blind', 'I can\'t see my progress', 'search', 'Most progress is invisible until someone draws it.'],
+];
+/* The first habits. id: one of DEFAULT_HABITS; the others are new ones. The Free plan has room for these four and the workout */
+const OB_HABITS = [
+  { key: 'water', id: 'water', name: 'Drink water', icon: 'drop', c: '#64d2ff' },
+  { key: 'sleep', id: 'sleep', name: 'Slept 7+ hours', icon: 'moon', c: '#7d7aff' },
+  { key: 'walk', name: 'Walk', icon: 'mountain', c: '#c3e64b', make: { type: 'count', target: 8000, unit: 'steps', step: 1000, cat: 'body', tod: 'any' } },
+  { key: 'read', name: 'Read a book', icon: 'book', c: '#3ee6b0', make: { type: 'count', target: 10, unit: 'pages', step: 5, cat: 'mind', tod: 'evening' } },
+  { key: 'stretch', id: 'stretch', name: 'Stretch / mobility 10 min', icon: 'leaf', c: '#30d158' },
+  { key: 'grateful', id: 'grateful', name: 'Gratitude: 3 things', icon: 'heart', c: '#ff8fab' },
+  { key: 'journal', name: 'Journal', icon: 'edit', c: '#d2a679', make: { type: 'check', cat: 'mind', tod: 'evening' } },
+  { key: 'phone', name: 'Phone away at night', icon: 'phone', c: '#bf5af2', make: { type: 'check', cat: 'mind', tod: 'evening' } },
+];
+const OB_HABITS_MAX = FREE_HABITS - 1;
+const OB_BLUE = '#0a84ff', OB_GREEN = '#30d158', OB_GOLD = '#e8b84a';
+const OB_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
 const Intro = {
-  el: null, step: 0, how: 0, dir: 1, timers: [], picking: false, a: null,
+  el: null, cur: null, step: 0, a: null, bag: [], hi: -1, returning: false, guard: false, auraN: 0,
 
   fresh() {
-    return { name: S.profile.name || '', source: '', style: '', lastWeek: null, progress: 5, struggles: [], goal: '', weeks: 13, limits: [],
-      sex: 'm', age: '', height: '', weight: '', pullups: 0, pushups: 0, dips: 0, pistol: 'no',
-      experience: 'beginner', sessionMin: 0, kit: 'gym', bars: 'both', days: 0, startedAt: Date.now() };
+    return { name: S.profile.name || '', goal: '', walls: [], style: '', pullups: 0, pushups: 0, dips: 0, experience: 'beginner', kit: 'gym', bars: 'both',
+      week: [1, 3, 5], sessionMin: 45, sex: 'm', age: '', height: '', weight: '', limits: [], habits: ['water', 'sleep'], weeks: 13, startedAt: Date.now() };
   },
   show() {
-    if (this.el) return;
+    if (this.el) {   // signed in from "I already have an account", and that account has nothing saved yet: start from here
+      if (this.returning && Cloud.user && Cloud.status === 'synced') { this.returning = false; if (!this.a.name) this.a.name = S.profile.name || ''; this.go('name'); }
+      return;
+    }
     if (!this.a) this.a = this.fresh();
-    this.el = document.createElement('div');
-    this.el.id = 'intro';
-    this.el.innerHTML = `<div class="z-top hide"><button class="z-back" data-z="back" aria-label="Back">${Z_IC.back}</button><div class="z-bar"><i></i></div></div><div class="z-stage"></div>`;
-    document.body.appendChild(this.el);
-    this.el.addEventListener('click', e => this.click(e));
-    this.el.addEventListener('input', e => this.input(e));
-    this.el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { const b = this.cur.querySelector('[data-z=next]'); if (b && !b.disabled) this.next(); } });
+    const el = this.el = document.createElement('div');
+    el.id = 'intro';
+    el.innerHTML = `<div class="ob-aura" aria-hidden="true"><i></i><i></i></div>
+      <div class="ob-in">
+        <div class="ob-cam"><svg class="ob-rings" viewBox="0 0 200 200" aria-hidden="true">${[['t', 96], ['h', 87]].map(([k, r]) => `<circle class="tr" cx="100" cy="100" r="${r}"/><circle class="v ${k}" cx="100" cy="100" r="${r}" pathLength="100"/>`).join('')}</svg><div class="ob-helm"></div></div>
+        <div class="ob-top"><button class="ob-pill" data-z="back" aria-label="Back">${OB_BACK}</button><div class="ob-bar" aria-hidden="true"><i></i></div><button class="ob-skip" data-z="skip">Skip</button></div>
+        <div class="ob-stage"></div>
+        <div class="ob-foot"><button class="ob-btn" data-z="next"></button><button class="ob-link" data-z="link"></button></div>
+      </div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', e => this.click(e));
+    el.addEventListener('input', e => { const x = e.target; if (x.name) { this.a[x.name] = x.name === 'name' ? x.value.replace(/^\s+/, '') : x.value; this.check(); } });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); const b = this.btn(); if (!b.disabled) b.click(); else e.target.blur(); } });
+    el.addEventListener('contextmenu', e => { if (!e.target.matches('input')) e.preventDefault(); });   // holding the button is part of the story
+    this.onPop = () => { if (!this.guard) return; this.guard = false; if (this.step > 0) { this.back(); if (this.step > 0) this.hold(); } };
+    addEventListener('popstate', this.onPop);
+    this.helmet(0);
     this.paint();
   },
   hide() {
     if (!this.el) return;
     const el = this.el; this.el = null; this.clear();
-    el.classList.add('z-leave'); setTimeout(() => el.remove(), 450);
+    removeEventListener('popstate', this.onPop);
+    if (this.guard) { this.guard = false; history.back(); }
+    el.classList.add('ob-leave'); setTimeout(() => el.remove(), 520);
   },
-  reset() { this.hide(); this.a = null; this.step = 0; this.how = 0; },
+  reset() { this.hide(); this.a = null; this.step = 0; this.hi = -1; this.returning = false; },
+  hold() { if (!this.guard) { this.guard = true; history.pushState({ ob: 1 }, ''); } },   // Android's back button goes one screen back instead of closing the app
 
   /* ---------- Plumbing ---------- */
-  later(fn, ms) { this.timers.push(setTimeout(fn, ms)); },
-  clear() { this.timers.forEach(x => typeof x === 'function' ? x() : clearTimeout(x)); this.timers = []; },
-  q(s) { return this.cur.querySelector(s); },
-  nm() { return esc((this.a.name || '').trim() || tr('friend')); },
-  paint() {
-    this.clear();
-    const sc = Z_SCREENS[this.step], stage = this.el.querySelector('.z-stage');
-    const old = stage.querySelector('.z-screen:not(.out)');
-    if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 260); }
-    const s = document.createElement('section');
-    s.className = 'z-screen' + (this.dir < 0 ? ' z-from-left' : '');
-    s.innerHTML = sc.html.call(this);
-    stage.appendChild(s); this.cur = s;
-    const first = Z_SCREENS.findIndex(x => x.id === 'name'), last = Z_SCREENS.findIndex(x => x.id === 'how');
-    this.el.querySelector('.z-top').classList.toggle('hide', sc.bar === false);
-    this.el.querySelector('.z-bar i').style.width = Math.max(4, Math.min(100, (this.step - first + (sc.id === 'how' ? this.how / 3 : 0)) / (last - first + 1) * 100)) + '%';
-    if (sc.mount) sc.mount.call(this);
+  later(fn, ms) { const id = setTimeout(fn, ms); this.bag.push(() => clearTimeout(id)); return id; },
+  clear() { this.bag.forEach(f => f()); this.bag = []; },
+  /* Runs f(seconds since the last frame) until it returns false or the screen changes */
+  frames(f) {
+    let id = 0, last = 0, off = false;
+    const loop = t => { if (off) return; const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t; if (f(dt) !== false) id = requestAnimationFrame(loop); };
+    id = requestAnimationFrame(loop);
+    const stop = () => { off = true; cancelAnimationFrame(id); };
+    this.bag.push(stop); return stop;
   },
+  q(s) { return this.cur.querySelector(s); },
+  btn() { return this.el.querySelector('.ob-btn'); },
+  sc() { return OB[this.step]; },
+  /* A sentence with the person's name in front, or without it if they didn't say it */
+  hi_(rest, alone) { const n = (this.a.name || '').trim(); return n ? `${esc(n)}, ${rest}` : alone; },
+  go(id) { this.step = OB.findIndex(x => x.id === id); this.paint(); },
+
+  paint(back = false) {
+    this.clear();
+    const sc = this.sc(), el = this.el, stage = el.querySelector('.ob-stage');
+    if (this.step > 0) this.hold();
+    const old = this.cur;
+    if (old) { old.classList.add('out'); old.inert = true; setTimeout(() => old.remove(), 260); }
+    el.dataset.cam = typeof sc.cam === 'function' ? sc.cam.call(this) : sc.cam;
+    el.dataset.at = sc.id;
+    const s = document.createElement('section');
+    s.className = 'ob-screen' + (back ? ' back' : ''); s.innerHTML = sc.html.call(this);
+    stage.appendChild(s); this.cur = s;
+    const h = s.querySelector('h1, h2');
+    if (h) { obWords(h); h.tabIndex = -1; if (old) h.focus({ preventScroll: true }); }
+    const n = OB.findIndex(x => x.id === 'sign');
+    el.querySelector('.ob-top').classList.toggle('hide', this.step === 0);
+    el.querySelector('.ob-skip').classList.toggle('hide', sc.skip === false);
+    el.querySelector('.ob-bar i').style.transform = `scaleX(${this.returning ? 0 : Math.min(1, this.step / n)})`;
+    this.aura(typeof sc.aura === 'function' ? sc.aura.call(this) : sc.aura || OB_GOLD);
+    this.rings(sc.rings ? sc.rings.call(this) : [0, 0]);
+    if (!sc.helm && this.hi !== 0) this.helmet(0);
+    this.foot(); this.check();
+    if (sc.mount) sc.mount.call(this);
+    if (old) Helm.turn(back ? -5 : 5);
+  },
+  /* The white button is always the same one, in the same place: only its words change */
+  foot(label, act) {
+    const sc = this.sc(), b = this.btn(), l = this.el.querySelector('.ob-link'), txt = label || (typeof sc.btn === 'function' ? sc.btn.call(this) : sc.btn) || 'Continue';
+    b.dataset.z = act || sc.act || 'next'; b.removeAttribute('aria-busy');
+    if (b.dataset.t !== txt) { b.dataset.t = txt; b.innerHTML = `<span>${txt}</span>`; }
+    const link = typeof sc.link === 'function' ? sc.link.call(this) : sc.link || '';
+    l.innerHTML = link; l.classList.toggle('hide', !link); l.disabled = !link;
+  },
+  check() { const sc = this.sc(), b = this.btn(); b.disabled = !!(sc.ok && !sc.ok.call(this)); },
+  say(txt, sel = '.ob-say') {
+    const p = this.q(sel); if (!p || p.dataset.t === txt) return;
+    p.dataset.t = txt; p.innerHTML = txt; p.classList.remove('swap'); void p.offsetWidth; p.classList.add('swap');
+  },
+  aura(c) {   // two lights take turns, so the color changes with opacity alone
+    const two = this.el.querySelectorAll('.ob-aura i'), on = two[this.auraN]; if (on.dataset.c === c) return;
+    this.auraN ^= 1; const next = two[this.auraN];
+    next.dataset.c = c; next.style.setProperty('--c', c); next.classList.add('on'); on.classList.remove('on');
+  },
+  /* 0–1 each. calm: follows the finger, without the slow transition */
+  rings([t, h], live = false) {
+    const r = this.el.querySelector('.ob-rings'); r.classList.toggle('live', live); r.classList.toggle('on', t > 0 || h > 0);
+    [['.t', t], ['.h', h]].forEach(([k, v]) => { const c = r.querySelector(k); c.style.strokeDashoffset = 100 * (1 - Math.min(1, v)); c.style.opacity = v > 0 ? 1 : 0; });
+  },
+  /* Changes the helmet on the stage. pic: only the picture, for the moments when many go by in a second */
+  helmet(i, pic = false, place = 'welcome') {
+    if (i === this.hi && !pic && this.hpic === false) return;
+    const box = this.el.querySelector('.ob-helm');
+    if (pic && this.hpic) { const im = box.querySelector('img'); im.dataset.pic = i; im.src = `icons/helmets/${i}.webp`; if (i > this.hi) { im.classList.remove('pop'); void im.offsetWidth; im.classList.add('pop'); } }
+    else box.innerHTML = pic ? `<div class="helm-stage">${Helm.img(i, 256).replace('loading="lazy"', '')}</div>` : Helm.stage(i, place, HELMETS[i].name);
+    this.hi = i; this.hpic = pic;
+    if (!pic) Helm.sync();
+  },
+
+  /* ---------- What the person does ---------- */
   next() {
-    haptic(8);
-    if (this.step >= Z_SCREENS.length - 1) return;
-    this.dir = 1; this.step++;
-    if (Z_SCREENS[this.step].id === 'how') this.how = 0;
-    SFX.play('tap'); this.paint();
+    if (this.step >= OB.length - 1) return;
+    haptic(8); SFX.play('move'); this.step++; this.paint();
   },
   back() {
-    haptic(8); this.dir = -1;
-    if (Z_SCREENS[this.step].id === 'how' && this.how > 0) { this.how--; this.paint(); return; }
-    this.step = Math.max(0, this.step - 1);
-    while (Z_SCREENS[this.step].auto && this.step > 0) this.step--;   // never land back on the typed recap or the builder
-    this.paint();
+    haptic(8); SFX.play('close');
+    if (this.returning) { this.returning = false; this.step = 0; } else this.step = Math.max(0, this.step - 1);
+    this.paint(true);
   },
   click(e) {
-    const b = e.target.closest('button'); if (!b || b.disabled) return;
-    const z = b.dataset.z, a = this.a;
+    const b = e.target.closest('button, [data-z]'); if (!b || b.disabled || !this.el) return;
+    const z = b.dataset.z, a = this.a, sc = this.sc(), v = b.dataset.v, k = b.dataset.k;
     if (z === 'back') return this.back();
-    if (z === 'lang') { if (b.dataset.v !== LANG) setLang(b.dataset.v); return; }
-    if (z === 'restore') { Cloud.signIn(); return; }
-    if (z === 'next') return this.next();
-    if (z === 'pick') {
-      if (this.picking) return;
-      const k = b.dataset.k; a[k] = k === 'lastWeek' || k === 'weeks' ? +b.dataset.v : b.dataset.v;
-      this.picking = true; haptic(8);
-      b.parentElement.querySelectorAll('.z-opt').forEach(o => o.classList.toggle('on', o === b));
-      setTimeout(() => { this.picking = false; this.next(); }, 320);   // single choice moves on by itself
-      return;
+    if (z === 'skip') { if (sc.skipped) sc.skipped.call(this); return this.next(); }
+    if (z === 'next') { if (sc.id === 'name') { const i = this.q('input'); if (i) i.blur(); } return this.next(); }
+    if (z === 'link') return sc.onLink && sc.onLink.call(this);
+    if (z === 'lang') { if (v !== LANG) setLang(v); return; }
+    if (z === 'sound') { S.settings.sound = S.settings.sound === false; b.innerHTML = icon(S.settings.sound ? 'sound' : 'mute'); b.setAttribute('aria-pressed', S.settings.sound); SFX.play('pick'); return; }
+    if (z === 'pick') {   // one of several
+      a[k] = v; SFX.play('pick'); haptic(8);
+      b.parentElement.querySelectorAll('[data-z=pick]').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); });
+      if (sc.picked) sc.picked.call(this, v, b); this.check(); return;
     }
     if (z === 'multi') {
-      const v = b.dataset.v, list = a[b.dataset.k || 'struggles'], i = list.indexOf(v);
+      const list = a[k], i = list.indexOf(v), max = +b.dataset.max || 99;
+      if (i < 0 && list.length >= max) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); haptic(20); return; }
       i < 0 ? list.push(v) : list.splice(i, 1);
-      b.classList.toggle('on', i < 0); haptic(6);
-      this.q('[data-z=next]').textContent = tr(list.length ? 'Continue' : 'None of these');
-      return;
+      b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); SFX.play(i < 0 ? 'pick' : 'unpick'); haptic(8);
+      if (sc.picked) sc.picked.call(this, v, b, i < 0); this.check(); return;
     }
-    if (z === 'seg') {   // segmented choice that stays on the screen
-      const k = b.dataset.k; a[k] = k === 'sessionMin' || k === 'days' ? +b.dataset.v : b.dataset.v; haptic(6);
-      b.parentElement.querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
-      this.validate(); return;
+    if (z === 'seg') {
+      a[k] = k === 'sessionMin' || k === 'weeks' ? +v : v; SFX.play('pick'); haptic(6);
+      b.parentElement.querySelectorAll('button').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); });
+      if (sc.picked) sc.picked.call(this, v, b); return;
     }
-    if (z === 'step') {  // − / + next to a number
-      const k = b.dataset.k, inp = this.q(`input[name=${k}]`);
-      a[k] = Math.max(0, Math.min(99, (+inp.value || 0) + +b.dataset.d)); inp.value = a[k]; haptic(5); return;
+    if (z === 'day') {
+      const d = +v, i = a.week.indexOf(d); i < 0 ? a.week.push(d) : a.week.splice(i, 1);
+      b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); SFX.play(i < 0 ? 'pick' : 'unpick'); haptic(8); sc.picked.call(this); this.check(); return;
     }
-    if (z === 'how') { if (this.how < 2) { this.how++; this.dir = 1; SFX.play('tap'); this.paint(); } else this.next(); return; }
-    if (z === 'finish') { b.disabled = true; this.finish(b.dataset.v); }
-  },
-  input(e) {
-    const el = e.target; if (!el.name) return;
-    if (el.name === 'name') { this.a.name = el.value.replace(/^\s+/, ''); }
-    else this.a[el.name] = el.value;
-    this.validate();
-  },
-  validate() {
-    const b = this.cur && this.cur.querySelector('[data-z=next]'); if (!b) return;
-    const a = this.a, id = Z_SCREENS[this.step].id;
-    if (id === 'name') b.disabled = !a.name.trim();
-    if (id === 'body') b.disabled = !(+a.weight >= 30 && +a.weight <= 300 && +a.height >= 120 && +a.height <= 230 && +a.age >= 10 && +a.age <= 100);
+    if (z === 'num') {
+      const inp = this.q(`input[name=${k}]`); a[k] = Math.max(0, Math.min(99, (+inp.value || 0) + +b.dataset.d)); inp.value = a[k]; SFX.play('tick', a[k]); haptic(5); return;
+    }
+    if (sc.do) sc.do.call(this, z, b);
   },
 
   /* ---------- What the answers turn into ---------- */
-  recDays() { if (this.a.days) return this.a.days; const d = this.a.lastWeek ?? 3; return d <= 1 ? 3 : d <= 3 ? d + 1 : d <= 5 ? d : 5; },
   gym() { return this.a.style === 'gym'; },
-  questId() {
-    const g = this.a.goal, gym = this.gym();
-    // A skill quest needs the Skills plan, and new people start on Free: their strength quest is one they can climb today
-    return g === 'muscle' ? 'g_mass' : g === 'strong' ? (gym ? 'g_bench' : can('skills') ? 'g_muscleup' : 'g_pullups') : g === 'fat' ? 'g_pullups' : (gym ? 'g_pullups' : 'g_pushups');   // endurance, fitness, discipline
-  },
-  /* Bodyweight level from the pull-ups; the gym asks for it */
+  noBar() { return !this.gym() && this.a.bars === 'none'; },
+  schedule() { return [...this.a.week].sort((x, y) => x - y); },
+  kg() { const w = +this.a.weight; return w >= 30 && w <= 300 ? w : 0; },
   level() { const pu = +this.a.pullups || 0; return this.gym() ? this.a.experience : pu >= 15 ? 'advanced' : pu >= 5 ? 'intermediate' : 'beginner'; },
-  minutes() { return this.a.sessionMin || (this.gym() ? 60 : 45); },
-  /* What the quest can realistically reach by the date, worked out as if these answers were already saved */
-  questTarget() {
-    const a = this.a, keep = S;
-    S = { ...S, workouts: [], bodyweight: [{ date: today(), kg: +a.weight }], placement: { pullup: +a.pullups || 0, pushup: +a.pushups || 0, dip: +a.dips || 0 },
-      profile: { ...S.profile, experience: this.level(), sex: a.sex, bodyGoal: 'gain' } };
-    try { return goalTarget(GOAL_PRESETS.find(g => g.id === this.questId()), a.weeks); } finally { S = keep; }
+  /* The first Main Quest: one they can climb today with what they have, on the Free plan */
+  quest() {
+    const g = this.a.goal, id = g === 'muscle' && this.kg() ? 'g_mass' : this.gym() && ['muscle', 'strong'].includes(g) ? 'g_bench' : this.noBar() ? 'g_pushups' : ['muscle', 'strong', 'fat'].includes(g) || this.gym() ? 'g_pullups' : 'g_pushups';
+    return GOAL_PRESETS.find(x => x.id === id);
   },
-  questTitle() {
-    const p = GOAL_PRESETS.find(g => g.id === this.questId()), t = this.questTarget();
-    return p.type === 'reps' ? p.title.replace(/^\d+/, t) : p.type === 'lift' ? `${getEx(p.ex).name.replace(/^Barbell /, '')} ${t} kg` : p.type === 'weight' ? `Build lean muscle → ${t} kg` : p.title;
+  /* Where it starts and what it can realistically reach, worked out by the app's own rules as if these answers were saved */
+  reach(weeks = this.a.weeks) {
+    const a = this.a, keep = S, p = this.quest(), kg = this.kg();
+    S = { ...S, workouts: [], bodyweight: kg ? [{ date: today(), kg }] : [], placement: { pullup: +a.pullups || 0, pushup: +a.pushups || 0, dip: +a.dips || 0 },
+      profile: { ...S.profile, experience: this.level(), sex: a.sex, bodyGoal: a.goal === 'fat' ? 'cut' : 'gain' } };
+    try { return { p, from: goalStart(p) || (p.type === 'lift' ? goalTarget(p, 0) : 0), to: goalTarget(p, weeks) }; } finally { S = keep; }
   },
-  ageRange() { const n = +this.a.age; return n < 18 ? 'u18' : n < 25 ? '18-24' : n < 35 ? '25-34' : n < 45 ? '35-44' : '45+'; },
+  /* About how much XP a day, with the app's real rules: 10 per habit, 30 for a full day, about 95 per workout.
+     Counting 7 good days in 10, because nobody does all of them */
+  pace() { return .7 * (10 * this.a.habits.length + 30) + .8 * 95 * this.a.week.length / 7; },
   finish(account) {
-    const a = this.a, gym = this.gym();
-    const d = { name: a.name.trim(), height: a.height, weight: a.weight, age: a.age, sex: a.sex,
-      pullups: a.pullups, pushups: a.pushups, dips: a.dips, pistol: a.pistol, trainDays: this.recDays(),
+    const a = this.a, gym = this.gym(), age = +a.age, d = { name: a.name.trim(), height: a.height, weight: this.kg(), age: a.age, sex: a.sex,
+      pullups: a.pullups, pushups: a.pushups, dips: a.dips, pistol: 'no', trainDays: a.week.length, schedule: this.schedule(),
       bodyGoal: a.goal === 'muscle' ? 'gain' : a.goal === 'fat' ? 'cut' : 'maintain',
-      goal: this.questId(), target: this.questTarget(), weeks: a.weeks, why: '', discipline: gym ? 'gym' : 'cal',
-      experience: this.level(), focus: { muscle: 'hypertrophy', strong: 'strength', fat: 'general', endure: 'endurance', fit: 'general', habits: 'general' }[a.goal] || 'general',
-      kit: gym ? a.kit : '', bars: { both: ['pullbar', 'dipbars'], bar: ['pullbar'], none: [] }[a.bars].concat(a.style === 'both' ? 'dumbbell' : []), sessionMin: this.minutes(),
-      limits: a.limits.filter(x => x !== 'careful'), careful: a.limits.includes('careful') };
-    S.intro = { source: a.source, trainStyle: a.style, ageRange: this.ageRange(), lastWeekDays: a.lastWeek, progressScore: a.progress,
-      struggles: [...a.struggles], firstGoal: a.goal, goalWeeks: a.weeks, account, secondsToFinish: Math.round((Date.now() - a.startedAt) / 1000), at: new Date().toISOString() };
+      goal: this.quest().id, target: this.reach().to, weeks: a.weeks, why: '', discipline: gym ? 'gym' : 'cal',
+      experience: this.level(), focus: { muscle: 'hypertrophy', strong: 'strength', endure: 'endurance' }[a.goal] || 'general',
+      kit: gym ? a.kit : '', bars: { both: ['pullbar', 'dipbars'], bar: ['pullbar'], none: [] }[a.bars].concat(a.style === 'both' ? 'dumbbell' : []), sessionMin: a.sessionMin,
+      limits: a.limits.filter(x => x !== 'careful'), careful: a.limits.includes('careful'), habits: a.habits.map(k => OB_HABITS.find(h => h.key === k)) };
+    S.intro = { trainStyle: a.style, struggles: [...a.walls], firstGoal: a.goal, goalWeeks: a.weeks, ageRange: !age ? '' : age < 18 ? 'u18' : age < 25 ? '18-24' : age < 35 ? '25-34' : age < 45 ? '35-44' : '45+',
+      account, secondsToFinish: Math.round((Date.now() - a.startedAt) / 1000), at: new Date().toISOString() };
+    SFX.play('reveal');
     finishOnboarding(d);
     if (account === 'google') Cloud.signIn();
   },
+  /* Someone who already has an account. Android opens a Chrome tab and comes back by itself; the web waits for the window to close */
+  async restore(b) {
+    b.setAttribute('aria-busy', 'true'); this.say('Opening Google…', '.ob-note');
+    await Cloud.signIn();
+    if (this.el && this.returning) this.later(() => { b.removeAttribute('aria-busy'); this.say(OB_PRIVATE, '.ob-note'); }, Native.isApp ? 4000 : 600);
+  },
 };
+const OB_PRIVATE = 'Private to you. Delete it any time from your account.';
 
-/* ---------- Icons used only here ---------- */
-const Z_IC = {
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
-  chevrons: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg>',
-  tiktok: '<svg viewBox="0 0 24 24"><path fill="#25F4EE" d="M9.5 9.3v-1A7 7 0 0 0 8.6 8.3a6.6 6.6 0 0 0-3.8 12 6.6 6.6 0 0 1 4.7-11z"/><path fill="#FE2C55" d="M9.7 20.6a3 3 0 0 0 3-2.9V2.6h2.7a5 5 0 0 1-.1-1h-3.7v15.1a3 3 0 0 1-4.4 2.5 3 3 0 0 0 2.5 1.4zm11-13V6.6a5 5 0 0 1-2.8-.8 5 5 0 0 0 2.8 1.8z"/><path fill="#fff" d="M15.7 16.4V8.8a8.6 8.6 0 0 0 5 1.6V7.6a5 5 0 0 1-2.8-1.8 5 5 0 0 1-2.2-3.2h-2.9v15.1a3 3 0 0 1-5.5 1.6 3 3 0 0 1 1.4-5.7l.8.1v-3A6.6 6.6 0 0 0 4.8 20.3a6.6 6.6 0 0 0 10.9-3.9z"/></svg>',
-  instagram: '<svg viewBox="0 0 24 24"><defs><radialGradient id="zig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285AEB"/></radialGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#zig)"/><rect x="6.5" y="6.5" width="11" height="11" rx="5.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="17.3" cy="6.7" r="1.2" fill="#fff"/></svg>',
-  youtube: '<svg viewBox="0 0 24 24"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><path fill="#fff" d="M10 8.8v6.4l5.5-3.2z"/></svg>',
-  play: '<svg viewBox="0 0 24 24"><path fill="#00D7FE" d="M3.6 2.3 13.4 12l-9.8 9.7a1.6 1.6 0 0 1-.6-1.3V3.6c0-.5.2-1 .6-1.3z"/><path fill="#FFCE00" d="m16.7 15.3-3.3-3.3 3.3-3.3 3.9 2.2c1.1.6 1.1 1.6 0 2.2z"/><path fill="#FF3A44" d="M16.7 15.3 13.4 12l-9.8 9.7c.4.4 1 .4 1.7.1z"/><path fill="#00F076" d="M5.3 2.2c-.7-.4-1.3-.3-1.7.1l9.8 9.7 3.3-3.3z"/></svg>',
-  friends: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19c0-3.4 2.9-5.6 6.5-5.6s6.5 2.2 6.5 5.6v.5h-13zM16 19.5V19c0-1.9-.6-3.4-1.7-4.5.8-.3 1.6-.4 2.7-.4 2.8 0 4.5 1.6 4.5 4.3v1.1z"/></svg>',
-  other: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
-  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18M7 7v10M17 7v10M4.5 9v6M19.5 9v6"/></svg>',
-  gym: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
-  both: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11l-3-3M20 17H9l3 3"/></svg>',
-  new: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8M12 13c0-4 3-7 8-7 0 4-3 7-8 7zM12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg>',
-};
+/* ---------- Small pieces ---------- */
+/* Splits a title into words that rise one after the other. The screen reader gets the whole sentence */
+function obWords(h) {
+  const txt = h.textContent.trim(); h.setAttribute('aria-label', txt); h.textContent = '';
+  txt.split(/\s+/).forEach((w, i) => { const s = document.createElement('span'); s.setAttribute('aria-hidden', 'true'); s.style.setProperty('--i', i); s.textContent = w; h.append(s, ' '); });
+}
+const obTile = (z, k, v, label, art, on, extra = '') => `<button class="ob-tile ${on ? 'on' : ''}" data-z="${z}" data-k="${k}" data-v="${v}" aria-pressed="${on}" ${extra}>${art}<span>${label}</span><i class="ob-tick">${icon('check', 'xs')}</i></button>`;
+const obSeg = (k, opts, cur, label) => `<div class="ob-seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-z="seg" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+const obField = (label, body) => `<div class="ob-field"><span>${label}</span>${body}</div>`;
+const obCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- Words that build sentences (the recap and the plan) ---------- */
-const Z_STRUGGLES = [['quit', 'I start strong, then quit after a few weeks'], ['plan', "I don't know what to train each day"], ['stuck', "I'm stuck. My numbers stopped going up"], ['food', "I don't know how much to eat"], ['motiv', 'My motivation comes and goes'], ['time', "I don't have much time"]];
-const Z_GOALS = [['muscle', 'Build muscle'], ['strong', 'Get strong & learn skills'], ['fat', 'Lose fat'], ['endure', 'Improve endurance'], ['fit', 'Get fit overall'], ['habits', 'Build discipline']];
-// What the first screen promises has to be in the Free plan (plans.js)
-const Z_FIXES = { quit: 'Habits and streaks to keep you coming back', plan: "Today's workout, ready when you open the app", stuck: 'Targets that tell you when to add reps or weight', food: 'Weigh-ins that show if you are eating enough', motiv: 'XP, ranks and badges for every session', time: 'Short sessions that fit your day', none: 'A plan that adapts as you get stronger' };
-
-/* The recap: paragraphs of [text, highlighted?] pieces, each translated on its own */
-function zRecap(a) {
-  const v = a.progress, d = a.lastWeek ?? 0, out = [];
-  out.push([['You rate your progress a '], [String(v), 1], [v <= 4 ? ". Something isn't clicking yet." : v <= 7 ? ". You're moving, but is it the fastest way?" : ". Good. Now let's make it measurable."]]);
-  const dd = `${d} ${d === 1 ? 'day' : 'days'}`;
-  out.push(d === 0 ? [['Last week you trained '], [dd, 1], [". Starting is the hard part, and you're already here."]]
-    : d <= 2 ? [['You trained '], [dd, 1], [' last week. Enough to start, not enough to see real change.']]
-    : d <= 5 ? [['You trained '], [dd, 1], [' last week. The effort is there.']]
-    : [['You trained '], [dd, 1], [" last week. That's serious, and recovery matters too."]]);
-  const P = { quit: 'you start strong, then drop off after a few weeks', plan: "you don't always know what to train each day", stuck: 'your numbers have stopped going up', food: "you're not sure how much to eat", motiv: 'your motivation comes and goes', time: 'time is tight' };
-  const s = a.struggles.slice(0, 2);
-  if (s.length) out.push([['And '], [P[s[0]], 1], ...(s[1] ? [[', and '], [P[s[1]], 1]] : []), ['.']]);
-  const G = { muscle: 'build muscle', strong: 'get strong and learn skills', fat: 'lose fat', endure: 'improve your endurance', fit: 'get fit overall', habits: 'build discipline' };
-  out.push([['You want to '], [G[a.goal] || G.muscle, 1], [", but without a plan that adapts to you, it's guesswork."]]);
-  out.push([["That's not a willpower problem. "], ["It's a plan problem.", 1]]);
-  return out.map(p => p.map(([t, h]) => [tr(t), h]));
+/* A row of bars you slide a finger over. The ones near the finger stand taller. on(i) runs when the bar changes */
+function obScrub(box, { n, at, label, text, on }) {
+  let cur = -1, down = false;
+  box.innerHTML = '<i></i>'.repeat(n); box.setAttribute('role', 'slider'); box.tabIndex = 0;
+  box.setAttribute('aria-label', tr(label)); box.setAttribute('aria-valuemin', 1); box.setAttribute('aria-valuemax', n);
+  const bars = [...box.children];
+  const set = (i, quiet) => {
+    i = Math.max(0, Math.min(n - 1, i)); if (i === cur) return; cur = i;
+    bars.forEach((b, j) => { const d = Math.abs(j - i); b.style.transform = `scaleY(${(.42 + .58 * Math.exp(-d * d / 7)).toFixed(3)})`; b.classList.toggle('on', j <= i); });
+    box.setAttribute('aria-valuenow', i + 1); box.setAttribute('aria-valuetext', tr(text(i)));
+    if (!quiet) { SFX.play('tick', i * 24 / n); haptic(4); }
+    on(i, quiet);
+  };
+  const aim = e => { const r = box.getBoundingClientRect(); set(Math.floor((e.clientX - r.left) / r.width * n)); };
+  box.addEventListener('pointerdown', e => { down = true; try { box.setPointerCapture(e.pointerId); } catch (x) { } aim(e); });
+  box.addEventListener('pointermove', e => { if (down) aim(e); });
+  for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, () => { down = false; });
+  box.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); set(cur + d); } });
+  set(at, true); return set;
 }
 
-/* ---------- Screens ---------- */
-const zOpt = (k, v, label, i, cur, extra = '') => `<button class="z-opt ${cur === v ? 'on' : ''}" style="--i:${i}" data-z="pick" data-k="${k}" data-v="${v}">${extra}<span>${label}</span></button>`;
-const zSeg = (k, opts, cur) => `<div class="z-seg">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-z="seg" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+/* ---------- The screens ----------
+   cam: where the stage stands (styles.css) · aura: the light · rings: [training, habits] 0–1 · ok(): may they go on ·
+   helm: this screen puts its own helmet · act: what the white button does (next, unless it says so) */
+const OB = [
+  { id: 'hello', cam: 'hero', skip: false, btn: 'Begin', html() {
+      return `<div class="ob-corner"><div class="ob-lang" role="group" aria-label="Language">${[['en', 'EN'], ['es', 'ES']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" data-z="lang" data-v="${v}" aria-pressed="${LANG === v}">${l}</button>`).join('')}</div>
+        <b class="ob-word">Galeo</b><button class="ob-pill" data-z="sound" aria-label="Sound" aria-pressed="${S.settings.sound !== false}">${icon(S.settings.sound === false ? 'mute' : 'sound')}</button></div>
+      <div class="ob-low"><h1>Everyone starts with a straw hat.</h1><p class="ob-say">Your training and your habits decide what comes next.</p></div>`; },
+    link: () => Cloud.enabled() ? 'I already have an account' : '',
+    onLink() { haptic(8); SFX.play('move'); this.returning = true; this.go('sign'); } },
 
-const Z_SCREENS = [
-  { id: 'welcome', bar: false, html() {
-      return `<div class="z-lang" role="group" aria-label="Language">${[['en', 'EN'], ['es', 'ES']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" data-z="lang" data-v="${v}">${l}</button>`).join('')}</div>
-      <div class="z-welcome"><div class="z-hat">${Helm.stage(0, 'welcome', HELMETS[0].name)}</div><div class="z-kicker">Welcome to</div><h1 class="z-brand">Galeo</h1><p class="z-tag">Train smarter. Every rep counts.</p></div>
-      <div class="z-foot">
-        <div class="z-slider idle"><div class="z-fill"></div><div class="z-label">Slide to begin</div><div class="z-pct">0%</div>
-          <button class="z-thumb" aria-label="Slide to begin"><span class="z-go">${Z_IC.chevrons}</span><span class="z-ok">${Z_IC.check}</span></button></div>
-        ${Cloud.enabled() ? `<button class="z-restore" data-z="restore">Already use Galeo? <b>Restore with Google</b></button>` : ''}
-      </div>`; }, mount() { zSlider.call(this); Helm.sync(); } },   // the straw hat moves from the first screen (audit M3)
+  { id: 'name', cam: 'small', ok() { return !!this.a.name.trim(); }, html() {
+      return `<h2>What should we call you?</h2><p class="ob-say">It stays on this phone, unless you sign in.</p>
+      <input class="ob-name" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" aria-label="Your name" value="${esc(this.a.name)}">`; },
+    mount() { if (matchMedia('(pointer:fine)').matches) this.later(() => this.q('input').focus({ preventScroll: true }), 500); } },
 
-  { id: 'name', html() {
-      return `<h2 class="z-q">What's your name?</h2>
-      <div class="z-name-wrap"><input class="z-name" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(this.a.name)}"></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next" ${this.a.name.trim() ? '' : 'disabled'}>Continue</button></div>`; },
-    mount() { setTimeout(() => this.q('input') && this.q('input').focus(), 350); } },
+  { id: 'goal', cam: 'small', ok() { return !!this.a.goal; }, btn() { return this.a.goal ? 'That\'s what I want' : 'Choose one'; }, skipped() { this.a.goal = this.a.goal || 'fit'; }, html() {
+      const g = OB_GOALS.find(x => x[0] === this.a.goal);
+      return `<h2>${this.hi_('what are you here for?', 'What are you here for?')}</h2><p class="ob-say">${g ? g[3] : 'One is enough. The rest usually follows.'}</p>
+      <div class="ob-tiles">${OB_GOALS.map(([v, l, ic]) => obTile('pick', 'goal', v, l, icon(ic), this.a.goal === v)).join('')}</div>`; },
+    picked(v) { this.say(OB_GOALS.find(x => x[0] === v)[3]); this.foot(); Helm.cheer(); } },
 
-  { id: 'style', html() {
-      return `<div class="z-scroll"><h2 class="z-q">How do you like to train?</h2>
-      <div class="z-opts">${[['cal', 'Calisthenics', 'Bodyweight: bars, floor, skills'], ['gym', 'Gym / weights', 'Barbells, dumbbells, machines'], ['both', 'A bit of both', 'It changes week to week'], ['new', "I'm just starting", 'No routine yet, and that’s fine']]
-        .map(([v, l, s], i) => zOpt('style', v, `${l}<span class="z-sub">${s}</span>`, i, this.a.style, `<span class="z-ic">${Z_IC[v]}</span>`)).join('')}</div></div>`; } },
+  { id: 'wall', cam: 'small', aura: () => '#8a93a8', ok() { return this.a.walls.length > 0; }, btn() { return this.a.walls.length ? 'That\'s me' : 'Choose what fits'; }, skipped() { this.a.walls = []; }, html() {
+      const w = OB_WALLS.find(x => x[0] === this.a.walls[0]);
+      return `<h2>What usually gets in the way?</h2><p class="ob-say">${w ? w[3] : 'Up to three. The first one decides where we start.'}</p>
+      <div class="ob-tiles">${OB_WALLS.map(([v, l, ic]) => obTile('multi', 'walls', v, l, icon(ic), this.a.walls.includes(v), 'data-max="3"')).join('')}</div>`; },
+    picked(v, b, on) { const w = OB_WALLS.find(x => x[0] === (on ? v : this.a.walls[0])); this.say(w ? w[3] : 'Up to three. The first one decides where we start.'); this.foot(); Helm.turn(on ? 7 : -7); } },
 
-  { id: 'lastWeek', html() {
-      return `<div class="z-scroll"><h2 class="z-q">${this.nm()}, how many days did you train last week?</h2><p class="z-hint">Be honest. There are no wrong answers.</p>
-      <div class="z-days">${[0, 1, 2, 3, 4, 5, 6, 7].map((d, i) => `<button class="z-opt ${this.a.lastWeek === d ? 'on' : ''}" style="--i:${i}" data-z="pick" data-k="lastWeek" data-v="${d}"><b>${d}</b><small>${d === 1 ? 'day' : 'days'}</small></button>`).join('')}</div></div>`; } },
+  /* Story 1, habits: hold the button and the days go by. One is missed on purpose */
+  { id: 'days', cam: 'story', helm: true, aura: OB_GREEN, btn: 'Hold to let days pass', act: 'run', html() {
+      return `<h2>One day is small. Repeat it.</h2><p class="ob-say">Three habits a day. Hold the button and watch what they add up to.</p>
+      <div class="ob-days" aria-hidden="true">${'<i></i>'.repeat(OB_DAYS)}</div>
+      <p class="ob-meta"><b class="ob-n">Day 1</b><span class="ob-tag">Example</span></p>`; },
+    mount: obDays },
 
-  { id: 'progress', html() {
-      return `<h2 class="z-q">How happy are you with your progress, ${this.nm()}?</h2>
-      <div class="z-big">${this.a.progress}</div>
-      <input class="z-range" type="range" min="1" max="10" step="1" value="${this.a.progress}" aria-label="Progress score">
-      <div class="z-range-l"><span>1: Not happy at all</span><span>10: Very happy</span></div>
-      <div style="flex:1"></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; },
-    mount() {
-      const r = this.q('.z-range'), n = this.q('.z-big');
-      const paint = () => { const v = +r.value; n.textContent = v; n.style.color = `hsl(${Math.round((v - 1) / 9 * 130)} 92% 58%)`; r.style.setProperty('--p', ((v - 1) / 9 * 100) + '%'); };
-      r.addEventListener('input', e => { e.stopPropagation(); this.a.progress = +r.value; paint(); n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); haptic(4); });
-      paint();
+  { id: 'style', cam: 'small', ok() { return !!this.a.style; }, skipped() { this.a.style = this.a.style || 'new'; }, html() {
+      return `<h2>How do you like to train?</h2><p class="ob-say">Your exercises come from here. You can mix later.</p>
+      <div class="ob-tiles figs">${OB_STYLES.map(([v, l, , fig]) => obTile('pick', 'style', v, l, `<span class="ob-fig">${figureSVG(fig, 84, { anim: this.a.style === v })}</span>`, this.a.style === v)).join('')}</div>`; },
+    picked(v, b) {
+      this.cur.querySelectorAll('.ob-tile').forEach(t => { const s = OB_STYLES.find(x => x[0] === t.dataset.v); t.querySelector('.ob-fig').innerHTML = figureSVG(s[3], 84, { anim: t === b }); });
+      this.say(OB_STYLES.find(x => x[0] === v)[2]);
     } },
 
-  { id: 'struggles', html() {
-      return `<div class="z-scroll"><h2 class="z-q">${this.nm()}, do you relate to any of these?</h2><p class="z-hint">Pick all that apply.</p>
-      <div class="z-opts">${Z_STRUGGLES.map(([v, l], i) => `<button class="z-opt ${this.a.struggles.includes(v) ? 'on' : ''}" style="--i:${i}" data-z="multi" data-v="${v}"><span>${l}</span><span class="z-tick">${Z_IC.check}</span></button>`).join('')}</div></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next">${this.a.struggles.length ? 'Continue' : 'None of these'}</button></div>`; } },
+  /* Story 2, training: the finger lifts the figure */
+  { id: 'rep', cam: 'corner', aura: OB_BLUE, rings: () => [0, 1], btn: 'Do a rep', act: 'rep', html() {
+      return `<h2>Now, one rep.</h2><p class="ob-say">Slide your finger up and down on the figure.</p>
+      <div class="ob-lift" aria-hidden="true">${figureLive(this.liftEx())}</div>
+      <div class="ob-next"><div class="ob-steps">${this.liftNums().map((n, i) => `<div class="${i === 3 ? 'new' : ''}"><b>${n}</b><i style="--h:${.4 + i * .2}"></i></div>`).join('')}</div>
+        <p class="ob-meta"><span>Each week, your next target.</span><span class="ob-tag">Example</span></p><p class="ob-cite">Adding reps or adding weight: in an 8-week study both built muscle and strength. Plotkin et al., 2022</p></div>`; },
+    mount: obLift },
 
-  { id: 'goal', html() {
-      return `<div class="z-scroll"><h2 class="z-q">What do you want to achieve first?</h2>
-      <div class="z-opts">${Z_GOALS.map(([v, l], i) => zOpt('goal', v, l, i, this.a.goal)).join('')}</div></div>`; } },
+  { id: 'start', cam: 'small', aura: OB_BLUE, rings: () => [.2, 0], html() {
+      const a = this.a, num = (k, l, fig) => `<div class="ob-num"><span class="ob-fig">${figureSVG(fig, 44)}</span><span class="grow">${l}</span><button data-z="num" data-k="${k}" data-d="-1" aria-label="Less">${icon('minus', 'sm')}</button><input name="${k}" type="number" inputmode="numeric" min="0" max="99" value="${esc(a[k])}" aria-label="${l}"><button data-z="num" data-k="${k}" data-d="1" aria-label="More">${icon('plus', 'sm')}</button></div>`;
+      if (this.gym()) return `<h2>Where are you today?</h2><p class="ob-say">It sets your first weights. The log corrects them fast.</p>
+        ${obField('Experience', obSeg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']], a.experience, 'Experience'))}
+        ${obField('Where do you train?', obSeg('kit', [['gym', 'Full gym'], ['home', 'Home gym'], ['db', 'Dumbbells']], a.kit, 'Where do you train?'))}`;
+      return `<h2>Where are you today?</h2><p class="ob-say">Your best set of each. Zero is a fine place to start.</p>
+        ${num('pullups', 'Pull-ups', 'pullup')}${num('pushups', 'Push-ups', 'pushup')}${num('dips', 'Dips', 'dip')}
+        ${obField('What can you use?', obSeg('bars', [['both', 'Pull-up & dip bars'], ['bar', 'Pull-up bar'], ['none', 'Nothing yet']], a.bars, 'What can you use?'))}`; } },
 
-  { id: 'weeks', html() {
-      return `<div class="z-scroll"><h2 class="z-q">By when?</h2><p class="z-hint">Galeo turns it into small steps with a date. You can change it later.</p>
-      <div class="z-opts">${[[13, '90 days', 'A first clear result'], [26, '6 months', 'A change people notice'], [52, '12 months', 'A different level']]
-        .map(([v, l, s], i) => zOpt('weeks', v, `${l}<span class="z-sub">${s}</span>`, i, this.a.weeks)).join('')}</div></div>`; } },
+  { id: 'week', cam: 'small', aura: OB_BLUE, rings() { return [this.a.week.length / 7, 0]; }, ok() { return this.a.week.length > 1; }, btn() { return this.a.week.length > 1 ? 'I can keep this' : 'Pick at least two days'; },
+    skipped() { if (this.a.week.length < 2) this.a.week = [1, 3, 5]; }, html() {
+      const mon = new Date(2024, 0, 1), day = (d, o) => { const x = new Date(mon); x.setDate(d || 7); return x.toLocaleDateString(LOCALE, o); };
+      return `<h2>Which days can you keep?</h2><p class="ob-say">Not your best week. A normal one.</p>
+      <div class="ob-week">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="${this.a.week.includes(d) ? 'on' : ''}" data-z="day" data-v="${d}" aria-pressed="${this.a.week.includes(d)}" aria-label="${day(d, { weekday: 'long' })}">${day(d, { weekday: 'narrow' }).toUpperCase()}</button>`).join('')}</div>
+      ${obField('Minutes per workout', obSeg('sessionMin', [30, 45, 60, 90].map(n => [n, n]), this.a.sessionMin, 'Minutes per workout'))}
+      <div class="ob-big"><b></b><span></span></div>`; },
+    mount() { this.sc().picked.call(this); },
+    picked() {
+      const m = this.a.week.length * this.a.sessionMin, h = Math.floor(m / 60), r = m % 60, pct = m / 10080 * 100;
+      this.q('.ob-big b').textContent = [h ? h + ' h' : '', r ? r + ' min' : ''].filter(Boolean).join(' ') || '0 min';
+      this.q('.ob-big span').innerHTML = `${pct.toLocaleString(LOCALE, { maximumFractionDigits: 1 })}% of your week. The rest is still yours.`;
+      this.rings([this.a.week.length / 7, 0]); this.foot();
+    } },
 
-  { id: 'body', html() {
-      const a = this.a, f = (k, label, ph, unit) => `<label class="z-field"><span>${label}</span><div class="z-num"><input name="${k}" type="number" inputmode="decimal" value="${esc(a[k])}" placeholder="${ph}"><em>${unit}</em></div></label>`;
-      return `<div class="z-scroll"><h2 class="z-q">A few numbers about you</h2><p class="z-hint">They set your starting point. Not sure of your weight? A best guess is fine.</p>
-      <div class="z-form">${zSeg('sex', [['m', 'Male'], ['f', 'Female']], a.sex)}
-        <div class="z-grid">${f('age', 'Age', '22', 'yrs')}${f('height', 'Height', '171', 'cm')}${f('weight', 'Weight', '61', 'kg')}</div></div></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next" disabled>Continue</button></div>`; },
-    mount() { this.validate(); } },
+  /* Story 3, the numbers: twelve weeks you can read with a finger */
+  { id: 'read', cam: 'corner', aura: '#7d7aff', rings: () => [1, 1], html() {
+      return `<h2>Then the numbers talk.</h2><p class="ob-say"></p>
+      <div class="ob-read" role="slider" tabindex="0">${OB_WEEKS.map(([w, h]) => `<div><span>${'<i></i>'.repeat(w)}</span><b style="--h:${h / 100}"></b></div>`).join('')}</div>
+      <p class="ob-meta"><span class="ob-key t">Workouts</span><span class="ob-key h">Habits</span><span class="ob-tag">Example</span></p>
+      <p class="ob-cite">Keeping track of your progress makes reaching a goal more likely, across 138 studies. Harkin et al., 2016</p>`; },
+    mount: obRead },
 
-  { id: 'care', html() {
-      return `<div class="z-scroll"><h2 class="z-q">Anything to work around?</h2><p class="z-hint">Galeo leaves out the moves that load it. Pick all that apply.</p>
-      <div class="z-opts">${[...Object.entries(LIMITS).map(([k, L]) => [k, L.name]), ['careful', `My doctor says take it easy<span class="z-sub">Smaller steps, nothing very heavy</span>`]]
-        .map(([v, l], i) => `<button class="z-opt ${this.a.limits.includes(v) ? 'on' : ''}" style="--i:${i}" data-z="multi" data-k="limits" data-v="${v}"><span>${l}</span><span class="z-tick">${Z_IC.check}</span></button>`).join('')}</div>
-      <p class="z-note">Chest pain, dizziness or a recent injury? See a doctor before you start. Galeo isn't medical advice.</p></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next">${this.a.limits.length ? 'Continue' : 'None of these'}</button></div>`; } },
+  { id: 'body', cam: 'small', aura: '#7d7aff', ok() { const a = this.a, w = this.kg(); return !!w && +a.height >= 120 && +a.height <= 230 && +a.age >= 10 && +a.age <= 100; }, html() {
+      const a = this.a, f = (k, l, ph, u) => `<label><span>${l}</span><div><input name="${k}" type="number" inputmode="decimal" value="${esc(a[k])}" placeholder="${ph}"><em>${u}</em></div></label>`;
+      return `<h2>So it fits your body.</h2><p class="ob-say">They set your first weights and what to leave out.</p>
+      <div class="ob-three">${f('age', 'Age', '22', 'yrs')}${f('height', 'Height', '171', 'cm')}${f('weight', 'Weight', '61', 'kg')}</div>
+      ${obSeg('sex', [['m', 'Male'], ['f', 'Female']], a.sex, 'Sex')}
+      ${obField('Anything to work around?', `<div class="ob-chips">${[...Object.entries(LIMITS).map(([k, L]) => [k, L.name]), ['careful', 'My doctor says take it easy']].map(([v, l]) => `<button class="${a.limits.includes(v) ? 'on' : ''}" data-z="multi" data-k="limits" data-v="${v}" aria-pressed="${a.limits.includes(v)}">${l}</button>`).join('')}</div>`)}
+      <p class="ob-cite">Chest pain, dizziness or a recent injury? See a doctor before you start. Galeo isn't medical advice.</p>`; } },
 
-  { id: 'level', html() {
-      const a = this.a;
-      if (this.gym()) return `<div class="z-scroll"><h2 class="z-q">Your gym setup</h2><p class="z-hint">This shapes your plan, rep ranges and how fast Galeo adds weight.</p>
-        <div class="z-form">
-          <div class="z-field"><span>Experience</span>${zSeg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']], a.experience)}</div>
-          <div class="z-field"><span>Where do you train?</span>${zSeg('kit', [['gym', 'Full gym'], ['home', 'Home gym'], ['db', 'Dumbbells']], a.kit)}</div>
-        </div></div>
-        <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`;
-      const st = (k, label) => `<div class="z-stepper"><span>${label}</span><button data-z="step" data-k="${k}" data-d="-1" aria-label="Less">−</button><input name="${k}" type="number" inputmode="numeric" value="${a[k]}"><button data-z="step" data-k="${k}" data-d="1" aria-label="More">+</button></div>`;
-      return `<div class="z-scroll"><h2 class="z-q">Your starting level</h2><p class="z-hint">Max strict reps in one set. A best guess is fine; Galeo adjusts as you log.</p>
-        <div class="z-form">${st('pullups', 'Pull-ups')}${st('pushups', 'Push-ups')}${st('dips', 'Dips')}
-          <div class="z-field"><span>Pistol squat?</span>${zSeg('pistol', [['no', 'No'], ['assisted', 'Assisted'], ['yes', 'Yes']], a.pistol)}</div></div></div>
-        <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
+  { id: 'habits', cam: 'small', aura: OB_GREEN, rings() { return [this.a.week.length / 7, this.a.habits.length / OB_HABITS_MAX]; }, ok() { return this.a.habits.length > 0; }, btn() { const n = this.a.habits.length; return n ? n === 1 ? 'Start with this one' : `Start with these ${n}` : 'Pick at least one'; },
+    skipped() { if (!this.a.habits.length) this.a.habits = ['water']; }, html() {
+      return `<h2>Pick your first habits.</h2><p class="ob-say">Small enough for a bad day. Up to four.</p>
+      <div class="ob-tiles slim">${OB_HABITS.map(h => obTile('multi', 'habits', h.key, h.name, icon(h.icon), this.a.habits.includes(h.key), `data-max="${OB_HABITS_MAX}" style="--tc:${h.c}"`)).join('')}</div>`; },
+    picked() { this.rings(this.sc().rings.call(this)); this.foot(); } },
 
-  { id: 'time', html() {
-      const a = this.a, gym = this.gym();
-      return `<div class="z-scroll"><h2 class="z-q">Your week</h2><p class="z-hint">A plan you can keep beats a perfect one.</p>
-        <div class="z-form">
-          <div class="z-field"><span>Days a week</span>${zSeg('days', [2, 3, 4, 5, 6].map(n => [n, n]), this.recDays())}</div>
-          <div class="z-field"><span>Minutes per workout</span>${zSeg('sessionMin', [30, 45, 60, 90].map(n => [n, n]), this.minutes())}</div>
-          ${gym ? '' : `<div class="z-field"><span>What can you use?</span>${zSeg('bars', [['both', 'Pull-up & dip bars'], ['bar', 'Pull-up bar'], ['none', 'Nothing yet']], a.bars)}</div>`}
-        </div></div>
-        <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
+  /* Story 4, the armor: what the two rings feed */
+  { id: 'armor', cam: 'story', helm: true, rings: () => [1, 1], btn: 'I want to earn it', aura() { return HELM_THEMES[OB_ARMOR][0]; }, html() {
+      return `<h2 class="ob-hname">${HELMETS[OB_ARMOR].name}</h2><p class="ob-say"></p>
+      <div class="ob-scrub"></div>
+      <p class="ob-meta"><b class="ob-n"></b><span class="ob-when"></span></p>
+      <p class="ob-cite">An estimate at your pace, if you keep about 7 days in 10. Every helmet is earned. None can be bought.</p>`; },
+    mount: obArmor },
 
-  { id: 'source', html() {
-      return `<div class="z-scroll"><h2 class="z-q">Last one, ${this.nm()}: how did you hear about Galeo?</h2>
-      <div class="z-opts">${[['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['youtube', 'YouTube'], ['play', 'Google Play'], ['friends', 'Friend or family'], ['other', 'Somewhere else']]
-        .map(([v, l], i) => zOpt('source', v, l, i, this.a.source, `<span class="z-ic">${Z_IC[v]}</span>`)).join('')}</div></div>`; } },
+  { id: 'heard', cam: 'small', aura: OB_GOLD, rings() { return [1, 1]; }, btn: 'Show me where it goes', html() {
+      const n = this.a.week.length, m = this.a.sessionMin, W = this.a.walls.length ? this.a.walls : ['plan', 'blind'];
+      const back = { quit: `${n} days a week and small habits. Any amount keeps the streak.`, plan: 'Today\'s workout, ready every time you open Galeo.', stuck: 'A target for every set. When you reach it, it moves.',
+        motiv: 'A streak to protect on the days motivation doesn\'t come.', time: `${m} minutes. And if a day gets short, Caleb trims the workout.`, blind: 'A helmet, a streak and a chart that show it.' };
+      return `<h2>${this.hi_('we heard you.', 'We heard you.')}</h2><p class="ob-say">${this.a.walls.length ? 'You told us what gets in the way. This is our side of it.' : 'This is our side of it.'}</p>
+      <div class="ob-heard">${W.map((w, i) => { const x = OB_WALLS.find(y => y[0] === w); return `<div style="--i:${i}">${this.a.walls.length ? `<q>${x[1]}</q>` : ''}<p>${icon(x[2], 'sm')}<span>${back[w]}</span></p></div>`; }).join('')}</div>`; } },
 
-  { id: 'recap', bar: false, auto: true, html() {
-      return `<div class="z-recap"></div><p class="z-skip">Tap to skip</p>
-      <div class="z-foot"><button class="z-btn white" data-z="next" style="visibility:hidden">Yes, that's me</button></div>`; }, mount: zRecapMount },
+  { id: 'plan', cam: 'corner', aura: OB_GOLD, rings: () => [1, 1], skip: false, btn: 'This is my plan', html() {
+      const p = this.reach().p;
+      return `<h2>This is where it goes.</h2><p class="ob-say">${p.type === 'weight' ? 'Body weight' : esc(getEx(p.ex).name.replace(/^Barbell /, ''))}</p>
+      <div class="ob-big ob-goal"><b></b><span></span></div>
+      <div class="ob-line"></div>
+      ${obSeg('weeks', HORIZONS, this.a.weeks, 'By when?')}
+      <div class="ob-facts"></div>
+      <p class="ob-cite">An estimate from your answers, not a promise. Your real log will replace it.</p>`; },
+    mount() { this.sc().picked.call(this); }, picked: obPlan },
 
-  { id: 'lesson', html() {
-      return `<div class="z-scroll z-lesson"><h2>Progress isn't luck. It's overload.</h2><p class="z-lead">Muscles grow when the work goes up <b>a little, week after week</b>, not when you train harder at random.</p>
-      ${zChart(this.gym())}<p class="z-punch">And overload can be measured. <em>Galeo measures it for you.</em></p></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
-
-  /* How Galeo works, in one screen (M3): the road of helmets, then the plan and Caleb in one line each */
-  { id: 'how', html() {
-      const road = [0, 7, 14, 21, HELMETS.length - 1];
-      return `<div class="z-scroll"><h2 class="z-q">From a straw hat to a crown</h2>
-      <div class="z-road">${road.map((h, i) => `<div style="--i:${i}">${Helm.img(h, 60)}<span>${esc(HELMETS[h].name)}</span></div>`).join('')}</div>
-      <div class="z-how-list"><p><b>${HELMETS.length} helmets.</b> Each one is earned by training, never bought.</p>
-        <p><b>Your plan builds itself</b> from your level, your days and your equipment.</p>
-        <p><b>Caleb reads your log</b> and tells you when to add weight.</p></div></div>
-      <div class="z-foot"><button class="z-btn white" data-z="next">Continue</button></div>`; } },
-
-  { id: 'building', bar: false, auto: true, html() {
-      return `<div class="z-building">
-      <div class="z-ring"><svg viewBox="0 0 100 100"><defs><linearGradient id="zrg"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
-        <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="7"/>
-        <circle class="z-arc" cx="50" cy="50" r="44" fill="none" stroke="url(#zrg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg><div class="z-pctbig">0%</div></div>
-      <h2>Building your plan, ${this.nm()}…</h2>
-      <div class="z-steps">${['Reading your answers', 'Setting your starting level', `Planning ${this.recDays()} days a week`, 'Choosing your Main Quest'].map(s => `<div><i>${Z_IC.check}</i><span>${s}</span></div>`).join('')}</div></div>`; },
-    mount: zBuildMount },
-
-  { id: 'plan', bar: false, html() {
-      const a = this.a, rd = this.recDays(), last = a.lastWeek ?? 3, st = a.style || 'cal';
-      const fixes = (a.struggles.length ? [...a.struggles] : ['plan']).slice(0, 3);
-      if (fixes.length < 3) fixes.push('none');
-      return `<div class="z-scroll z-plan"><h2>${this.nm()}, your plan is ready</h2>
-        <div class="z-card z-quest"><small>Your Main Quest</small><b>${esc(this.questTitle())}</b></div>
-        <div class="z-stats">
-          <div class="z-card z-stat" style="animation-delay:.2s"><small>Training days</small><b>${rd} days a week</b><span>${last <= 1 ? 'Easy to keep. Start here.' : rd > last ? 'One more than last week.' : rd < last ? 'Room to recover and grow.' : 'Same rhythm, smarter plan.'}</span></div>
-          <div class="z-card z-stat" style="animation-delay:.3s"><small>Style</small><b>${{ cal: 'Calisthenics', gym: 'Gym', both: 'Calisthenics', new: 'Calisthenics' }[st]}</b><span>${{ cal: 'Bodyweight progressions', gym: 'Weights and machines', both: 'Add the gym any time in Train', new: a.bars === 'none' ? 'No equipment needed' : 'Bodyweight progressions' }[st]}</span></div>
-        </div>
-        <div class="z-built"><h4>Built for you</h4>${fixes.map((f, i) => `<div style="animation-delay:${.45 + i * .12}s"><i>${Z_IC.check}</i><span>${Z_FIXES[f]}</span></div>`).join('')}</div>
-        <p class="z-note">You can change your Main Quest and training days any time.</p>
-      </div>
-      <div class="z-foot">${Cloud.enabled()
-        ? `<p class="z-note">Save your plan with a free account</p><button class="z-btn white" data-z="finish" data-v="google">${GOOGLE_G}<span>Continue with Google</span></button><button class="z-btn link" data-z="finish" data-v="local">Continue without an account</button>`
-        : `<button class="z-btn white" data-z="finish" data-v="local">Start training</button>`}</div>`; } },
+  { id: 'sign', cam: 'story', skip: false, aura: OB_GOLD, rings: () => [1, 1], html() {
+      const back = this.returning, n = this.a.week.length, h = this.a.habits.length;
+      return `<h2>${back ? 'Welcome back.' : 'Keep it with you.'}</h2>
+      <p class="ob-say">${back ? 'Sign in and everything returns, right where you left it.' : 'A free account saves both sides of your progress, on any phone.'}</p>
+      <div class="ob-both"><div class="t"><i></i><b>Training</b><span>${back ? 'Workouts, records and helmets' : `${n} days a week`}</span></div><div class="h"><i></i><b>Habits</b><span>${back ? 'Streaks, days and goals' : h === 1 ? '1 every day' : `${h} every day`}</span></div></div>
+      <p class="ob-note">${OB_PRIVATE}</p>`; },
+    btn() { return Cloud.enabled() && !Cloud.user ? `${GOOGLE_G} Continue with Google` : 'Enter Galeo'; }, act: 'google',
+    link() { return this.returning ? 'I\'m new here' : Cloud.enabled() && !Cloud.user ? 'Continue without an account' : ''; },
+    onLink() { if (this.returning) { this.returning = false; SFX.play('move'); this.go('name'); } else this.finish('local'); },
+    do(z, b) { if (z !== 'google') return; haptic(12); if (this.returning) return this.restore(b); b.disabled = true; this.finish(Cloud.enabled() && !Cloud.user ? 'google' : 'local'); } },
 ];
 
-/* ---------- Welcome: glass progress track, red with − at rest, fills green with + as you slide ---------- */
-function zSlider() {
-  const s = this.q('.z-slider'), th = s.querySelector('.z-thumb'), fill = s.querySelector('.z-fill'), pct = s.querySelector('.z-pct');
-  let x0 = null, dx = 0, lastTick = 0;
-  const max = () => s.clientWidth - th.offsetWidth - 10;
-  const set = v => {
-    dx = Math.max(0, Math.min(max(), v));
-    const p = dx / max();
-    th.style.transform = `translateX(${dx}px)`; fill.style.width = (dx + 62) + 'px';
-    s.style.setProperty('--p', p.toFixed(3)); pct.textContent = Math.round(p * 100) + '%';
-    const t = Math.floor(p * 10); if (t !== lastTick) { lastTick = t; haptic(4); }   // light tick every 10%
-  };
-  const go = () => { s.classList.remove('idle'); s.classList.add('snap', 'done'); set(max()); haptic(18); SFX.play('swoosh'); this.later(() => this.next(), 650); };
-  th.addEventListener('pointerdown', e => { x0 = e.clientX - dx; s.classList.remove('snap', 'idle'); try { th.setPointerCapture(e.pointerId); } catch (err) { } });
-  th.addEventListener('pointermove', e => { if (x0 !== null) set(e.clientX - x0); });
-  const end = () => { if (x0 === null) return; x0 = null; if (dx > max() * .8) go(); else { s.classList.add('snap'); set(0); } };
-  th.addEventListener('pointerup', end); th.addEventListener('pointercancel', end);
-  th.addEventListener('click', () => { if (dx < 4 && !s.classList.contains('done')) go(); });   // tap or keyboard also starts
-}
-
-/* ---------- The recap types the person's answers back to them ---------- */
-function zRecapMount() {
-  const box = this.q('.z-recap'), yes = this.q('[data-z=next]'), skip = this.q('.z-skip'), paras = zRecap(this.a);
-  let done = false;
-  const para = (p, n, last) => {   // n = how many characters of this paragraph to show
-    const el = document.createElement('p'); if (last) el.className = 'last';
-    let left = n;
-    for (const [t, h] of p) {
-      if (left <= 0) break;
-      const part = t.slice(0, left); left -= t.length;
-      if (h) { const em = document.createElement('em'); em.textContent = part; el.appendChild(em); } else el.appendChild(document.createTextNode(part));
+/* ---------- Story 1: the days ----------
+   Days are lived while the button is held (a short tap lets them run alone). The helmet on each day is the real one: three
+   habits a day are 60 XP by the app's rules (10 each, 30 for the full day). */
+const OB_DAYS = 66, OB_MISS = 23, OB_DAY_XP = 60;
+function obDays() {
+  const dots = [...this.cur.querySelectorAll('.ob-days i')], n = this.q('.ob-n'), b = this.btn(), root = this.el;
+  let day = 0, shown = 0, on = false, held = false, done = false, stop = null, t0 = 0;
+  this.helmet(0); [7].forEach(i => { new Image().src = `icons/helmets/${i}.webp`; });
+  const show = d => {
+    while (shown < d) {
+      shown++; const miss = shown === OB_MISS; dots[shown - 1].className = miss ? 'miss' : 'on';
+      if (shown % 3 === 0) SFX.play('tick', shown / 3); if (shown % 6 === 0) haptic(4);
+      if (miss) { this.say('One day missed. It barely changes anything: the next one counts the same.'); haptic(18); }
     }
-    return el;
+    n.innerHTML = `Day ${Math.max(1, d)}`; this.rings([0, d / OB_DAYS], true);
+    const i = helmIndex(levelFromXP((d - (d >= OB_MISS ? 1 : 0)) * OB_DAY_XP)); if (i !== this.hi) this.helmet(i, true);
   };
-  const len = p => p.reduce((n, [t]) => n + t.length, 0);
-  const finish = () => {
-    if (done) return; done = true; this.clear();
-    box.replaceChildren(...paras.map((p, i) => { const el = para(p, Infinity, i === paras.length - 1); el.style.setProperty('--i', i); return el; }));
-    skip.style.opacity = 0; yes.style.visibility = 'visible'; yes.classList.add('z-reveal');
+  const end = () => {
+    done = true; on = false; if (stop) stop(); show(OB_DAYS); this.helmet(this.hi, false, 'days'); this.later(() => Helm.cheer(), 300); SFX.play('reveal'); haptic(24);
+    this.say('66 days: about how long a habit takes to feel automatic. For some people it was 18, for others 254.');
+    n.innerHTML = 'Lally et al., 2010'; b.dataset.z = 'wait';
+    if (held) addEventListener('pointerup', () => setTimeout(() => { if (this.el && this.sc().id === 'days') this.foot('Continue', 'next'); }, 80), { once: true }); else this.foot('Continue', 'next');   // letting go is not a tap on Continue
   };
-  box.addEventListener('click', finish); skip.addEventListener('click', finish);
-  // No more typing (M3): it took about 17 seconds. Every line now comes in with a short fade, one after the other.
-  box.classList.add('z-lines'); return finish();
-  let pi = 0, ci = 0;   // eslint-disable-line no-unreachable (the typing, kept for reference)
-  const tick = () => {
-    if (pi >= paras.length) return finish();
-    const p = paras[pi], total = len(p); ci++;
-    const caret = document.createElement('span'); caret.className = 'z-caret';
-    const cur = para(p, ci, pi === paras.length - 1); cur.appendChild(caret);
-    box.replaceChildren(...paras.slice(0, pi).map(x => para(x, Infinity)), cur);
-    const ch = p.map(([t]) => t).join('')[ci - 1];
-    let wait = 24;
-    if (ci >= total) { pi++; ci = 0; wait = 650; } else if ('.,?'.includes(ch)) wait = 220;
-    this.later(tick, wait);
-  };
-  this.later(tick, 500);
+  const run = () => { if (obCalm()) return end(); if (stop) return; stop = this.frames(dt => { if (!on) { stop = null; return false; } day += dt * (Math.abs(day - OB_MISS) < 1.2 ? 1.6 : 13); if (day >= OB_DAYS) { end(); return false; } show(Math.floor(day)); }); };
+  const down = e => { if (done || !e.target.closest('.ob-btn')) return; on = held = true; t0 = performance.now(); run(); };
+  const up = () => { held = false; if (on && !done && performance.now() - t0 > 350) on = false; };   // a quick tap: it goes on alone
+  const key = e => { if (!done && e.detail === 0 && e.target.closest('.ob-btn')) { on = true; run(); } };   // keyboard or screen reader
+  b.classList.add('hold'); root.addEventListener('pointerdown', down); root.addEventListener('click', key); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  this.bag.push(() => { b.classList.remove('hold'); root.removeEventListener('pointerdown', down); root.removeEventListener('click', key); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); });
 }
 
-/* ---------- Lesson chart: the work goes up a little every week ---------- */
-function zChart(gym) {
-  const vals = gym ? [40, 42.5, 45, 47.5, 50] : [6, 7, 8, 9, 10];
-  const labels = gym ? vals.map(v => v + ' kg') : vals.map(v => `${v} reps`);
-  const [ex, nextEx] = gym ? ['Bench press', '+2.5 kg'] : ['Pull-ups', 'Chest-to-bar'];
-  const W = 340, H = 210, bw = 38, gap = 14, x0 = 8, base = 170, maxH = 120, lo = vals[0] * .55, hi = vals[vals.length - 1];
-  let bars = '';
-  vals.forEach((v, i) => {
-    const h = 30 + (v - lo) / (hi - lo) * (maxH - 30), x = x0 + i * (bw + gap), d = .35 + i * .22;
-    bars += `<rect class="z-b" x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="9" fill="url(#zcg)" style="animation-delay:${d}s"/>`
-      + `<text class="z-lbl" x="${x + bw / 2}" y="${base - h - 8}" text-anchor="middle" font-size="11" font-weight="700" fill="#f5f5f7" style="animation-delay:${d + .35}s">${labels[i]}</text>`
-      + `<text class="z-lbl" x="${x + bw / 2}" y="${base + 18}" text-anchor="middle" font-size="11" fill="rgba(235,235,245,.5)" style="animation-delay:${d}s">Wk ${i + 1}</text>`;
-  });
-  const lx = x0 + 5 * (bw + gap) + 4, ld = .35 + 5 * .22;
-  return `<svg class="z-chart" viewBox="0 0 ${W} ${H + 10}" role="img" aria-label="Progressive overload">
-    <defs><linearGradient id="zcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>
-    <text x="${x0}" y="14" font-size="12" font-weight="700" fill="rgba(235,235,245,.6)">${ex}</text>
-    <line x1="${x0}" y1="${base}" x2="${W - 4}" y2="${base}" stroke="rgba(255,255,255,.12)"/>${bars}
-    <g class="z-lbl" style="animation-delay:${ld}s">
-      <path d="M${lx + 6} ${base - 62} l12 -26 l12 26 z" fill="var(--success)"/>
-      <rect x="${lx - 8}" y="${base - 58}" width="68" height="40" rx="10" fill="color-mix(in srgb, var(--success) 14%, transparent)" stroke="color-mix(in srgb, var(--success) 50%, transparent)"/>
-      <text x="${lx + 26}" y="${base - 42}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--success)" data-i18n="zchart">Level up</text>
-      <text x="${lx + 26}" y="${base - 27}" text-anchor="middle" font-size="10" fill="#f5f5f7">${nextEx}</text>
-    </g></svg>`;
-}
-
-/* ---------- How it works: three small pictures ---------- */
-function zHowVisual(i) {
-  if (i === 0) {
-    const pat = { 3: [1, 0, 1, 0, 1, 0, 0], 4: [1, 1, 0, 1, 1, 0, 0], 5: [1, 1, 1, 0, 1, 1, 0] }[this.recDays()] || [1, 0, 1, 0, 1, 0, 0];
-    const mon = new Date(2024, 0, 1);   // a Monday
-    const names = Array.from({ length: 7 }, (_, k) => { const d = new Date(mon); d.setDate(1 + k); return d.toLocaleDateString(LOCALE, { weekday: 'narrow' }).toUpperCase(); });
-    return `<div class="z-card z-week">${names.map((d, k) => `<div style="--i:${k}"><small>${d}</small><span class="${pat[k] ? 't' : ''}">${pat[k] ? '●' : '–'}</span></div>`).join('')}</div>`;
-  }
-  if (i === 1) return `<div class="z-card z-xp"><div class="z-row">${Helm.img(2, 84)}
-      <div><b>${RANKS[1].title}</b><small>Level 3 · 720 / 1,000 XP</small></div></div>
-      <div class="z-xpbar"><i></i></div>
-      <div class="z-chips"><span class="gold" style="--i:0">+40 XP</span><span class="z-fire" style="--i:1">🔥 5-day streak</span><span style="--i:2">✓ Habit done</span></div></div>`;
-  return `<div class="z-chat"><div class="z-bub me" style="animation-delay:.15s">What should I train today?</div>
-    <div class="z-bub ai" style="animation-delay:.9s">Pull day, ${this.nm()}. Last time: 3 × 8. Today, go for 3 × 9.</div></div>`;
-}
-
-/* ---------- Building your plan ---------- */
-function zBuildMount() {
-  const arc = this.q('.z-arc'), pct = this.q('.z-pctbig'), rows = [...this.cur.querySelectorAll('.z-steps div')];
-  const total = matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 3600, t0 = performance.now();
-  let raf;
-  const frame = now => {
-    const p = Math.min(1, (now - t0) / total), e = 1 - Math.pow(1 - p, 2.2);
-    arc.style.strokeDashoffset = 276.5 * (1 - e);
-    pct.textContent = Math.round(e * 100) + '%';
-    rows.forEach((r, i) => { const on = e >= (i + 1) / rows.length - .02; if (on && !r.classList.contains('done')) haptic(6); r.classList.toggle('done', on); });
-    if (p < 1) raf = requestAnimationFrame(frame); else { SFX.play('badge'); this.later(() => this.next(), 500); }
+/* ---------- Story 2: the rep ---------- */
+const OB_STYLES = [
+  ['cal', 'Calisthenics', 'Your body is the weight. Bars, floor and skills.', 'pullup'],
+  ['gym', 'Gym / weights', 'Barbells, dumbbells and machines, with the weight worked out.', 'g_bench_bb'],
+  ['both', 'A bit of both', 'Bodyweight first, with dumbbells on some days.', 'dip'],
+  ['new', 'I\'m just starting', 'Then the first weeks are short and simple. Perfect.', 'pushup'],
+];
+const OB_REPS = 3;
+Intro.liftEx = function () { return this.gym() ? 'g_ohp' : this.a.style === 'new' ? 'pushup' : 'pullup'; };
+Intro.liftNums = function () { return this.gym() ? [30, 32.5, 35, 37.5].map(k => k.toLocaleString(LOCALE) + ' kg') : this.a.style === 'new' ? [5, 6, 7, 8] : [6, 7, 8, 9]; };
+function obLift() {
+  const box = this.q('.ob-lift'), svg = box.querySelector('svg'), ex = this.liftEx(), flip = ex === 'pushup';   // the push-up starts up: pulling the finger down lowers it
+  const pose = figurePoser(svg, ex);
+  let k = 0, reps = 0, up = false, y0 = 0, k0 = 0, held = false, busy = null, again = false;   // again: a tap during a rep asks for the next one
+  const set = v => {
+    k = Math.max(0, Math.min(1, v)); pose(k);
+    if (!up && k > .9) { up = true; haptic(10); SFX.play('tick', 8 + reps * 4); }
+    if (up && k < .1) { up = false; count(); }
+    this.rings([Math.min(1, (reps + (up ? 1 - k / 2 : k / 2)) / OB_REPS), 1], true);
   };
-  raf = requestAnimationFrame(frame);
-  this.timers.push(() => cancelAnimationFrame(raf));
+  const count = () => {
+    reps++; haptic(16); SFX.play('set');
+    if (reps < OB_REPS) return this.say(reps === 1 ? 'One. Two more.' : 'Two. Last one.');
+    if (reps > OB_REPS) return;
+    this.say('That is a set. Galeo remembers it, and next week it asks for a little more.'); this.q('.ob-next').classList.add('on'); SFX.play('reveal'); this.foot('Continue', 'next'); Helm.cheer();
+  };
+  const alone = () => {   // the button does the rep: a tap, a keyboard or a screen reader is enough
+    if (busy) { again = true; return; } if (obCalm()) { set(1); set(0); return; }
+    let t = 0; busy = this.frames(dt => { t += dt / 1.5; if (held) { busy = null; return false; } set(t < .5 ? easeLift(t / .5) : 1 - easeLower((t - .5) / .5)); if (t >= 1) { set(0); busy = null; if (again && reps < OB_REPS) alone(); again = false; return false; } });
+  };
+  this.lift = alone;
+  const span = () => box.clientHeight * .42;
+  box.addEventListener('pointerdown', e => { held = true; y0 = e.clientY; k0 = k; try { box.setPointerCapture(e.pointerId); } catch (x) { } });
+  box.addEventListener('pointermove', e => { if (held) set(k0 + (flip ? e.clientY - y0 : y0 - e.clientY) / span()); });
+  const drop = () => { if (!held) return; held = false; let v = 0; if (obCalm()) return set(0); this.frames(dt => { if (held || busy) return false; v += (-60 * k - 13 * v) * dt; const n = k + v * dt; set(n); return k > .003; }); };   // let go: it comes back down by itself
+  box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
+  set(0);
+}
+OB.find(x => x.id === 'rep').do = function (z) { if (z === 'rep' && this.lift) this.lift(); };
+
+/* ---------- Story 3: twelve weeks to read ---------- */
+const OB_WEEKS = [[1, 38], [2, 52], [1, 44], [2, 60], [3, 66], [1, 41], [2, 63], [3, 74], [3, 78], [2, 70], [3, 85], [4, 91]];   // [workouts, % of the habits]
+function obRead() {
+  const box = this.q('.ob-read'), cols = [...box.children]; let cur = -1, down = false;
+  box.setAttribute('aria-label', tr('Weeks')); box.setAttribute('aria-valuemin', 1); box.setAttribute('aria-valuemax', cols.length);
+  const words = i => i === 5 ? 'A hard week. It doesn\'t erase the ones before.' : i < 3 ? 'The first weeks are uneven. That is normal.' : i === 11 ? 'From 1 workout to 4, one week at a time.' : i > 6 ? 'Both sides go up together.' : 'Something is starting to hold.';
+  const set = i => {
+    i = Math.max(0, Math.min(cols.length - 1, i)); if (i === cur) return;
+    if (cur >= 0) { SFX.play('tick', i * 2); haptic(4); }
+    cur = i; const [w, h] = OB_WEEKS[i];
+    cols.forEach((c, j) => c.classList.toggle('on', j === i));
+    const head = `Week ${i + 1}: ${w} ${w === 1 ? 'workout' : 'workouts'}, ${h}% of the habits.`;
+    this.q('.ob-say').innerHTML = `<b>${head}</b> <span>${words(i)}</span>`; box.setAttribute('aria-valuenow', i + 1); box.setAttribute('aria-valuetext', tr(head));
+  };
+  const aim = e => { const r = box.getBoundingClientRect(); set(Math.floor((e.clientX - r.left) / r.width * cols.length)); };
+  box.addEventListener('pointerdown', e => { down = true; try { box.setPointerCapture(e.pointerId); } catch (x) { } aim(e); });
+  box.addEventListener('pointermove', e => { if (down) aim(e); });
+  for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, () => { down = false; });
+  box.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); set(cur + d); } });
+  set(5);
+}
+
+/* ---------- Story 4: the armor ---------- */
+const OB_ARMOR = 10;   // the one that is waiting when the screen opens: the Samurai
+/* "about 3 weeks from now", at this person's pace */
+function obWhen(days) { return days < 1 ? 'Today' : days < 14 ? `In about ${Math.max(2, Math.round(days))} days` : days < 63 ? `In about ${Math.round(days / 7)} weeks` : days < 700 ? `In about ${Math.round(days / 30.4)} months` : `In about ${Math.round(days / 365)} years`; }
+function obArmor() {
+  const name = this.q('.ob-hname'), pace = this.pace(); let settle = 0;
+  HELMETS.forEach((h, i) => { const im = new Image(); im.decoding = 'async'; im.src = `icons/helmets/${i}.webp`; });
+  const show = (i, first) => {
+    const h = HELMETS[i];
+    if (!first) { const t = tr(h.name); name.textContent = t; name.setAttribute('aria-label', t); }
+    this.q('.ob-say').innerHTML = h.does; this.q('.ob-n').innerHTML = `Level ${h.lvl}`; this.q('.ob-when').innerHTML = obWhen(xpForLevel(h.lvl) / pace);
+    this.aura(HELM_THEMES[i][0]); clearTimeout(settle);
+    if (first) return this.helmet(i);
+    this.helmet(i, true); settle = this.later(() => { this.helmet(i, false, 'armor'); this.later(() => Helm.cheer(), 220); }, 260);   // the finger rests: the picture comes alive
+  };
+  obScrub(this.q('.ob-scrub'), { n: HELMETS.length, at: OB_ARMOR, label: 'Helmets', text: i => HELMETS[i].name, on: show });
+}
+
+/* ---------- The plan: from today to the goal ---------- */
+function obPlan() {
+  const { p, from, to } = this.reach(), w = this.a.weeks, unit = p.type === 'reps' ? '' : ' kg', num = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
+  const when = new Date(); when.setDate(when.getDate() + w * 7);
+  this.q('.ob-goal b').textContent = `${num(from)} → ${num(to)}${unit}`;
+  this.q('.ob-goal span').textContent = when.toLocaleDateString(LOCALE, { month: 'long', day: 'numeric', year: 'numeric' });
+  const W = 320, H = 96, x = k => 8 + k * (W - 16), e = k => 1 - (1 - k) ** 1.6, down = to < from, y = k => down ? 12 + e(k) * (H - 26) : H - 14 - e(k) * (H - 26);
+  let d = ''; for (let i = 0; i <= 24; i++) d += `${i ? 'L' : 'M'}${x(i / 24).toFixed(1)} ${y(i / 24).toFixed(1)}`;
+  const dots = [0, .25, .5, .75, 1].map((k, i) => `<circle class="${i === 4 ? 'end' : i ? '' : 'now'}" cx="${x(k)}" cy="${y(k).toFixed(1)}" r="${i === 4 ? 6 : i ? 3 : 5}" style="--i:${i}"/>`).join('');
+  this.q('.ob-line').innerHTML = `<div class="ob-plot"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${d}"/>${dots}</svg></div><p><span>Today</span><span>${esc(HORIZONS.find(h => h[0] === w)[1])}</span></p>`;
+  const lvl = levelFromXP(this.pace() * w * 7), hi = helmIndex(lvl);
+  this.q('.ob-facts').innerHTML = `<div><b>${fmtN(this.a.week.length * w)}</b><span>workouts</span></div><div><b>${this.a.habits.length}</b><span>${this.a.habits.length === 1 ? 'habit a day' : 'habits a day'}</span></div><div>${Helm.img(hi, 40)}<span>${esc(HELMETS[hi].name)}</span></div>`;
 }

@@ -55,7 +55,8 @@ function defaultState() {
     sub: null,             // subscription as Google Play / RevenueCat last reported it (plans.js)
     seenAt: 0,             // the latest time this progress was open (clockSeen): a phone clock behind it pauses XP
     seen: [],              // the days it was open, the last 400 (quit-habit milestones need real days, habits.js)
-    settings: { glassMl: 250, restSec: 90, sound: true, waterTarget: 0, kcalTarget: 0, proteinTarget: 0, faith: false,
+    settings: { habitOrder: false,   // true: the person arranged their habits, and S.habits is in that order (habits.js)
+      glassMl: 250, restSec: 90, sound: true, waterTarget: 0, kcalTarget: 0, proteinTarget: 0, faith: false,
       theme: { ...THEME_DEFAULTS, colors: {} },
       review: { day: 1, auto: true, week: true, month: true, quarter: true, year: true },   // weekly review day: 0 = Sunday
       music: { enabled: false, source: 'phone', lfUser: '', lfKey: '' },   // 'phone' = any player (Android app); the web uses Last.fm

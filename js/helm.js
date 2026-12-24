@@ -142,10 +142,12 @@ const Helm = (() => {
     if (!awake()) return; const sig = [at, accTo.join(), size.join()].join('|'); if (sig === calmSig && canvas.classList.contains('on')) return;
     calmSig = sig; clock = FIRST; yaw = 0; born = react = -9; frame(0);
   }
+  /* A push, like a head that turns towards something. It comes back by itself */
+  function turn(v) { if (R && !calm() && !drag) { spin = v; touched = performance.now(); wake(); } }
   function cheer() { if (R && !calm() && clock - react > 1.2) { react = clock; touched = performance.now(); wake(); } }
 
   return {
-    mode, sync, cheer, shot, TINTED,
+    mode, sync, cheer, turn, shot, TINTED,
     setMode(v) { try { localStorage.setItem('ledger.helm', v); } catch (e) { } calmSig = ''; wake(); },
     /* A picture. size: in pixels (it is square) */
     img: (i, size, cls = '') => `<img class="helm-img ${cls}" data-pic="${i}" src="${src(i)}" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`,

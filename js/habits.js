@@ -59,7 +59,17 @@ function normHabit(h) {
 const habitColor = h => h.color || 'var(--accent)';   // the accent is the palette's, or the song's while one plays
 /* The old protein habit filled in by itself from Fuel, which left the app in v1.46: it steps aside (nothing is deleted) */
 const habitAway = h => h.auto === 'protein';
-const activeHabits = () => S.habits.filter(h => !h.archived && !habitAway(h));
+/* One order everywhere (v1.47): Today, the Habits tab and the widgets all read this list, and it is the order of S.habits, so
+   it is saved, synced and backed up like the rest. Until the person arranges it, the workout goes first. */
+const orderMine = () => S.settings.habitOrder === true;
+const activeHabits = () => { const l = S.habits.filter(h => !h.archived && !habitAway(h)); return orderMine() ? l : l.sort((a, b) => (b.auto === 'train') - (a.auto === 'train')); };
+/* ids: the active habits in their new order. Archived ones keep their place in between */
+function setHabitOrder(ids) {
+  const at = new Map(ids.map((id, i) => [id, i])), moved = S.habits.filter(h => at.has(h.id)).sort((a, b) => at.get(a.id) - at.get(b.id));
+  let n = 0;
+  S.habits = S.habits.map(h => at.has(h.id) ? moved[n++] : h);
+  S.settings.habitOrder = true;
+}
 /* How many more habits fit in the plan. Everything that adds a habit or brings one back asks here: New habit, saving
    the editor, Restore and Faith mode. Someone who has more from a plan that ended keeps using them all, and can add
    again once they are under the limit. */
@@ -304,7 +314,8 @@ function viewHabits() {
   const quits = activeHabits().filter(h => h.type === 'quit');
   const rest = activeHabits().filter(h => h.type !== 'quit' && !isDue(h, k));
   const list = due.filter(h => habitTod === 'all' || h.tod === habitTod);
-  const groups = habitTod === 'all' ? Object.keys(TODS).map(t => [t, list.filter(h => h.tod === t)]).filter(([, l]) => l.length) : [[habitTod, list]];
+  const mine = orderMine() && habitTod === 'all';   // their own order is one list; the time of day is still a filter
+  const groups = mine ? [['', list]].filter(([, l]) => l.length) : habitTod === 'all' ? Object.keys(TODS).map(t => [t, list.filter(h => h.tod === t)]).filter(([, l]) => l.length) : [[habitTod, list]];
   const ps = perfectStreak();
   let i = 0;
   return `
@@ -328,7 +339,7 @@ function viewHabits() {
   <div class="hcats">
     ${[['all', 'All'], ...Object.entries(TODS)].map(([v, l]) => `<button class="chip-btn ${habitTod === v ? 'on' : ''}" data-act="habitTod" data-v="${v}">${l}</button>`).join('')}
   </div>
-  ${groups.map(([t, l]) => `<h4 class="sec-h">${icon(t === 'morning' ? 'sun' : t === 'evening' ? 'moon' : t === 'afternoon' ? 'leaf' : 'timer', 'sm')} ${TODS[t]}</h4><div class="hlist">${l.map(h => habitRow(h, k, i++)).join('')}</div>`).join('') || '<p class="muted small mt">Nothing scheduled here.</p>'}
+  ${groups.map(([t, l], g) => `${t ? `<h4 class="sec-h">${g ? '' : orderBtn()}${icon(t === 'morning' ? 'sun' : t === 'evening' ? 'moon' : t === 'afternoon' ? 'leaf' : 'timer', 'sm')} ${TODS[t]}</h4>` : `<h4 class="sec-h">${orderBtn()}${icon('habits', 'sm')} Your order</h4>`}<div class="hlist">${l.map(h => habitRow(h, k, i++)).join('')}</div>`).join('') || '<p class="muted small mt">Nothing scheduled here.</p>'}
   ${quits.length ? `<h4 class="sec-h">${icon('shield', 'sm')} Breaking free</h4><div class="hlist">${quits.map(h => quitCard(h, i++)).join('')}</div>` : ''}
   ${rest.length ? `<details class="rest-list"><summary class="sec-h">${icon('moon', 'sm')} Not scheduled ${isToday ? 'today' : 'this day'} · ${rest.length}</summary><div class="hlist">${rest.map(h => habitRow(h, k, i++)).join('')}</div></details>` : ''}
   <button class="btn primary wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>
@@ -357,17 +368,87 @@ function trainRow(h, k, i) {
     ${on ? '<button class="btn primary" data-go="train">Continue</button>' : train ? `<button class="btn primary" data-act="start" data-tpl="${esc(tpl)}">Start</button>` : habitRing(h, k)}
   </div>`;
 }
-/* Compact list for the Today screen: what is left first, and the workout at the top of it (it has no other button there) */
+/* Compact list for the Today screen, in the same order as the widget and with the same rule (page() in Widgets.java): a checked
+   habit stays in its place, and if they don't all fit, the next ones come when everything on this page is done */
+const TODAY_FIT = 6;
+function habitPage(due, k = today()) {
+  if (due.length <= TODAY_FIT) return due;
+  for (let i = 0; i < due.length; i += TODAY_FIT) {
+    const from = Math.min(i, due.length - TODAY_FIT), page = due.slice(from, from + TODAY_FIT);
+    if (page.some(h => !habitDone(h, k))) return page;
+  }
+  return due.slice(0, TODAY_FIT);
+}
 function todayHabits() {
-  const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k)).sort((a, b) => (b.auto === 'train') - (a.auto === 'train')), doneL = due.filter(h => habitDone(h, k));
-  const show = [...open, ...doneL].slice(0, 6), quits = activeHabits().filter(h => h.type === 'quit');
+  const k = today(), due = buildDue(k), open = due.filter(h => !habitDone(h, k));
+  const show = habitPage(due, k), quits = activeHabits().filter(h => h.type === 'quit');
   return `<section class="habits-sec">
-    <div class="card-head" style="margin:0 2px 8px"><h3>Today's update</h3><button class="chip ${open.length ? '' : 'green'}" data-go="habits">${due.length - open.length}/${due.length} done ${icon('right', 'xs')}</button></div>
+    <div class="card-head" style="margin:0 2px 8px"><h3 class="grow">Today's update</h3>${due.length > 1 ? orderBtn() : ''}<button class="chip ${open.length ? '' : 'green'}" data-go="habits">${due.length - open.length}/${due.length} done ${icon('right', 'xs')}</button></div>
     ${due.length ? `<div class="hlist">${show.map((h, i) => (h.auto === 'train' && !habitDone(h, k) ? trainRow : habitRow)(h, k, i)).join('')}</div>` : `<p class="muted small">Nothing scheduled here.</p><button class="btn soft wide mt" data-act="newHabit">${icon(habitRoom() ? 'plus' : 'lock', 'sm')} New habit</button>`}
     ${quits.length ? `<div class="qpills">${quits.map(h => `<button class="qpill glass" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">${icon(h.icon || 'ban', 'xs')}<b>${habitStreak(h)}d</b> ${esc(h.name)}</button>`).join('')}</div>` : ''}
     ${due.length > show.length ? `<button class="btn ghost wide mt-s" data-go="habits">See all ${due.length} habits</button>` : ''}
   </section>`;
 }
+
+/* ---------- Your order ----------
+   Drag a row by its handle, or tap a row for the two arrows (also for a keyboard or a screen reader). A long press on a
+   habit opens it too. All rows have the same height, so where the finger is says which place it is. */
+const orderBtn = () => `<button class="icon-btn ord-btn" data-act="habitOrder" aria-label="Change the order">${icon('order', 'sm')}</button>`;
+function orderSheet() {
+  const all = activeHabits(), row = h => `<li class="ord" data-oid="${esc(h.id)}" style="--tc:${habitColor(h)}">
+      <button class="ord-main" data-act="ordPick"><span class="h-icon">${icon(h.icon || 'check')}</span><span class="grow">${esc(h.name)}</span></button>
+      <span class="ord-arrows"><button class="icon-btn" data-act="ordMove" data-d="-1" aria-label="Move up">${icon('up', 'sm')}</button><button class="icon-btn" data-act="ordMove" data-d="1" aria-label="Move down">${icon('down', 'sm')}</button></span>
+      <span class="ord-grip" aria-hidden="true"><i></i><i></i><i></i></span></li>`;
+  const list = l => `<ul class="ord-list">${l.map(row).join('')}</ul>`, quits = all.filter(h => h.type === 'quit');
+  return `<h3 class="sheet-title">Your order</h3><p class="small muted">Drag them into place. Today, Habits and your widgets follow the same order.</p>
+    ${list(all.filter(h => h.type !== 'quit'))}
+    ${quits.length ? `<h4 class="sec-h">${icon('shield', 'sm')} Breaking free</h4>${list(quits)}` : ''}
+    <button class="btn primary wide mt" data-act="closeSheet">Done</button>
+    ${orderMine() ? '<button class="btn ghost wide mt-s" data-act="ordReset">Group by time of day again</button>' : ''}`;
+}
+function saveOrder() {
+  const ids = [...document.querySelectorAll('.ord[data-oid]')].map(li => li.dataset.oid);
+  if (ids.length) { setHabitOrder(ids); save(); render(); }
+}
+function orderGrab(e) {
+  const grip = e.target.closest && e.target.closest('.ord-grip'); if (!grip || e.button) return;
+  e.preventDefault();
+  const li = grip.closest('.ord'), ul = li.parentNode, sheet = li.closest('.sheet'), rows = [...ul.children], from = rows.indexOf(li);
+  const step = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop : li.offsetHeight, y0 = e.clientY + sheet.scrollTop;
+  let to = from, y = e.clientY, raf = 0;
+  const place = () => {
+    const dy = Math.max(-from * step, Math.min((rows.length - 1 - from) * step, y + sheet.scrollTop - y0)), at = Math.round(from + dy / step);
+    li.style.transform = `translate3d(0,${dy.toFixed(1)}px,0) scale(1.02)`;
+    if (at === to) return;
+    to = at; haptic(6); SFX.play('tap');
+    rows.forEach((r, i) => { if (r !== li) r.style.transform = i > from && i <= to ? `translate3d(0,${-step}px,0)` : i < from && i >= to ? `translate3d(0,${step}px,0)` : ''; });
+  };
+  const box = sheet.getBoundingClientRect();   // a long list scrolls while the finger waits at its edge
+  const edge = () => { const v = y < box.top + 70 ? -7 : y > box.bottom - 70 ? 7 : 0; if (v) { sheet.scrollTop += v; place(); } raf = requestAnimationFrame(edge); };
+  const move = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    cancelAnimationFrame(raf); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+    const keep = ev.type === 'pointerup' && to !== from;
+    li.style.transform = keep ? `translate3d(0,${(to - from) * step}px,0)` : '';   // settle, then make it real
+    li.classList.remove('drag');
+    setTimeout(() => {
+      ul.classList.remove('live'); rows.forEach(r => { r.style.transform = ''; });
+      if (!keep || !li.isConnected) return;
+      ul.insertBefore(li, to > from ? rows[to].nextSibling : rows[to]);
+      SFX.play('nav'); haptic(12); saveOrder();
+    }, 200);
+  };
+  ul.classList.add('live'); li.classList.add('drag'); haptic(10);
+  try { grip.setPointerCapture(e.pointerId); } catch (err) { }
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  raf = requestAnimationFrame(edge);
+}
+document.addEventListener('pointerdown', orderGrab);
+document.addEventListener('contextmenu', e => {   // a long press on a habit
+  if (e.pointerType !== 'touch' || !e.target.closest('#view .hrow .h-main, #view .q-top') || activeHabits().length < 2) return;
+  e.preventDefault(); haptic(14); openSheet(orderSheet());
+});
 
 /* ---------- Detail sheet ---------- */
 function habitSheet(id) {
@@ -472,6 +553,14 @@ function rerenderHabitSheet(id) { const s = sheetEl(); if (s && s.querySelector(
 /* ---------- Actions (merged into ACT by app.js) ---------- */
 let slipTrigger = '';
 const HABIT_ACT = {
+  habitOrder: () => openSheet(orderSheet()),
+  ordPick: (d, el) => { const li = el.closest('.ord'), on = !li.classList.contains('on'); document.querySelectorAll('.ord.on').forEach(x => x.classList.remove('on')); li.classList.toggle('on', on); SFX.play('tap'); },
+  ordMove: (d, el) => {
+    const li = el.closest('.ord'), other = +d.d < 0 ? li.previousElementSibling : li.nextElementSibling; if (!other) return;
+    li.parentNode.insertBefore(li, +d.d < 0 ? other : other.nextSibling); el.focus({ preventScroll: true });
+    SFX.play('tap'); haptic(8); saveOrder();
+  },
+  ordReset: () => { S.settings.habitOrder = false; save(); closeSheet(); render(); },
   habitTod: d => { habitTod = d.v; render(); },
   habitDayPick: d => { habitDay = d.k; render(); },
   newHabit: () => { if (habitFits()) openEditor(null); },

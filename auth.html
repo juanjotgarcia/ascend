@@ -8,16 +8,25 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <style>
-    /* The same look as the app (DESIGN.md): black, one flat card, white text, one white button, the straw hat. No gradients. */
+    /* The last screen of the welcome (js/intro.js), on a page of its own: the straw hat in its two rings, training and habits,
+       white text, one white button. The light at the top is the app's. */
     :root { color-scheme: dark; }
     html, body { margin: 0; min-height: 100%; background: #000; color: #f5f5f7;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
     main { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-    .card { width: 100%; max-width: 360px; text-align: center; padding: 32px 24px 24px; border-radius: 20px; background: #101012; border: 1px solid rgba(255,255,255,.085); box-sizing: border-box; }
-    .logo { width: 72px; height: 72px; border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
-    h1 { font-size: 22px; font-weight: 700; margin: 16px 0 8px; letter-spacing: -.02em; }
+    body::before { content: ""; position: fixed; left: 50%; top: -34vh; width: max(150vw, 760px); height: 100vh; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(232,184,74,.3), rgba(232,184,74,.09) 55%, transparent); pointer-events: none; }
+    .card { position: relative; width: 100%; max-width: 400px; }
+    .art { position: relative; width: min(68vw, 36vh, 280px); aspect-ratio: 1; margin: 0 auto 24px; }
+    .art svg { position: absolute; inset: 0; transform: rotate(-90deg); } .art circle { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100; animation: ring 1.4s cubic-bezier(.22,.9,.24,1) .2s backwards; }
+    .art img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: rise .9s cubic-bezier(.22,.9,.24,1) backwards; }
+    @keyframes ring { from { stroke-dashoffset: 100; } } @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.9); } }
+    .both { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .both div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 12px; border-radius: 20px; background: rgba(255,255,255,.06); font-size: 13px; color: rgba(235,235,245,.7); }
+    .both i { width: 10px; height: 10px; border: 3px solid #30d158; border-radius: 50%; } .both .t i { border-color: #0a84ff; } .both b { font-size: 15px; color: #f5f5f7; } .both span { grid-column: 1 / -1; margin-top: 4px; }
+    @media (prefers-reduced-motion: reduce) { .art * { animation: none !important; } }
+    h1 { font-size: 28px; font-weight: 700; line-height: 1.14; margin: 0 0 8px; letter-spacing: -.025em; }
     p { color: rgba(235,235,245,.7); font-size: 15px; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
-    .btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 50px; margin-top: 24px; border-radius: 999px; border: 0;
+    .btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 56px; box-sizing: border-box; margin-top: 24px; border-radius: 999px; border: 0;
       background: #fff; color: #0b0b0d; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer; text-decoration: none; transition: transform .15s ease-out; }
     .btn:active { transform: scale(.97); }
     .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
@@ -28,12 +37,13 @@
 <body>
 <main>
   <div class="card">
-    <img class="logo" src="icons/icon.svg" alt="">
-    <h1 id="title">Sign in to Galeo</h1>
-    <p id="sub">Back up your progress and sync it between your phone and computer.</p>
+    <div class="art" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" pathLength="100" stroke="#0a84ff"/><circle cx="100" cy="100" r="87" pathLength="100" stroke="#30d158"/></svg><img src="icons/helmets/0.webp" alt=""></div>
+    <h1 id="title">Keep it with you.</h1>
+    <p id="sub">Sign in to Galeo and your progress is saved, on any phone.</p>
+    <div class="both"><div class="t"><i></i><b id="t1">Training</b><span id="t2">Workouts, records and helmets</span></div><div class="h"><i></i><b id="h1">Habits</b><span id="h2">Streaks, days and goals</span></div></div>
     <button class="btn" id="go">
       <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.1-13.5-9.7l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
-      Continue with Google
+      <span id="gl">Continue with Google</span>
     </button>
     <a class="btn" id="back" hidden>Return to Galeo</a>
     <p class="err" id="err" hidden></p>
@@ -47,6 +57,13 @@
      so the app opens this page in a secure Chrome tab. After sign-in it hands the Google
      tokens back to the app through a ledger:// link, and signs this browser session out. */
   const $ = id => document.getElementById(id);
+  /* The app says its language after the # (l=es); without it, the phone's */
+  const es = (new URLSearchParams(location.hash.slice(1)).get('l') || navigator.language || '').startsWith('es');
+  const T = (en, sp) => es ? sp : en;
+  if (es) {
+    document.documentElement.lang = 'es'; document.title = 'Galeo · Iniciar sesión';
+    for (const [id, t] of Object.entries({ title: 'Llévalo contigo.', sub: 'Inicia sesión en Galeo y tu progreso queda guardado, en cualquier teléfono.', t1: 'Entrenamiento', t2: 'Entrenos, récords y cascos', h1: 'Hábitos', h2: 'Rachas, días y metas', gl: 'Continuar con Google', back: 'Volver a Galeo' })) $(id).textContent = t;
+  }
   firebase.initializeApp(FIREBASE_CONFIG);
   const auth = firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {});
@@ -58,19 +75,19 @@
       const result = await auth.signInWithPopup(provider);
       // The compat SDK puts the Google tokens on result.credential (credentialFromResult is for the modular SDK)
       const cred = result.credential || (firebase.auth.GoogleAuthProvider.credentialFromResult && firebase.auth.GoogleAuthProvider.credentialFromResult(result)) || {};
-      if (!cred.idToken && !cred.accessToken) throw new Error('Google did not return sign-in tokens — please try again');
+      if (!cred.idToken && !cred.accessToken) throw new Error(T('Google did not return sign-in tokens. Please try again', 'Google no devolvió los datos de acceso. Inténtalo otra vez'));
       // state: the one-time code the app put after # when it opened this page; the app accepts only its own code
       const state = new URLSearchParams(location.hash.slice(1)).get('s') || '';
       const url = 'ledger://auth?' + new URLSearchParams({ id_token: cred.idToken || '', access_token: cred.accessToken || '', state });
-      $('title').textContent = 'You\'re signed in';
-      $('sub').textContent = (result.user && result.user.email ? result.user.email + ' · ' : '') + 'tap below to return to the app.';
+      $('title').textContent = T('You\'re signed in', 'Sesión iniciada');
+      $('sub').textContent = (result.user && result.user.email ? result.user.email + ' · ' : '') + T('tap below to return to the app.', 'toca abajo para volver a la app.');
       $('go').hidden = true;
       $('back').href = url; $('back').hidden = false;
       auth.signOut().catch(() => {});
       setTimeout(() => { location.href = url; }, 300);
     } catch (e) {
       if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
-      $('err').textContent = 'Sign-in failed: ' + ((e && (e.code || e.message)) || e);
+      $('err').textContent = T('Sign-in failed: ', 'No se pudo iniciar sesión: ') + ((e && (e.code || e.message)) || e);
       $('err').hidden = false;
     }
   };

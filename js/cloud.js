@@ -45,7 +45,7 @@ const Cloud = {
   openAuthTab() {
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     try { localStorage.setItem('ledger.authState', JSON.stringify({ nonce, at: Date.now() })); } catch (e) { }
-    Native.openBrowser(location.origin + location.pathname.replace(/index\.html$/, '') + 'auth.html#s=' + nonce);
+    Native.openBrowser(location.origin + location.pathname.replace(/index\.html$/, '') + 'auth.html#s=' + nonce + '&l=' + LANG);
   },
   authStateOk(state) {
     let saved = {};

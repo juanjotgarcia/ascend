@@ -147,6 +147,7 @@ function widgetGallery() {
   return `${lockedRows('widgets')}${old ? wgUpdate('These widgets come with the newest Galeo app. Install it over this one; your progress stays.') : ''}
     ${WIDGETS.map(([id, name, say]) => card(`<img class="wg-pic ${id}" src="icons/widgets/${LANG === 'es' ? 'es/' : ''}${id}.webp" alt="" loading="lazy" decoding="async">
       <div class="row center gap mt"><div class="grow"><b>${name}</b><p class="small muted">${say}</p>${id === 'deck' && Native.widgetsV > 1 && Native.widgetsV < 4 ? '<p class="small mt-s">Comes with the newest Galeo app.</p>' : ''}</div>${old || (id === 'deck' && Native.widgetsV && Native.widgetsV < 4) ? '' : `<button class="btn soft" data-act="addWidget" data-kind="${id}" aria-label="Add this widget">${icon('plus', 'sm')}</button>`}</div>`, 'wg-card')).join('')}
+    ${activeHabits().length > 1 ? `<button class="btn soft wide mt" data-act="habitOrder">${icon('order', 'sm')} Change the order of your habits</button>` : ''}
     <p class="small muted center-t mt">Each habit keeps its color: the song that is playing, your theme or its own. To resize a widget, hold it.</p>`;
 }
 /* Which habit the new One habit widget shows ('' = all of them together) */

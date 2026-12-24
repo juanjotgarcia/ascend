@@ -672,13 +672,24 @@ function figureSVG(exId, size = 96, opts = {}) {
   figMemo.set(key, svg);
   return svg;
 }
+const figLayers = (M, J, id, lod) => {   // ordered layers for one pose
+  const d = M.dyn(J), s = M.implSplit ? M.implSplit(J) : { far: [], near: M.impl(J) };
+  return [...(M.shadow ? M.shadow(J, id) : []), ...d.back, ...s.far, ...M.body(J, id, false, lod), ...(M.over ? M.over(J) : []), ...s.near, ...d.front];
+};
+/* A figure that is moved from outside (the welcome): figureLive() draws it, figurePoser() returns pose(k), 0 = start, 1 = finish.
+   Every pose has the same shapes in the same order, so only the numbers that changed are written. */
+const figureLive = exId => figureSVGBuild(exId, 240, { live: true });
+function figurePoser(svg, exId) {
+  const M = figureModel(exId, {}), g = svg.querySelector('[data-live]'), id = g.dataset.live, nodes = [...g.children], was = nodes.map(() => ({}));
+  return k => figLayers(M, M.frame(k), id, 2).forEach(([, a], i) => {
+    const n = nodes[i], w = was[i]; if (!n) return;
+    for (const x in a) { const v = typeof a[x] === 'number' ? R1(a[x]) : a[x]; if (w[x] !== v) { w[x] = v; n.setAttribute(x, v); } }
+  });
+}
 function figureSVGBuild(exId, size = 96, opts = {}) {
   const M = figureModel(exId, opts), id = svgIdPrefix + 'fg' + (++figSeq);
-  const anim = opts.anim && M.two && !reducedMotion(), lod = size >= 60 || opts.anim ? 2 : 1;
-  const layers = J => {   // ordered layers for one pose
-    const d = M.dyn(J), s = M.implSplit ? M.implSplit(J) : { far: [], near: M.impl(J) };
-    return [...(M.shadow ? M.shadow(J, id) : []), ...d.back, ...s.far, ...M.body(J, id, false, lod), ...(M.over ? M.over(J) : []), ...s.near, ...d.front];
-  };
+  const live = opts.live && M.two, anim = live || (opts.anim && M.two && !reducedMotion()), lod = size >= 60 || anim || opts.anim ? 2 : 1;
+  const layers = J => figLayers(M, J, id, lod);
   const Jb = M.frame(1), Ja = M.two ? M.frame(0) : null;
   const frames = anim ? ANIM.K.map(k => layers(M.frame(k))) : null;
   const B = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
@@ -692,7 +703,7 @@ function figureSVGBuild(exId, size = 96, opts = {}) {
       let attrs = '', kids = '';
       for (const k in a0) {
         const vals = frames.map(f => f[i] && f[i][1][k]), str = v => typeof v === 'number' ? R1(v) : v;
-        if (vals.some(v => str(v) !== str(a0[k]))) kids += `<animate attributeName="${k}" values="${vals.map(str).join(';')}" keyTimes="${kt}" dur="${ANIM.dur}s" repeatCount="indefinite"/>`;
+        if (!live && vals.some(v => str(v) !== str(a0[k]))) kids += `<animate attributeName="${k}" values="${vals.map(str).join(';')}" keyTimes="${kt}" dur="${ANIM.dur}s" repeatCount="indefinite"/>`;
         attrs += ` ${k}="${str(a0[k])}"`;
       }
       return `<${tag}${attrs}>${kids}</${tag}>`;
@@ -701,6 +712,7 @@ function figureSVGBuild(exId, size = 96, opts = {}) {
     const ghost = Ja ? `<g opacity=".2">${(() => { const d = M.dyn(Ja); return [...d.back, ...M.body(Ja, id, true, lod), ...M.impl(Ja), ...d.front]; })().map(primStr).join('')}</g>` : '';
     fg = ghost + layers(Jb).map(primStr).join('');
   }
+  if (live) fg = `<g data-live="${id}">${fg}</g>`;
   const w = B.x1 - B.x0, h = B.y1 - B.y0, side = Math.max(w, h);   // square-ish box so tiles line up
   const vx = B.x0 - (side - w) / 2, vy = B.y0 - (side - h) / 2;
   return `<svg class="fig ${opts.cls || ''}" viewBox="${R1(vx)} ${R1(vy)} ${R1(side)} ${R1(side)}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">

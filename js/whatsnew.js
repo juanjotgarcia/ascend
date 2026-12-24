@@ -10,6 +10,17 @@
 
 const RELEASES = [
   {
+    v: '1.47.0', date: '2026-12-24',
+    title: 'Your habits, in your order',
+    intro: 'Arrange your habits the way your day goes, and meet a new welcome.',
+    items: [
+      ['new', 'Put your habits in order', 'Tap the two arrows above your habits, or hold a habit, and drag each one into place. Today, Habits and your widgets follow the same order.'],
+      ['improved', 'Today stays still', 'A checked habit keeps its place in the list. If you have more than six, the next ones appear when those are done.'],
+      ['new', 'A new welcome', 'New people now meet Galeo with their hands: they let days pass, do a rep and try on the helmets before the first workout.'],
+      ['improved', 'A new sign-in screen', 'It shows what your account keeps: your training and your habits.'],
+    ],
+  },
+  {
     v: '1.46.0', date: '2026-12-22',
     title: 'Training and habits, nothing else',
     intro: 'Galeo now puts all its attention on your training and your habits.',

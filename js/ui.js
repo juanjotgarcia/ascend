@@ -55,6 +55,9 @@ const ICONS = {
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
   down: '<path d="M12 5v14M5 12l7 7 7-7"/>',
+  order: '<path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4"/>',
+  sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>',
   laurel: '<path d="M7 4c-3 3-3 10 1 14M17 4c3 3 3 10-1 14M5 9c1 .5 2 .5 3 0M4.5 13c1.2.3 2.3.1 3.2-.6M19 9c-1 .5-2 .5-3 0M19.5 13c-1.2.3-2.3.1-3.2-.6"/>',
 };
 /* Solid flame used for streak counters */

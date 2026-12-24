@@ -72,16 +72,22 @@ const SFX = (() => {
     levelUp:   t => { [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => bell(t + i * 0.07, N(n), 0.11, 1.3)); [60, 67, 72, 76].forEach(n => tone(t + 0.5, { f: N(n), type: 'triangle', a: 0.06, d: 2, g: 0.05 })); noise(t + 0.45, { d: 1.3, g: 0.035, f: 6500, type: 'highpass', wet: true }); },
     rest:      t => { [0, 0.32, 0.64].forEach((dt, i) => bell(t + dt, N(i === 2 ? 91 : 88), 0.16, 0.7)); },
     error:     t => { tone(t, { f: 220, type: 'triangle', d: 0.18, g: 0.12, wet: false }); tone(t + 0.1, { f: 175, type: 'triangle', d: 0.24, g: 0.1, wet: false }); },
+    /* The welcome (intro.js): quieter than the rest. tick climbs a five-note scale with x, so progress is heard */
+    move:      t => { noise(t, { d: 0.3, g: 0.018, f: 380, f2: 1500, q: 0.5, wet: true }); tone(t + 0.03, { f: N(64), a: 0.02, d: 0.32, g: 0.03 }); },
+    pick:      t => { tone(t, { f: N(86), a: 0.002, d: 0.09, g: 0.05, wet: false }); tone(t + 0.012, { f: N(93), a: 0.002, d: 0.22, g: 0.028 }); },
+    unpick:    t => tone(t, { f: N(81), f2: N(76), a: 0.002, d: 0.1, g: 0.035, wet: false }),
+    tick:      (t, x = 0) => tone(t, { f: N(72 + [0, 2, 4, 7, 9][Math.floor(x) % 5] + 12 * Math.min(2, Math.floor(x / 5))), a: 0.002, d: 0.07, g: 0.026 }),
+    reveal:    t => { [60, 67, 72, 76].forEach((n, i) => tone(t + i * 0.05, { f: N(n), type: 'triangle', a: 0.05, d: 1.5, g: 0.035 })); bell(t + 0.22, N(88), 0.045, 1.1); },
     swoosh:    t => noise(t, { d: 0.35, g: 0.06, f: 300, f2: 4000, q: 0.5, wet: true }),
   };
 
   return {
-    play(name) {
+    play(name, x) {
       if (!enabled()) return;
       const c = init(); if (!c) return;
       if (c.state === 'suspended') c.resume();
       master.gain.value = volume();
-      try { SOUNDS[name] && SOUNDS[name](c.currentTime + 0.01); } catch (e) { }
+      try { SOUNDS[name] && SOUNDS[name](c.currentTime + 0.01, x); } catch (e) { }
     },
     unlock() { const c = init(); if (c && c.state === 'suspended') c.resume(); },
     names: Object.keys(SOUNDS),
