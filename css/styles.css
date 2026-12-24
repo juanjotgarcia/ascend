@@ -99,12 +99,14 @@ a { color: var(--accent-hi); }
 #view { position: relative; max-width: 1180px; margin: 0 auto; touch-action: pan-y pinch-zoom; }
 /* One pane per tab (js/app.js, "Panes"). A hidden one keeps its layout and costs nothing */
 .pane { padding: calc(14px + var(--safe-t)) 16px calc(var(--nav-h) + 24px + var(--safe-b)); }
-.pane.off { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; content-visibility: hidden; pointer-events: none; }
-.pane.off.near { content-visibility: visible; height: 100dvh; overflow: clip; }
-/* A swipe between tabs (js/motion.js): two panes side by side, moved with transform only */
-.pane.slide { position: absolute; left: 0; right: 0; height: 100dvh; overflow: clip; }
-.pane.slide, .pane.leave { will-change: transform; pointer-events: none; }
-#nav.drag .nav-pill { transition: none; }
+.pane.off { position: absolute; top: 0; left: 0; right: 0; content-visibility: hidden; }   /* no visibility or pointer-events here: they are inherited, and changing them styles every element of the pane again */
+/* The neighbors of the open tab wait outside the screen, already painted; a swipe (js/motion.js) only moves them. Every tab has its own
+   layer all the time: making one when the finger starts would paint the whole page again at the worst moment */
+.pane.off.near { position: fixed; content-visibility: visible; height: 100dvh; overflow: clip; }
+.pane.near.left { transform: translate3d(calc(1px - 100vw), 0, 0); } .pane.near.right { transform: translate3d(calc(100vw - 1px), 0, 0); }   /* one pixel of their empty margin stays on screen: fully outside, the browser wouldn't paint them until the finger moves (0.4 s in a trace) */
+@media (max-width: 999px) { .pane:not([data-pane="other"]) { will-change: transform; } }
+.swiping .nav-pill { transition: none; will-change: transform; }
+.swiping :is(#nav, #fab, #island .lb) { -webkit-backdrop-filter: none; backdrop-filter: none; } .swiping :is(#nav, #fab) { background: linear-gradient(180deg, rgba(255, 255, 255, .1), transparent 50%), rgb(20, 20, 24); }
 .grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
 .pane > .card, .pane > .stats { margin-bottom: 12px; }
 .grid > * { min-width: 0; }   /* a card can never push the column wider than the screen */
@@ -1293,6 +1295,7 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 4px; 
 
 /* Off-screen cards skip layout and painting until they scroll near the viewport */
 #view .grid > .card { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+#view .grid:first-of-type > .card:nth-child(-n+2) { content-visibility: visible; }   /* the ones a swipe brings in: painted beforehand */
 
 /* Smooth graphics (Me → Settings → Graphics, or chosen automatically on slow GPUs): no real-time blur */
 .gfx-lite #nav, .gfx-lite #fab, .gfx-lite .banner, .gfx-lite .lb, .gfx-lite .lb-panel, .gfx-lite .handback-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1406,6 +1409,7 @@ button.nrow.lock { width: 100%; text-align: left; }
 
 @supports (animation-timeline: scroll()) {
   .pane > .page-head h1 { transform-origin: 0 50%; animation: titleAway linear both; animation-timeline: scroll(root); animation-range: 0px 90px; }
+  .pane.off > .page-head h1 { animation: none; }   /* a neighbor always comes in from its top */
   @keyframes titleAway { to { opacity: 0; transform: translate3d(0, -6px, 0) scale(.94); } }
 }
 

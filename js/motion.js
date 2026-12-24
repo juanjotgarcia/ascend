@@ -68,6 +68,11 @@ const Motion = {
     if (Math.abs(this.pull) > 0.5) this.spring(0, 1);
     else if (!this.raf) this.view.classList.remove('elastic-ready');
   },
+  /* Everything at rest, now: a sideways swipe takes the finger (Swipe, below) */
+  still() {
+    this.touching = false; this.anchor = null; cancelAnimationFrame(this.raf); this.raf = 0; this.set(0); this.view.classList.remove('elastic-ready');
+    this.pressUp(true); this.barOn = false; if (this.bar) this.bar.classList.remove('on');
+  },
   set(p) {
     this.pull = p;
     const v = this.view;
@@ -162,12 +167,16 @@ const Motion = {
   },
 };
 
-/* ---------- Swipe between Today and Train (v1.49) ----------
-   The two screens sit side by side and follow the finger; the pill in the menu goes with them. Letting go past 40% of the way, or with
-   a quick flick, changes the tab; otherwise they go back. The neighbor is ready beforehand (warmPanes, app.js), so the first
-   frame of a swipe builds nothing. What already uses a sideways finger keeps it: the helmet, rows that scroll, text fields, charts. */
+/* ---------- Swipe between the tabs (v1.49, all of them since v1.50) ----------
+   Today · Train · Habits · Me stand side by side and follow the finger, and the pill in the menu goes with them. Letting go past 40% of
+   the way, or with a quick flick, changes the tab; otherwise they go back.
+   What keeps it smooth: the neighbors are painted beforehand on layers of their own (warmPanes, app.js), so a swipe only changes
+   `transform` on two layers and the pill. No styles for the rest of the page, no blur under the menu, no clocks and no helmet meanwhile. On letting
+   go a spring takes over at the speed of the finger, and runs on the graphics card even if the processor is busy.
+   What already uses a sideways finger keeps it: the helmet, rows that scroll, text fields. */
 const Swipe = {
-  TABS: ['today', 'train'], on: null, t: null, done: null,   // on: a swipe in progress { to, dir, cur, pane, x }
+  on: null, t: null, done: null,   // on: a swipe in progress { to, dir, cur, pane, x, w, pill, i }
+  w: innerWidth,   // kept here: asking the browser for it lays the page out
 
   init() {
     const o = { passive: true };
@@ -175,18 +184,22 @@ const Swipe = {
     addEventListener('touchmove', e => this.move(e), o);
     addEventListener('touchend', () => this.end(false), o);
     addEventListener('touchcancel', () => this.end(true), o);
+    addEventListener('resize', () => { if (innerWidth === this.w) return; this.w = innerWidth; if (S.onboarded) showPane(onPane()); warmPanes(); }, o);
   },
-  /* The tab beside the open one, or null */
-  next() { const i = this.TABS.indexOf(route); return i < 0 || innerWidth >= 1000 ? null : this.TABS[i + 1] || this.TABS[i - 1]; },
+  /* Which side of the open tab this one is on: -1 left, 1 right, 0 not a neighbor (or no swiping here: a wide screen, Settings…) */
+  side(id) {
+    const at = x => NAV.findIndex(n => n.id === x), i = at(route), j = at(id);
+    return i < 0 || j < 0 || Math.abs(i - j) !== 1 || this.w >= 1000 ? 0 : j - i;
+  },
   taken(el) {
-    if (el.closest('[data-helm], input, select, textarea, .hz-area')) return true;
+    if (el.closest('[data-helm], input, select, textarea')) return true;
     for (let n = el; n && n.id !== 'view'; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
     return false;
   },
   start(e) {
     if (this.done) this.done();   // a touch while the last swipe is still arriving: it arrives now
     this.t = null;
-    if (e.touches.length !== 1 || !S.onboarded || !this.next() || !e.target.closest('#view') || Motion.blocked(e.target)) return;
+    if (e.touches.length !== 1 || !S.onboarded || !NAV.some(n => this.side(n.id)) || !e.target.closest('#view') || Motion.blocked(e.target)) return;
     this.t = { x: e.touches[0].clientX, y: e.touches[0].clientY, el: e.target, seen: [] };
   },
   move(e) {
@@ -196,47 +209,49 @@ const Swipe = {
     if (!this.on) {
       const dx = x - d.x, dy = y - d.y, ax = Math.abs(dx), ay = Math.abs(dy);
       if (ay > 10 && ay >= ax) { this.t = null; return; }   // a scroll
-      if (ax < 12 || ax < ay * 1.3) return;
-      const dir = dx < 0 ? 1 : -1, to = this.TABS[this.TABS.indexOf(route) + dir];
-      if (!to || this.taken(d.el)) { this.t = null; return; }
-      if (!this.begin(to, dir)) { this.t = null; return; }
+      if (ax < 10 || ax < ay * 1.3) return;
+      const dir = dx < 0 ? 1 : -1, to = NAV.find(n => this.side(n.id) === dir);
+      if (!to || this.taken(d.el) || !this.begin(to.id, dir)) { this.t = null; return; }
       d.x = x;
     }
     d.seen.push([e.timeStamp, x]); while (d.seen.length > 2 && e.timeStamp - d.seen[0][0] > 90) d.seen.shift();
-    this.place(Math.max(0, Math.min(innerWidth, (d.x - x) * this.on.dir)));
+    this.place(Math.max(0, Math.min(this.on.w, (d.x - x) * this.on.dir)));
   },
   begin(to, dir) {
     const cur = onPane(); let pane;
-    try { pane = drawPane(to); } catch (err) { return false; }
-    Motion.up(); Motion.pressUp(true); Motion.barOn = false; if (Motion.bar) Motion.bar.classList.remove('on');
-    pane.dataset.seen = 1; pane.classList.remove('off', 'near'); pane.classList.add('slide'); pane.style.top = scrollY + 'px'; cur.classList.add('leave');
-    document.getElementById('nav').classList.add('drag');
-    this.on = { to, dir, cur, pane, x: 0, w: innerWidth };
+    try { pane = ready(to); } catch (err) { return false; }
+    Motion.still(); pane.dataset.seen = 1;
+    document.documentElement.classList.add('swiping');
+    this.on = { to, dir, cur, pane, x: 0, w: this.w, pill: document.querySelector('.nav-pill'), i: NAV.findIndex(n => n.id === route) };
     return true;
   },
-  at(x) { const { dir, w } = this.on; return [`translate3d(${-x * dir}px,0,0)`, `translate3d(${(w - x) * dir}px,0,0)`]; },
-  place(x) {
-    const o = this.on, [a, b] = this.at(x); o.x = x; o.cur.style.transform = a; o.pane.style.transform = b;
-    document.getElementById('nav').style.setProperty('--ni', NAV.findIndex(n => n.id === route) + o.dir * x / o.w);
-  },
+  /* Where the two screens and the pill are when the finger has gone x */
+  at(x) { const { dir, w, i } = this.on; return [`translate3d(${-x * dir}px,0,0)`, `translate3d(${(w - x) * dir}px,0,0)`, `translateX(${(i + dir * x / w) * 100}%)`]; },
+  place(x) { const o = this.on, [a, b, c] = this.at(x); o.x = x; o.cur.style.transform = a; o.pane.style.transform = b; o.pill.style.transform = c; },
   end(cancel) {
     const d = this.t, o = this.on; this.t = null; if (!o || this.done) return;
-    const [a, b] = d ? [d.seen[0], d.seen[d.seen.length - 1]] : [], v = a && b[0] > a[0] ? (a[1] - b[1]) / (b[0] - a[0]) * o.dir : 0;   // px per ms, towards the new screen
-    const yes = !cancel && (v > .35 || (o.x > o.w * .4 && v > -.2)), left = yes ? o.w - o.x : o.x;
-    if (yes) { SFX.play('nav'); haptic(6); }
-    const nav = document.getElementById('nav'); nav.classList.remove('drag'); nav.style.setProperty('--ni', NAV.findIndex(n => n.id === (yes ? o.to : route)));
-    const ms = Motion.on() ? Math.max(140, Math.min(320, left / Math.max(Math.abs(v), 1.1))) : 0, to = this.at(yes ? o.w : 0), opt = { duration: ms, easing: 'cubic-bezier(.22, .9, .3, 1)', fill: 'forwards' };
-    const moves = [o.cur.animate([{ transform: o.cur.style.transform }, { transform: to[0] }], opt), o.pane.animate([{ transform: o.pane.style.transform }, { transform: to[1] }], opt)];
-    const timer = setTimeout(() => this.done && this.done(), ms + 60);
-    this.done = () => { clearTimeout(timer); moves.forEach(m => m.cancel()); this.finish(yes); };
+    const [a, b] = d && d.seen.length ? [d.seen[0], d.seen[d.seen.length - 1]] : [], v = a && b[0] > a[0] ? (a[1] - b[1]) / (b[0] - a[0]) * o.dir : 0;   // px per ms, towards the new screen
+    const yes = !cancel && (v > .3 || (o.x > o.w * .4 && v > -.2));
+    if (yes) setTimeout(() => { SFX.play('nav'); haptic(6); }, 40);   // once the movement is under way: the first sound of a session takes a moment to prepare
+    const path = this.spring(o.x, yes ? o.w : 0, v).map(x => this.at(x)), ms = Motion.on() ? (path.length - 1) * 16 : 0;
+    o.pill.style.transform = this.at(yes ? o.w : 0)[2];   // where it ends, under the animation: then it has nothing left to slide
+    const moves = [o.cur, o.pane, o.pill].map((el, n) => el.animate(path.map(p => ({ transform: p[n] })), { duration: ms, fill: 'forwards' }));
+    const timer = setTimeout(() => this.done && this.done(), ms + 80);
+    this.done = () => { clearTimeout(timer); this.finish(yes); moves.forEach(m => m.cancel()); };
     moves[1].onfinish = () => this.done && this.done();
   },
-  /* Both panes back to normal, in the same frame as the change of tab: nothing jumps */
+  /* From x to its place without a bounce, leaving at the speed of the finger (v): one position every 16 ms. The browser fills in between, also at 120 Hz */
+  spring(x, to, v) {
+    const k = .02, r = to - x, s = Math.sign(r) || 1, R = Math.abs(r), out = [x], v0 = Math.max(-1, Math.min(v * s, k * R));   // faster than k·R would go past the end
+    for (let t = 16; t < 520; t += 16) { const left = (R + (k * R - v0) * t) * Math.exp(-k * t); if (left < .6) break; out.push(to - s * left); }
+    out.push(to); return out;
+  },
+  /* Everything back to normal in the same frame as the change of tab: nothing jumps */
   finish(yes) {
     const o = this.on; this.done = this.t = null; if (!o) return;
-    o.cur.classList.remove('leave'); o.pane.classList.remove('slide'); o.cur.style.transform = o.pane.style.transform = o.pane.style.top = '';
-    document.getElementById('nav').classList.remove('drag'); this.on = null;
-    if (yes) go(o.to, false, true);
-    else { o.pane.classList.add('off'); renderNav(); document.getElementById('nav').style.setProperty('--ni', NAV.findIndex(n => n.id === route)); Motion.routeChanged(Motion.barTitle ? Motion.barTitle.textContent : ''); warmPanes(); }
+    this.on = null; document.documentElement.classList.remove('swiping');
+    document.getElementById('nav').style.setProperty('--ni', yes ? o.i + o.dir : o.i);
+    o.cur.style.transform = o.pane.style.transform = o.pill.style.transform = '';
+    if (yes) go(o.to, false, true); else { Motion.routeChanged(Motion.barTitle ? Motion.barTitle.textContent : ''); warmPanes(); }
   },
 };

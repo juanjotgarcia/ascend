@@ -238,6 +238,7 @@ function clockText(ms) {
 function nextMilestone(days) { return QUIT_MILESTONES.find(m => m > days) || null; }
 function quitTick() {
   document.querySelectorAll('[data-quit-clock]').forEach(el => {
+    if (el.closest('.pane.off')) return;
     const h = S.habits.find(x => x.id === el.dataset.quitClock); if (h) setText(el, clockText(Date.now() - quitRunStart(h)));
   });
 }

@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.49.0';
+const VERSION = '1.50.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -58,18 +58,22 @@ let navDepth = 0, pendingGo = null;
 function go(target, fromHistory = false, slid = false) {
   const [r, sec] = parseRoute(target);
   if (!fromHistory && navDepth > 0 && r !== 'settings') { pendingGo = target; const n = navDepth; navDepth = 0; history.go(-n); return; }
-  if (r === 'habits' && route !== 'habits') habitDay = today();
-  if (r === 'me' && route !== 'me') missionTab = readyMissionTab() || missionTab;   // the badge's reward is the first thing on Me (M2)
+  if (r !== route) opening(r);
   const same = route === r && settingsSec === sec;
   const deeper = !fromHistory && r === 'settings' && (route !== 'settings' || (!settingsSec && sec));
   if (Swipe.on) Swipe.finish(false);   // something else opened a screen in the middle of a swipe
   route = r; settingsSec = sec; clearFx();
   const h = '#' + r + (sec ? '/' + sec : '');
   if (location.hash !== h) { if (deeper) { history.pushState(null, '', h); navDepth++; } else history.replaceState(null, '', h); }
-  render(true); document.querySelector('.nav-btn.on')?.classList.add('just');
+  render(true, slid); document.querySelector('.nav-btn.on')?.classList.add('just');
   // The new screen fades in on the GPU. (A View Transition did this before: it stops the whole page while it takes two
   // pictures of it, which froze slower phones on every change.) After a swipe it is already in place.
   if (!same && !slid && !document.hidden && Gfx.motion()) onPane().animate([{ opacity: .25, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+}
+/* What a tab starts with when it is opened from another one */
+function opening(r) {
+  if (r === 'habits') habitDay = today();
+  if (r === 'me') missionTab = readyMissionTab() || missionTab;   // the badge's reward is the first thing on Me (M2)
 }
 function refresh(flush = true) { syncDailyXP(); checkAchievements(); save(); render(); if (flush) flushLevelUp(); }
 
@@ -77,7 +81,9 @@ function refresh(flush = true) { syncDailyXP(); checkAchievements(); save(); ren
    Each tab has its own pane inside #view and keeps it. Changing tab used to throw the screen away and build the next one from
    zero (read the HTML, style it, lay it out, paint it): that was the freeze. Now the pane is only hidden, the browser keeps its
    layout, and coming back patches what changed since (morphHTML), usually nothing. Everything else (Settings, Path, Insights)
-   shares one more pane, built when it opens. `off` = hidden · `near` = hidden but laid out, the one a swipe can bring in. */
+   shares one more pane, built when it opens.
+   `off` = not the open one · `near left` / `near right` = the neighbors, already painted and waiting just outside the screen, so a swipe
+   only has to move them (Swipe, motion.js). `stamp` says from which saved state a pane was drawn. */
 const VIEWS = { today: () => viewToday(), train: () => viewTrain(), habits: () => viewHabits(), me: () => viewMe(), path: () => viewPath(), settings: () => viewSettings(), insights: () => viewInsights() };
 const paneId = key => NAV.some(n => n.id === key) ? key : 'other';
 function paneFor(key, make = true) {
@@ -90,28 +96,44 @@ const onPane = () => document.querySelector('#view > .pane:not(.off)') || docume
 function paintPane(p, key, html) {
   if (p.dataset.route !== key) { p.innerHTML = html; p.__html = html; p.dataset.route = key; delete p.dataset.seen; } else morphHTML(p, html);
 }
+const stamp = () => `${S.updatedAt}|${today()}|${Plan.current()}|${!!S.active}`;
 function showPane(p) {
   if (Swipe.on) return;   // two are on screen: Swipe puts them in order when it ends
-  for (const x of p.parentNode.children) if (x !== p) x.classList.add('off');
-  p.classList.remove('off', 'near');
+  for (const x of p.parentNode.children) if (x !== p) {
+    if (!x.classList.contains('off')) { x.classList.add('off'); park(x, true); }   // the one that was open: it is painted, so it can wait at the side as it is
+    else if (x.classList.contains('near')) park(x);
+  }
+  p.classList.remove('off', 'near', 'left', 'right');
 }
-/* When nothing is happening: builds the tabs nobody has opened yet, one at a time, and leaves the swipe's neighbor ready */
+/* Leaves a hidden pane at its side of the open one, or puts it away when it isn't a neighbor */
+function park(x, was = false) {
+  const side = Swipe.side(x.dataset.pane), near = !!side && (was || x.classList.contains('near'));
+  x.classList.toggle('near', near); x.classList.toggle('left', near && side < 0); x.classList.toggle('right', near && side > 0);
+}
+/* When nothing is happening, one step at a time: gets the neighbors ready (or up to date), then builds the tabs nobody has opened yet */
 let warmT = 0;
-function warmPanes(wait = 700) {
+function warmPanes(wait = 600) {
   clearTimeout(warmT);
   warmT = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => {
-    if (document.hidden || !S.onboarded || Swipe.on || Swipe.t) return;
-    const near = Swipe.next(); if (near && paneFor(near, false)?.classList.contains('near')) try { drawPane(near); } catch (e) { }   // what changed on this screen may show on that one
-    const next = near && !paneFor(near, false)?.classList.contains('near') ? near : NAV.map(n => n.id).find(id => !paneFor(id, false));
+    if (document.hidden || !S.onboarded) return;
+    if (Swipe.on || Swipe.t) return warmPanes();   // a finger is down: later
+    const tabs = NAV.map(n => n.id), beside = tabs.filter(id => Swipe.side(id));
+    const next = beside.find(id => { const p = paneFor(id, false); return !p || !p.classList.contains('near') || p.stamp !== stamp(); }) || tabs.find(id => !paneFor(id, false));
     if (!next) return;
-    try {   // styled and laid out now too (that is what near + offsetHeight ask for): the browser remembers it while the pane is hidden
-      const p = drawPane(next); p.classList.add('near'); void p.offsetHeight; if (next !== near) p.classList.remove('near');
-    } catch (e) { return; }   // it will say so when it is opened
-    if (next === near) { document.querySelectorAll('#view > .near').forEach(x => x.classList.remove('near')); paneFor(near).classList.add('near'); }
+    try { ready(next); } catch (e) { return; }   // it will say so when it is opened
     warmPanes(120);
   }, { timeout: 1500 }), wait);
 }
-function drawPane(key) { const p = paneFor(key); paintPane(p, key, stableIds(VIEWS[key], key)); return p; }
+/* A tab that isn't open, drawn from the state of this moment. A neighbor stays painted at its side; another one is laid out once
+   (near + offsetHeight), which the browser remembers while it is hidden */
+function ready(id) {
+  const p = paneFor(id);
+  if (p.stamp !== stamp()) { opening(id); drawPane(id); }
+  if (p.classList.contains('near')) return p;
+  p.classList.add('near'); if (!Swipe.side(id)) void p.offsetHeight;
+  park(p); return p;
+}
+function drawPane(key) { const p = paneFor(key); paintPane(p, key, stableIds(VIEWS[key], key)); p.stamp = stamp(); return p; }
 /* The screen's SVG gradient ids restart from zero on every render, so an unchanged figure keeps
    the same markup and the in-place update skips it. Each pane has its own prefix and sheets have none, so no clashes. */
 function stableIds(fn, key = '') {
@@ -126,15 +148,18 @@ function crashHTML(e) {
     <button class="btn primary wide mt" data-act="crashRetry">Try again</button>
     <button class="btn ghost wide mt-s" data-act="copyErrors">Copy error details</button></div>`;
 }
-function render(scrollTop = false) {
+/* slid: a swipe brought this screen in, so it is drawn already. Building it again at that moment would be felt; it is checked a little later */
+function render(scrollTop = false, slid = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
   if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; Intro.show(); renderNav(); Helm.sync(); return; }   // js/intro.js
   app.classList.remove('onboarding'); Intro.hide(); clockSeen(); helmThemeSync();
   let html, key = route;
-  try { html = stableIds(VIEWS[route], route); }
-  catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
+  if (!slid) {
+    try { html = stableIds(VIEWS[route], route); }
+    catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
+  } else setTimeout(() => { if (!Swipe.on && !Swipe.t) render(); }, 900);
   const p = paneFor(key), shown = !p.classList.contains('off');
-  paintPane(p, key, html);
+  if (!slid) { paintPane(p, key, html); p.stamp = stamp(); }
   const first = scrollTop && (!p.dataset.seen || (!shown && p.dataset.pane === 'other'));   // rings fill and numbers count the first time a screen opens
   p.dataset.seen = 1; showPane(p);
   Helm.sync();   // the moving helmet, on the screens that have a place for it (ranks.js, helm.js)
@@ -147,7 +172,7 @@ function render(scrollTop = false) {
   for (const [sel, cls] of fxQueue) document.querySelectorAll(sel).forEach(n => { if (n.closest('.pane.off')) return; n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); });
   fxQueue = [];
   countUps(first);
-  warmPanes();
+  warmPanes(slid ? 150 : 600);   // after a swipe the next one may come right away
   Motion.routeChanged(tr(!S.onboarded ? '' : route === 'path' ? 'Path to King' : route === 'insights' ? 'Insights' : route === 'settings' ? ((SETTINGS_SECS.find(x => x.id === settingsSec) || {}).title || 'Settings') : (NAV.find(n => n.id === route) || {}).label || ''));
   tick();
 }
@@ -812,6 +837,7 @@ function startRest(sec) {
   islandSig = ''; tick();
 }
 function tick() {
+  if (Swipe.on) return;   // for the moment a swipe takes, nothing else asks for the processor
   Plan.watch();
   quitTick();
   Helm.tick();

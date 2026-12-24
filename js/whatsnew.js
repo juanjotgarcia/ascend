@@ -10,6 +10,15 @@
 
 const RELEASES = [
   {
+    v: '1.50.0', date: '2026-12-24',
+    title: 'Every tab, one swipe',
+    intro: 'Today, Train, Habits and Me now stand side by side.',
+    items: [
+      ['new', 'Swipe through the whole app', 'Slide your finger sideways to go from Today to Train, Habits and Me, and back.'],
+      ['improved', 'A smoother slide', 'The next screen is painted before you touch it, and when you let go it keeps the speed of your finger.'],
+    ],
+  },
+  {
     v: '1.49.0', date: '2026-12-24',
     title: 'Lighter and closer',
     intro: 'Changing screens no longer builds them again, and Train is one swipe away.',
