@@ -137,6 +137,7 @@ function hzDayText(h, k) {
 }
 const hzFoot = (h, k, steps) => `<div class="hz-foot"><p>${k ? `<b>${esc(fmtDate(k))}</b> <span>${hzDayText(h, k)}</span>` : '<span>Tap a day</span>'}</p>
   ${steps ? `<span class="hz-key"><span>Less</span>${[0, 1, 2, 3, 4].map(l => `<i class="hz-l${l}"></i>`).join('')}<span>More</span></span>` : ''}</div>`;
+const hzTop = (title, right, id) => `<div class="hz-top"><h3>${title}</h3>${right}${id ? foldBtn(id) : ''}</div>`;   // id: only the cards of a screen can be closed, not the ones inside a habit
 const hzSeg = (act, opts, on) => `<div class="seg sm hz-seg">${opts.map(([v, l]) => `<button class="${on === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('')}</div>`;
 const hzNav = (act, label, prev, next, id = '') => `<div class="hz-nav"><button class="icon-btn" data-act="${act}" data-id="${id}" data-d="-1" ${prev ? '' : 'disabled'} aria-label="Earlier">${icon('left', 'sm')}</button><b>${label}</b>
   <button class="icon-btn" data-act="${act}" data-id="${id}" data-d="1" ${next ? '' : 'disabled'} aria-label="Later">${icon('right', 'sm')}</button></div>`;
@@ -178,7 +179,7 @@ function hzTrendCard(h) {
   const goal = mode === 'd' ? habitTarget(h) : 0, max = all ? 100 : Math.max(goal * 1.15, ...pts.map(x => x.v), mode === 'w' && !count && !quit ? 7 : 1) || 1;
   const when = !p ? '' : sel === pts.length - 1 ? { d: 'Today so far', w: 'This week so far', m: 'This month so far' }[mode] : mode === 'd' ? fmtDate(p.a) : mode === 'w' ? `${fmtDate(p.a, { month: 'short', day: 'numeric' })} – ${fmtDate(p.b, { month: 'short', day: 'numeric' })}` : fmtDate(p.a, { month: 'long', year: 'numeric' });
   const val = !p ? '' : all ? `${goalPct(p.v / 100)}<small class="pc">%</small>` : quit ? `${p.v}<small> urges resisted</small>` : count ? `${fmtV(p.v)}<small> ${esc(h.unit)}</small>` : `${p.done}<small> of ${p.due} ${p.due === 1 ? 'day' : 'days'}</small>`;
-  return `<section class="hz-card"><div class="hz-top"><h3>${quit ? 'Urges resisted' : 'Trend'}</h3>${hzSeg(all ? 'hzAllTrend' : 'hzTrend', opts, mode)}</div>
+  return `<section class="hz-card">${hzTop(quit ? 'Urges resisted' : 'Trend', hzSeg(all ? 'hzAllTrend' : 'hzTrend', opts, mode), all && 'trend')}
     ${pts.length < 2 ? `<p class="hz-empty">${mode === 'm' ? 'This line starts with your second month.' : mode === 'w' ? 'This line starts with your second week.' : 'This line starts tomorrow.'}</p>`
       : `<p class="hz-read"><b>${val}</b><span>${esc(when)}</span></p><div class="hz-plot">${hzArea(pts, { max, goal, sel, act: all ? 'hzAllPt' : 'hzPt', id: h ? h.id : '' })}</div>
     <div class="hz-ends"><span>${esc(fmtDate(pts[0].a, mode === 'm' ? { month: 'short' } : { month: 'short', day: 'numeric' }))}</span>${goal ? `<span class="hz-goal-k">Goal ${fmtV(goal)}</span>` : ''}<span>${mode === 'd' ? 'Today' : mode === 'w' ? 'This week' : 'This month'}</span></div>`}</section>`;
@@ -192,7 +193,7 @@ function hzRhythmCard(h) {
   const best = enough ? known.reduce((a, b) => b[0] > a[0] ? b : a) : null, low = enough ? known.reduce((a, b) => b[0] < a[0] ? b : a) : null;
   const say = !enough ? 'Two weeks of check-ins and your rhythm shows up here.' : quit ? `${hzDayName(best[1])} is when urges come most. Have a plan ready.`
     : best[0] - low[0] < .12 ? 'Every day is about the same. That is what a habit looks like.' : `${hzDayName(best[1])} is your best day. ${hzDayName(low[1])} is the hardest.`;
-  return `<section class="hz-card"><div class="hz-top"><h3>Your week</h3><span class="tiny muted">12 weeks</span></div>
+  return `<section class="hz-card">${hzTop('Your week', '<span class="tiny muted">12 weeks</span>', !h && 'rhythm')}
     <p class="hz-say">${say}</p>
     <div class="hz-week${enough ? '' : ' off'}">${D.rate.map((v, i) => `<div class="${best && best[1] === i ? 'best' : ''}"><span class="hz-pct">${v === null || !enough ? '' : quit ? D.count[i] || '' : goalPct(v) + '%'}</span><span class="hz-bar"><i style="transform:translateY(${v === null || !enough ? 100 : Math.round((1 - Math.max(v, .04)) * 100)}%)"></i></span><b>${DOW1[(i + 1) % 7]}</b></div>`).join('')}</div></section>`;
 }
@@ -219,9 +220,10 @@ function hzHabitStats(h, st) {
 }
 
 /* ---------- All habits together (Habits screen) ---------- */
-function hzAllMap() {
+const hzAllMap = () => foldable('days', 'Your days', '', hzAllOpen, 'span2');
+function hzAllOpen() {
   const w = hzWindow(S.created, HZ.allOff);
-  return `<section class="card span2 hz-all lv hz-lv"><div class="hz-top"><h3>Your days</h3><span class="tiny muted">All habits</span></div>
+  return `<section class="card span2 hz-all lv hz-lv">${hzTop('Your days', '<span class="tiny muted">All habits</span>', 'days')}
     ${w.more || HZ.allOff ? hzNav('hzAllOff', hzSpan(w), w.more, HZ.allOff > 0) : ''}
     <div class="hz-plot">${hzYear('', S.created, HZ.allOff, HZ.allDay)}</div>${hzFoot(null, HZ.allDay, true)}</section>`;
 }
@@ -230,14 +232,15 @@ function hzMini(h) {
   const start = addDays(weekKey(), -28), L = hzLevels(h.id, start, 35), R = h.type === 'quit' ? null : hzRate(h.id, 0), st = habitStreak(h);
   return `<button class="hz-mini lv hz-lv" data-act="openHabit" data-id="${h.id}" style="--tc:${habitColor(h)}">
     <span class="hz-mini-t">${icon(h.icon || 'check', 'xs')}<b>${esc(h.name)}</b></span>
-    <svg viewBox="-1.5 -1.5 114 81" aria-hidden="true">${hzPaths(L, i => [i % 7 * 16.2, Math.floor(i / 7) * 16.2], 13.5)}${(i => `<rect class="hz-now" x="${i % 7 * 16.2 - 1}" y="${Math.floor(i / 7) * 16.2 - 1}" width="15.5" height="15.5" rx="4.5"/>`)(daysBetween(start, today()))}</svg>
+    <svg viewBox="-1.5 -1.5 114 81" aria-hidden="true">${L.map((l, i) => l > -2 ? `<rect class="hz-l${l < 0 ? 'x' : l}" x="${+(i % 7 * 16.2).toFixed(1)}" y="${+(Math.floor(i / 7) * 16.2).toFixed(1)}" width="13.5" height="13.5" rx="3.5"/>` : '').join('')}${(i => `<rect class="hz-now" x="${i % 7 * 16.2 - 1}" y="${Math.floor(i / 7) * 16.2 - 1}" width="15.5" height="15.5" rx="4.5"/>`)(daysBetween(start, today()))}</svg>
     <span class="hz-mini-b"><b>${R ? goalPct(R.r) + '%' : `${st}<small> ${st === 1 ? 'day free' : 'days free'}</small>`}</b>${R && st ? `<span>${flame()}${st}</span>` : ''}</span></button>`;
 }
 function hzHabitsCards() {
   const list = activeHabits();
   if (!can('habitStats') || !list.length) return '';
-  return `<section class="span2 hz-minis-sec"><div class="hz-top"><h3>Habit by habit</h3><span class="tiny muted">Last 5 weeks</span></div><div class="hz-minis">${list.map(hzMini).join('')}</div></section>
-    ${buildDue().length ? hzTrendCard(null).replace('hz-card', 'card glass hz-all') + hzRhythmCard(null).replace('hz-card', 'card glass hz-all') : ''}`;
+  const card = draw => () => draw(null).replace('hz-card', 'card glass hz-all');
+  return `${foldable('minis', 'Habit by habit', '', () => `<section class="span2 hz-minis-sec">${hzTop('Habit by habit', '<span class="tiny muted">Last 5 weeks</span>', 'minis')}<div class="hz-minis">${list.map(hzMini).join('')}</div></section>`, 'span2')}
+    ${buildDue().length ? foldable('trend', 'Trend', '', card(hzTrendCard)) + foldable('rhythm', 'Your week', '', card(hzRhythmCard)) : ''}`;
 }
 
 /* ---------- Taps ---------- */

@@ -554,7 +554,7 @@ const HABIT_ACT = {
     const h = S.habits.find(x => x.id === d.id), k = habitDay, was = habitDone(h, k);
     if (d.undo && !was) return;
     toggleHabit(d.id, !was ? true : undefined, k);
-    if (!was) { const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 24); SFX.play('check'); } else SFX.play('toggleOff');
+    SFX.play(was ? 'toggleOff' : 'check');
     haptic(20); refresh(); rerenderHabitSheet(d.id);
   },
   habitInc: (d, el) => {
@@ -563,7 +563,7 @@ const HABIT_ACT = {
     setHabitValue(h, habitValue(h, k) + delta, k);
     const now = habitDone(h, k);
     SFX.play(now && !was ? 'check' : delta > 0 ? 'tap' : 'toggleOff');
-    if (now && !was) { const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 20); fx(`[data-hid="${h.id}"]`, 'pop'); }
+    if (now && !was) fx(`[data-hid="${h.id}"]`, 'pop');
     haptic(now && !was ? 20 : 8); refresh(); if (d.sheet) rerenderHabitSheet(h.id);
   },
   habitAdd: d => {
@@ -573,7 +573,7 @@ const HABIT_ACT = {
   urge: (d, el) => {
     const h = S.habits.find(x => x.id === d.id), k = today(), n = (h.urges[k] || 0) + 1;
     h.urges[k] = n; if (n <= 5) addXP(`urge:${k}:${h.id}:${n}`, 5, 'Urge resisted');
-    SFX.play('toggleOn'); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 12); haptic(15);
+    SFX.play('toggleOn'); haptic(15);
     if (n === 1) toast(`${icon('shield', 'xs')} Strong. Every “no” makes the next one easier.`);
     refresh(); if (d.sheet) rerenderHabitSheet(h.id);
   },

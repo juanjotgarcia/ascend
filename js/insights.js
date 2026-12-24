@@ -516,9 +516,12 @@ function insReadyCard() {
 }
 function insWeekCard() {
   if (!can('analytics')) return '';
+  return foldable('insweek', 'This week', 'chart', insWeekOpen, 'ia-week');
+}
+function insWeekOpen() {
   const r = insRange('week'), M = insCompute(r.start, r.end), C = insPrevFor(r), d = M.score != null && C.M.score != null && M.days > 1 ? M.score - C.M.score : null;
   const bs = insBuckets(r, M), T = M.train, now = today();
-  return card(`${cardHead('This week', `<button class="link" data-act="openInsights" data-k="week">Insights ${icon('right', 'xs')}</button>`, 'chart')}
+  return card(`${cardHead('This week', `<button class="link" data-act="openInsights" data-k="week">Insights ${icon('right', 'xs')}</button>${foldBtn('insweek')}`, 'chart')}
     <div class="row center gap">
       ${ring({ pct: (M.score || 0) / 100, size: 70, sw: 6.5, color: 'var(--tc)', inner: `<b>${M.score ?? '–'}</b>` })}
       <div class="grow ia-wk-stats">

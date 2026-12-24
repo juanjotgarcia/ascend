@@ -96,9 +96,17 @@ a { color: var(--accent-hi); }
 
 /* ---------- Layout ---------- */
 #app { min-height: 100dvh; }
-#view { max-width: 1180px; margin: 0 auto; padding: calc(14px + var(--safe-t)) 16px calc(var(--nav-h) + 24px + var(--safe-b)); }
+#view { position: relative; max-width: 1180px; margin: 0 auto; touch-action: pan-y pinch-zoom; }
+/* One pane per tab (js/app.js, "Panes"). A hidden one keeps its layout and costs nothing */
+.pane { padding: calc(14px + var(--safe-t)) 16px calc(var(--nav-h) + 24px + var(--safe-b)); }
+.pane.off { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; content-visibility: hidden; pointer-events: none; }
+.pane.off.near { content-visibility: visible; height: 100dvh; overflow: clip; }
+/* A swipe between tabs (js/motion.js): two panes side by side, moved with transform only */
+.pane.slide { position: absolute; left: 0; right: 0; height: 100dvh; overflow: clip; }
+.pane.slide, .pane.leave { will-change: transform; pointer-events: none; }
+#nav.drag .nav-pill { transition: none; }
 .grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
-#view > .card, #view > .stats { margin-bottom: 12px; }
+.pane > .card, .pane > .stats { margin-bottom: 12px; }
 .grid > * { min-width: 0; }   /* a card can never push the column wider than the screen */
 @media (min-width: 760px) { .grid { grid-template-columns: 1fr 1fr; gap: 12px; } .span2 { grid-column: span 2; } }
 @media (min-width: 1280px) { .grid { grid-template-columns: 1fr 1fr 1fr; } .span2 { grid-column: span 2; } }
@@ -128,9 +136,8 @@ a { color: var(--accent-hi); }
   .nav-btn .ic { width: 22px; height: 22px; }
   .nav-l { font-size: var(--fs-3); font-weight: 600; }
   .nav-btn:hover { background: var(--fill); color: var(--text-2); }
-  #view { padding: 30px 32px 60px 268px; max-width: 1420px; }
+  #view { max-width: 1420px; } .pane { padding: 30px 32px 60px 268px; }
   #fab { display: none; }   /* Coach is in the side menu */
-  .onboarding #view { padding-left: 32px; }
 }
 
 /* ---------- Typography ---------- */
@@ -274,7 +281,7 @@ button.lvl:active { transform: scale(.98); }
 .lvl-bar i { position: absolute; inset: 0; border-radius: 999px; background: var(--lvl); transition: transform .9s cubic-bezier(.2, .9, .2, 1); }
 .lvl-bar::after { content: ""; position: absolute; inset: 0; width: 40%; background: rgba(255, 255, 255, .65); border-radius: 999px; transform: translateX(-110%); }
 .lvl.gain .lvl-bar::after { animation: lvlGlint .9s cubic-bezier(.4, 0, .2, 1) .15s; }
-#view.enter .lvl-bar i { animation: lvlIn 1s cubic-bezier(.2, .9, .2, 1) .1s backwards; }
+.pane.enter .lvl-bar i { animation: lvlIn 1s cubic-bezier(.2, .9, .2, 1) .1s backwards; }
 @keyframes lvlGlint { to { transform: translateX(260%); } }
 @keyframes lvlIn { from { transform: translateX(-100%); } }
 .lvl-sub { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; font-size: var(--fs-2); color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -563,6 +570,15 @@ button.lv-g:active > span { transform: scale(.93); }
 .lv.hz-lv { --hz-bg: transparent; border: 0; border-radius: 32px; } .hz-lv .hz-plot::after { display: none; } .hz-lv .hz-l0 { fill: rgba(255, 255, 255, .13); } .hz-lv .hz-lx { fill: rgba(255, 255, 255, .05); } .hz-lv :is(.hz-l1, .hz-l2, .hz-l3, .hz-l4) { fill: color-mix(in srgb, var(--tc) 88%, #fff); } .hz-lv .hz-l1 { opacity: .4; } .hz-lv .hz-l2 { opacity: .58; } .hz-lv .hz-l3 { opacity: .78; }
 .hz-lv :is(.hz-foot, .hz-days, .hz-key, .tiny.muted) { color: rgba(255, 255, 255, .65); } .hz-lv .hz-mo text { fill: rgba(255, 255, 255, .6); }
 .lv.hz-mini { padding: 16px; border-radius: 28px; border: 0; }
+/* On the phone these small maps had black and colored specks along their edges and under the words: pixels the graphics card
+   (Mali) leaves dirty when one tile mixes round clips, radial gradients, see-through layers and long paths. So here: nothing is clipped,
+   the gradient is straight, every color is solid and each square is a plain box. The look is the same. Keep it that way. */
+.lv.hz-mini, .lv.hz-lv { overflow: visible; background: linear-gradient(150deg, color-mix(in srgb, var(--tc) 46%, #131318), color-mix(in srgb, var(--tc) 21%, #0c0c10) 58%, color-mix(in srgb, var(--tc) 13%, #070709)); }
+.hz-lv .hz-l1 { opacity: 1; fill: color-mix(in srgb, var(--tc) 48%, #17171b); } .hz-lv .hz-l2 { opacity: 1; fill: color-mix(in srgb, var(--tc) 64%, #17171b); } .hz-lv .hz-l3 { opacity: 1; fill: color-mix(in srgb, var(--tc) 80%, #17171b); }
+.hz-lv .hz-nav .icon-btn:disabled { opacity: 1; background: none; color: rgba(255, 255, 255, .22); box-shadow: none; border-color: transparent; }
+/* Cards that close (foldable, js/app.js) */
+.fold-btn { flex: none; margin: -8px -8px -8px 0; background: none; border-color: transparent; box-shadow: none; } .fold-btn .ic { transition: transform .25s cubic-bezier(.2, .9, .2, 1); } .fold-btn[aria-expanded="true"] .ic { transform: scaleY(-1); }
+.folded { cursor: pointer; } .folded .card-head { margin-bottom: 0; } .card-head > .fold-btn, .hz-top > .fold-btn { margin-left: 0; } .hz-top > h3, .card-head > h3 { margin-right: auto; }
 /* The name, drawn (galeoMark) */
 .galeo-mark { display: block; width: 100%; height: auto; overflow: visible; } .galeo-mark path { fill: none; stroke: currentColor; stroke-width: 18; stroke-dasharray: 100 100; }
 .galeo-mark.draw path, [data-at="hello"] .galeo-mark path { animation: gm-draw 1.1s cubic-bezier(.6, 0, .2, 1) both; animation-delay: calc(.25s + var(--i) * .12s); } @keyframes gm-draw { from { stroke-dashoffset: 100; } }
@@ -681,7 +697,7 @@ button.lv-g:active > span { transform: scale(.93); }
 .ob-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .1); } .ob-seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 8px; border-radius: 999px; font-size: var(--fs-2); font-weight: 600; line-height: 1.15; color: rgba(255, 255, 255, .78) !important; transition: background-color .25s, color .25s; } .ob-seg button.on { background: rgba(255, 255, 255, .94); color: #0b0b0d !important; }
 .ob-num { display: flex; align-items: center; gap: 8px; font-size: var(--fs-4); font-weight: 600; min-height: 64px; } .ob-num .ob-fig { flex: none; line-height: 0; } .ob-num button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .1); box-shadow: inset 1px 1px 1px rgba(255, 255, 255, .14); transition: transform .2s; } .ob-num button:active { transform: scale(.88); } .ob-num .grow { min-width: 0; }
 .ob-num input { width: 48px; border: 0; padding: 0; background: none; outline: none; text-align: center; font-family: var(--num); font-size: var(--fs-6); font-weight: 800; }
-.ob-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ob-three label { display: grid; justify-items: center; gap: 4px; padding: 12px 4px; border-radius: 20px; background: rgba(255, 255, 255, .07); font-size: var(--fs-2); color: var(--text-2); } .ob-three label:focus-within { background: rgba(255, 255, 255, .15); } .ob-three em { font-style: normal; color: var(--text-3); }
+.ob-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ob-three label { display: grid; justify-items: center; gap: 4px; padding: 12px 4px; border-radius: 20px; background: rgba(255, 255, 255, .07); font-size: var(--fs-2); color: var(--text-2); } .ob-three label:focus-within { background: rgba(255, 255, 255, .15); } .ob-three em { font-style: normal; color: var(--text-3); transition: color .2s; } .ob-three .bad em { color: var(--danger); } .ob-three .bad input { color: var(--danger); }
 .ob-three input { width: 100%; min-width: 0; border: 0; padding: 0; background: none; outline: none; text-align: center; font-family: var(--num); font-size: 34px; line-height: 1.1; font-weight: 800; color: var(--text); } .ob-three input::placeholder { color: rgba(235, 235, 245, .22); }
 .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; } .ob-chips button { min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, .1); font-size: var(--fs-2); font-weight: 600; transition: background-color .25s; } #intro .ob-chips button.on { background: rgba(255, 255, 255, .94); color: #0b0b0d; }
 /* The armor */
@@ -790,11 +806,11 @@ button.lv-g:active > span { transform: scale(.93); }
 }
 
 /* ---------- Motion: rings fill, bars grow, pops, floats ---------- */
-#view.enter .ring-fg { animation: ringIn 1.2s cubic-bezier(.2, .8, .2, 1) .1s both; }
+.pane.enter .ring-fg { animation: ringIn 1.2s cubic-bezier(.2, .8, .2, 1) .1s both; }
 @keyframes ringIn { from { stroke-dashoffset: var(--c0); } }
-#view.enter .bar i { animation: barIn 1.1s cubic-bezier(.2, .8, .2, 1) .15s both; }
+.pane.enter .bar i { animation: barIn 1.1s cubic-bezier(.2, .8, .2, 1) .15s both; }
 @keyframes barIn { from { transform: scaleX(0); } }
-#view.enter .bars-b { animation: grow .9s cubic-bezier(.2, .8, .2, 1) .1s both; }
+.pane.enter .bars-b { animation: grow .9s cubic-bezier(.2, .8, .2, 1) .1s both; }
 @keyframes grow { from { transform: scaleY(0); } }
 .hrow.pop { overflow: hidden; }
 .hrow.pop .hring, .set-row.pop .set-done { animation: ringPop .55s cubic-bezier(.2, 1.7, .3, 1); }
@@ -1261,28 +1277,19 @@ details.whyd ul { margin-top: 6px; padding-left: 14px; display: grid; gap: 4px; 
 
 /* ---------- Motion for 120 Hz (v1.13) ----------
    Everything that moves only changes transform or opacity, which the GPU composites without re-laying out or
-   repainting the page. Tabs crossfade with the View Transitions API (only the visible screen is captured, so the
-   cost is two screen-sized pictures, not a page-tall layer) and the tab pill slides between tabs. */
+   repainting the page. Tabs keep their screen (see .pane), the new one fades in, and the tab pill slides between tabs. */
 
 /* Sliding pill behind the active tab (phone layout) */
 .nav-pill { position: absolute; left: 4px; top: 50%; width: calc((100% - 8px) / var(--nc, 4)); height: 54px; margin-top: -27px;
   border-radius: 999px; pointer-events: none; box-shadow: var(--rim);
   background: radial-gradient(80% 90% at 50% 108%, color-mix(in srgb, var(--accent) 62%, transparent), transparent), rgba(255, 255, 255, .1);   /* a light behind the glass, under the open tab */
-  transform: translateX(calc(var(--ni, 0) * 100%)); transition: transform .42s cubic-bezier(.3, 1.25, .4, 1); view-transition-name: nav-pill; }
+  transform: translateX(calc(var(--ni, 0) * 100%)); transition: transform .42s cubic-bezier(.3, 1.25, .4, 1); }
 #nav .nav-btn { position: relative; z-index: 1; }
 #nav .nav-btn.on { background: transparent; box-shadow: none; }
 @media (min-width: 1000px) {
   .nav-pill { display: none; }
   #nav .nav-btn.on { background: var(--fill-2); }
 }
-
-/* Screen change: a quick crossfade, the new screen rising 8 px */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-.vt-tab::view-transition-old(root) { animation-name: vtOut; }
-.vt-tab::view-transition-new(root) { animation-name: vtIn; }
-::view-transition-group(nav-pill) { animation-duration: .38s; animation-timing-function: cubic-bezier(.3, 1.2, .4, 1); }
-@keyframes vtOut { to { opacity: 0; } }
-@keyframes vtIn { from { opacity: 0; transform: translateY(8px); } }
 
 /* Off-screen cards skip layout and painting until they scroll near the viewport */
 #view .grid > .card { content-visibility: auto; contain-intrinsic-size: auto 240px; }
@@ -1398,7 +1405,7 @@ button.nrow.lock { width: 100%; text-align: left; }
 @media (min-width: 1000px) { #topbar { display: none; } }
 
 @supports (animation-timeline: scroll()) {
-  #view > .page-head h1 { transform-origin: 0 50%; animation: titleAway linear both; animation-timeline: scroll(root); animation-range: 0px 90px; }
+  .pane > .page-head h1 { transform-origin: 0 50%; animation: titleAway linear both; animation-timeline: scroll(root); animation-range: 0px 90px; }
   @keyframes titleAway { to { opacity: 0; transform: translate3d(0, -6px, 0) scale(.94); } }
 }
 

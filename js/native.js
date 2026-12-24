@@ -3,7 +3,8 @@
    • Buttons on that notification (+15s, Skip, Set done) are queued natively and applied here.
    • Reminders are scheduled as exact Android notifications for the next 3 days; opening Galeo clears the ones already shown.
    • Home-screen widgets get fresh data after every change (widgets.js), and habits checked on them are counted here.
-   • Google sign-in and Spotify open in a secure Chrome tab and come back via ledger:// links.
+   • Google sign-in opens Google's own account window (AccountPlugin.java). Apps without it, and Spotify, use a secure Chrome tab
+     that comes back via ledger:// links.
    • Music colors from any player: LedgerPlugin.nowPlaying reads Android's media sessions (see music.js). */
 
 /* Talk to a native plugin through Android's built-in bridge (no Capacitor JS library needed).
@@ -35,7 +36,7 @@ const Native = {
   init() {
     if (!this.isApp) return;
     const reg = n => nativePlugin(n);
-    this.p = { notif: reg('LocalNotifications'), app: reg('App'), browser: reg('Browser'), ledger: reg('Ledger') };
+    this.p = { notif: reg('LocalNotifications'), app: reg('App'), browser: reg('Browser'), ledger: reg('Ledger'), account: reg('Account') };
     reg('SystemBars').setStyle({ style: 'DARK' }).catch(() => { });   // white clock and battery: with a phone in light mode they were black on our black
     document.documentElement.classList.add('native');
     this.p.app.addListener('appUrlOpen', e => this.onUrl(e.url));

@@ -62,7 +62,9 @@ const Helm = (() => {
   const level = () => max(slow, Gfx.lite() || weak ? 2 : 0);
   const sheet = () => { const s = document.querySelectorAll('.sheet-wrap'); return s[s.length - 1] || null; };
   const covered = el => { const s = sheet(); if (s) return !s.contains(el) && !s.classList.contains('see-through'); const top = document.querySelector('.paywall, #intro, .sc-page'); return !!top && !top.contains(el); };   // the welcome's own straw hat (M3) is inside #intro
-  const awake = () => !!(R && host && host.isConnected && seen && size[0] && !covered(host));
+  const awake = () => !!(R && host && host.isConnected && seen && size[0] && !hid(host) && !covered(host));
+  const hid = el => !!el.closest('.pane.off');   // on a tab that isn't open
+  const wanted = () => [...document.querySelectorAll('[data-helm]')].filter(x => !hid(x)).pop() || null;
 
   function makeCanvas() {
     canvas = document.createElement('canvas'); canvas.className = 'helm-canvas'; canvas.setAttribute('aria-hidden', 'true');
@@ -84,8 +86,9 @@ const Helm = (() => {
   }
   /* Called after every render, and when a sheet opens: puts the canvas where it is wanted */
   function sync() {
-    const all = document.querySelectorAll('[data-helm]'), el = all[all.length - 1] || null;
+    const el = wanted();
     hydrate();
+    if (!el && host && host.isConnected) return;   // it waits on its tab, with its canvas: coming back starts nothing again
     if (!el || dead || software()) { if (el !== host) { host = el; seen = false; } wake(); return; }
     if (!canvas) makeCanvas();
     if (el !== host || canvas.parentNode !== el) {
@@ -117,7 +120,8 @@ const Helm = (() => {
     raf = 0; const on = awake(), fire = Fire.seen(seen); if (document.hidden || calm() || (!on && !fire)) return;   // tick() starts it again
     const gap = now - last, lv = level(), want = lv > 1 && now - scrolled < 160 ? 1e9 : lv > 2 ? 31 : lv > 1 || now - touched > 20000 ? 14 : 0;
     if (gap >= want) {
-      last = now; const dt = min(.1, gap / 1000); clock += dt; if (on) { frame(dt); pace(gap, want); }
+      last = now; if (Swipe.on) { raf = requestAnimationFrame(loop); return; }   // the graphics card is for the finger
+      const dt = min(.1, gap / 1000); clock += dt; if (on) { frame(dt); pace(gap, want); }
       if (fire && now - lastFire >= 14) { lastFire = now; Fire.paint(fire, clock); }
     }
     raf = requestAnimationFrame(loop);
@@ -153,7 +157,7 @@ const Helm = (() => {
     img: (i, size, cls = '') => `<img class="helm-img ${cls}" data-pic="${i}" src="${src(i)}" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`,
     /* A place where the helmet moves. The picture is there from the first frame. data-live: ours, morphHTML leaves it alone */
     stage: (i, place, label) => `<div class="helm-stage" data-helm="${i}" data-place="${place}" data-key="helm-${place}-${i}" data-live role="img" aria-label="${esc(label)}"><img class="helm-img" data-pic="${i}" src="${src(i)}" alt="" decoding="async"></div>`,
-    tick() { const all = document.querySelectorAll('[data-helm]'); if ((all[all.length - 1] || null) !== host) sync(); else wake(); },
+    tick() { const el = wanted(); if (el && el !== host) sync(); else wake(); },
     theme(hex) { if (hex !== accent) { accent = hex; drawn = {}; queue = []; } accTo = linear(hex); wake(); },
     get info() { return { at, slow, best, size, level: level(), dead, live: !!raf }; },
   };
@@ -215,7 +219,7 @@ const Fire = (() => {
     COLORS, FOREVER, at, colors, draw, css,
     html: (day, cls = '') => `<span class="fire ${cls}" data-fire="${day}" data-live data-key="fire${day}" aria-hidden="true">${svg(day)}</span>`,
     /* The ones on screen: in the open sheet, or on the page while its top is in view */
-    seen(top) { const s = document.querySelectorAll('.sheet-wrap'), l = s.length ? s[s.length - 1].querySelectorAll('[data-fire]') : top && !document.querySelector('.paywall, #intro, .sc-page') ? document.querySelectorAll('#view [data-fire]') : []; return l.length ? l : null; },
+    seen(top) { const s = document.querySelectorAll('.sheet-wrap'), l = s.length ? s[s.length - 1].querySelectorAll('[data-fire]') : top && !document.querySelector('.paywall, #intro, .sc-page') ? document.querySelectorAll('#view .pane:not(.off) [data-fire]') : []; return l.length ? l : null; },
     paint(list, t) { list.forEach(el => one(el, t)); },
     still() { const l = this.seen(true); if (l) l.forEach(el => { if (!el.classList.contains('live')) one(el, .9); }); },
   };

@@ -27,8 +27,8 @@ const Entry = {
     if (this.known) document.body.insertAdjacentHTML('beforeend', '<div class="entry-mark" aria-hidden="true"><i></i><b></b></div>');
     const n = this.note;
     // Not for yesterday's note, another language, or a link to another screen: then the hat plays and the screen follows when it's ready
-    // and not a note from before the name changed (v1.30): it would show the old name and logo for a moment
-    if (!n || n.app !== 'galeo' || n.day !== this.day() || n.lang !== this.lang || !/^#?(today)?$/.test(location.hash)) return;
+    // and not a note from before each tab had its own pane (v1.49)
+    if (!n || n.app !== 'galeo2' || n.day !== this.day() || n.lang !== this.lang || !/^#?(today)?$/.test(location.hash)) return;
     const nav = document.getElementById('nav');
     document.getElementById('view').innerHTML = n.view; nav.innerHTML = n.nav; nav.style.cssText = n.navStyle;
     this.shown = true;
@@ -43,7 +43,7 @@ const Entry = {
     const root = document.documentElement, mark = document.querySelector('.entry-mark');
     this.release();
     if (this.shown && S.onboarded && route === 'today') {
-      document.getElementById('view').dataset.route = route;
+      Object.assign(paneFor(route).dataset, { route, seen: 1 });
       render();   // patches only what changed (morphHTML): nothing flashes and no entry animation plays again
       if (this.held && this.held.isConnected) this.held.click();
     } else {
@@ -65,12 +65,12 @@ const Entry = {
       if (!S.onboarded) return localStorage.removeItem(this.KEY);   // after a reset nothing of the old progress stays behind
       if (route !== 'today') return;
       const nav = document.getElementById('nav'), root = document.documentElement, t = document.createElement('template');
-      t.innerHTML = document.getElementById('view').innerHTML;
+      t.innerHTML = paneFor('today').outerHTML;
       const song = t.content.querySelector('[data-nowplaying]');
       if (song) song.textContent = '';   // the song will be another one, or none
       t.content.querySelectorAll('.helm-stage canvas, .fire canvas').forEach(n => n.remove());   // what moves can't be saved: its picture stays
       t.content.querySelectorAll('.helm-stage, .fire').forEach(n => n.classList.remove('live'));
-      localStorage.setItem(this.KEY, JSON.stringify({ app: 'galeo', day: this.day(), lang: this.lang, lite: root.classList.contains('gfx-lite'),
+      localStorage.setItem(this.KEY, JSON.stringify({ app: 'galeo2', day: this.day(), lang: this.lang, lite: root.classList.contains('gfx-lite'),
         vars: [...themeVars(themeColors(false)), ...['--glow-o', '--blur-px'].map(k => [k, root.style.getPropertyValue(k)])],
         view: t.innerHTML, nav: nav.innerHTML, navStyle: nav.style.cssText }));
     } catch (e) { }   // storage full: the next opening simply has no note

@@ -54,6 +54,7 @@ const ICONS = {
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+  fold: '<path d="M6 9.5l6 5.5 6-5.5"/>',
   down: '<path d="M12 5v14M5 12l7 7 7-7"/>',
   order: '<path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4"/>',
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
@@ -387,9 +388,10 @@ function xpFloat(amt) {
 const countMemo = {};
 function countUps(fromZero) {
   document.querySelectorAll('[data-count]').forEach(el => {
+    if (el.closest('.pane.off')) return;
     const to = +el.dataset.count, key = el.dataset.ck, from = fromZero ? 0 : (countMemo[key] ?? to);
     countMemo[key] = to;
-    if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmtN(to); return; }
+    if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { setText(el, fmtN(to)); return; }
     const t0 = performance.now(), dur = 700;
     const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmtN(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);

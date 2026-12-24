@@ -33,9 +33,13 @@ function dayRow(e) {
 /* Today's workout, ready before pressing Start (the button is in the hero: one white button per screen) */
 const plannedWorkout = memoState(() => buildWorkout(nextTemplate()));
 function todayCard() {
-  const w = plannedWorkout(), done = workoutsOn(today()).length, now = !done && isTrainingDay();
+  const now = !workoutsOn(today()).length && isTrainingDay();
+  return foldable('plan', now ? "Today's workout" : 'Next workout', 'target', () => todayOpen(now), 'span2');
+}
+function todayOpen(now) {
+  const w = plannedWorkout();
   const tired = now && !dayRested(w.entries.map(e => e.ex));
-  return card(`${cardHead(now ? "Today's workout" : 'Next workout', `<span class="tiny muted">~${workoutMinutes(w)} min</span>`, 'target')}
+  return card(`${cardHead(now ? "Today's workout" : 'Next workout', `<span class="tiny muted">~${workoutMinutes(w)} min</span>${foldBtn('plan')}`, 'target')}
     <p class="day-aim">${esc(w.aim)}</p>
     ${tired ? '<p class="tiny orange-t mt-s">These muscles worked hard yesterday. A rest day would help more than another session.</p>' : ''}
     <ul class="next-list day-list">${w.entries.map(dayRow).join('')}</ul>
@@ -75,7 +79,8 @@ function deloadBanner() {
   return card(`<div class="row center gap"><span class="m-ic">${icon('moon')}</span><div class="grow"><b>Deload week</b><p class="tiny muted">Until ${fmtDate(S.deload.until)} · targets ~10% lighter, one set fewer.</p></div><button class="btn ghost sm" data-act="coachEndDeload">End</button></div>`, 'span2 deload-card');
 }
 /* This week, Monday → Sunday: done sessions, planned sessions (next routines in order), rest days */
-function trainWeekStrip() {
+const trainWeekStrip = () => foldable('strip', 'This week', 'calendar', weekOpen, 'span2');
+function weekOpen() {
   const wk = weekKey(), t = today(), gym = gymMode();
   let queue = [];
   if (gym) { const days = planRoutines(), nx = nextRoutine(); if (nx) queue = [nx, ...days.filter(r => r !== nx).sort((a, b) => lastOfRoutine(a) - lastOfRoutine(b))]; }
@@ -89,7 +94,7 @@ function trainWeekStrip() {
     else { label = 'Rest'; cls = 'rest'; }
     return `<div class="wday ${cls} ${isT ? 'today' : ''}"><span class="tiny">${fmtDate(d, { weekday: 'short' }).slice(0, 2)}</span><b>${cls === 'done' ? icon('check', 'xs') : parseDay(d).getDate()}</b><span class="wl">${esc(label)}</span></div>`;
   }).join('');
-  return card(`${cardHead('This week', `<button class="btn ghost xs" data-act="trainSetup">${icon('calendar', 'xs')} Schedule</button>`, 'calendar')}<div class="week-strip">${cells}</div>`, 'span2');
+  return card(`${cardHead('This week', `<button class="btn ghost xs" data-act="trainSetup">${icon('calendar', 'xs')} Schedule</button>${foldBtn('strip')}`, 'calendar')}<div class="week-strip">${cells}</div>`, 'span2');
 }
 function routineRow(r, next) {
   const groups = [...new Set(r.items.flatMap(it => Object.entries(exGroups(it.ex)).filter(([, f]) => f === 1).map(([g]) => g)))].slice(0, 4);
@@ -108,16 +113,18 @@ function planCard() {
     <p class="tiny muted">${SPLITS[sp] ? esc(SPLITS[sp].blurb) : 'Your own rotation.'} ${S.profile.trainDays} days/week · ${(FOCUS[S.profile.focus] || FOCUS.hypertrophy).name} · ${esc(S.profile.experience)}.</p>
     <ul class="rt-list">${days.map(r => routineRow(r, nx && r.id === nx.id)).join('')}</ul>`, 'span2');
 }
-function routinesCard() {
+const routinesCard = () => foldable('routines', 'My routines', 'edit', routinesOpen);
+function routinesOpen() {
   const mine = (S.routines || []).filter(r => !r.plan);
-  return card(`${cardHead('My routines', lockTag('routines'), 'edit')}
+  return card(`${cardHead('My routines', lockTag('routines') + foldBtn('routines'), 'edit')}
     ${mine.length ? `<ul class="rt-list">${mine.map(r => routineRow(r, false)).join('')}</ul>` : '<p class="tiny muted">Build your own workout — pick exercises, sets, reps and rest. Gym and bodyweight moves can be mixed.</p>'}
     <div class="row gap mt-s wrap"><button class="btn soft" data-act="newRoutine">${icon('plus', 'sm')} New routine</button><button class="btn ghost" data-act="start" data-tpl="custom">${icon('play', 'sm')} Empty workout</button></div>`);
 }
 let histAll = false;   // "See all" on the history card; the screen shows the last 3 until then (H5)
-function historyCard() {
+const historyCard = () => foldable('recent', 'Recent', 'calendar', historyOpen);
+function historyOpen() {
   const hist = [...S.workouts].reverse().slice(0, histAll ? 25 : 3);
-  return card(`${cardHead('Recent', `<span class="tiny muted">${S.workouts.length} total</span>`, 'calendar')}
+  return card(`${cardHead('Recent', `<span class="tiny muted">${S.workouts.length} total</span>${foldBtn('recent')}`, 'calendar')}
     ${hist.length ? `<ul class="history">${hist.map(w => {
       const vol = workoutVolume(w);
       return `<li><details><summary><div class="grow"><p class="h-title">${esc(w.name)} ${(w.prs || []).length ? `<span class="chip gold xs">${w.prs.length} PR</span>` : ''}</p><p class="tiny muted">${relDay(w.date)} · ${w.mins} min · ${sum(w.entries.map(e => doneSets(e).length))} sets · ${vol.kg ? `${fmtN(vol.kg)} kg lifted` : `${vol.reps} reps`}${vol.secs ? ` · ${vol.secs}s holds` : ''}</p></div><span class="xp-tag">+${w.xp}</span></summary>

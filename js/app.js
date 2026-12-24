@@ -1,6 +1,6 @@
 /* GALEO — views, navigation and actions. */
 
-const VERSION = '1.48.0';
+const VERSION = '1.49.0';
 /* Browser engine version (the Android app's WebView updates separately from Chrome), shown under Me for support */
 const engineTag = () => { const m = navigator.userAgent.match(/Chrome\/(\d+)/); return m ? ` · ${/LedgerAndroid|; wv\)/.test(navigator.userAgent) ? 'WebView' : 'Chrome'} ${m[1]}` : ''; };
 const NAV = [
@@ -55,38 +55,67 @@ function parseRoute(r) {
 }
 // History entries pushed for Settings (so Android's back button steps out). Leaving Settings by a tab unwinds them.
 let navDepth = 0, pendingGo = null;
-function go(target, fromHistory = false) {
+function go(target, fromHistory = false, slid = false) {
   const [r, sec] = parseRoute(target);
   if (!fromHistory && navDepth > 0 && r !== 'settings') { pendingGo = target; const n = navDepth; navDepth = 0; history.go(-n); return; }
   if (r === 'habits' && route !== 'habits') habitDay = today();
   if (r === 'me' && route !== 'me') missionTab = readyMissionTab() || missionTab;   // the badge's reward is the first thing on Me (M2)
   const same = route === r && settingsSec === sec;
   const deeper = !fromHistory && r === 'settings' && (route !== 'settings' || (!settingsSec && sec));
+  if (Swipe.on) Swipe.finish(false);   // something else opened a screen in the middle of a swipe
   route = r; settingsSec = sec; clearFx();
   const h = '#' + r + (sec ? '/' + sec : '');
   if (location.hash !== h) { if (deeper) { history.pushState(null, '', h); navDepth++; } else history.replaceState(null, '', h); }
-  const swap = () => { render(true); document.querySelector('.nav-btn.on')?.classList.add('just'); };
-  // A short crossfade between screens. The browser snapshots only what is on screen and fades the two pictures
-  // on the GPU, so it stays smooth at 120 Hz. Skipped for reduced motion, Smooth graphics and software drawing.
-  if (!same && document.startViewTransition && !document.hidden && Gfx.motion()) {
-    document.documentElement.classList.add('vt-tab');
-    const t = document.startViewTransition(swap);
-    t.ready.catch(() => { });   // skipped (e.g. the app went to the background): the screen still changes
-    t.finished.catch(() => { }).finally(() => document.documentElement.classList.remove('vt-tab'));
-  } else swap();
+  render(true); document.querySelector('.nav-btn.on')?.classList.add('just');
+  // The new screen fades in on the GPU. (A View Transition did this before: it stops the whole page while it takes two
+  // pictures of it, which froze slower phones on every change.) After a swipe it is already in place.
+  if (!same && !slid && !document.hidden && Gfx.motion()) onPane().animate([{ opacity: .25, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
 }
 function refresh(flush = true) { syncDailyXP(); checkAchievements(); save(); render(); if (flush) flushLevelUp(); }
 
-/* A new screen (navigation, or a fresh state from the cloud/backup) is built from scratch so its
-   entry animation plays; any other update on the same screen is patched in place (morphHTML). */
-function paintView(v, key, html, fresh) {
-  if (fresh || v.dataset.route !== key) { v.innerHTML = html; v.__html = html; } else morphHTML(v, html);
-  if (v.dataset.route !== key) v.dataset.route = key;
+/* ---------- Panes ----------
+   Each tab has its own pane inside #view and keeps it. Changing tab used to throw the screen away and build the next one from
+   zero (read the HTML, style it, lay it out, paint it): that was the freeze. Now the pane is only hidden, the browser keeps its
+   layout, and coming back patches what changed since (morphHTML), usually nothing. Everything else (Settings, Path, Insights)
+   shares one more pane, built when it opens. `off` = hidden · `near` = hidden but laid out, the one a swipe can bring in. */
+const VIEWS = { today: () => viewToday(), train: () => viewTrain(), habits: () => viewHabits(), me: () => viewMe(), path: () => viewPath(), settings: () => viewSettings(), insights: () => viewInsights() };
+const paneId = key => NAV.some(n => n.id === key) ? key : 'other';
+function paneFor(key, make = true) {
+  const v = document.getElementById('view'), id = paneId(key);
+  let p = v.querySelector(`:scope > [data-pane="${id}"]`);
+  if (!p && make) { p = document.createElement('div'); p.className = 'pane off'; p.dataset.pane = id; v.appendChild(p); }
+  return p;
 }
+const onPane = () => document.querySelector('#view > .pane:not(.off)') || document.getElementById('view');
+function paintPane(p, key, html) {
+  if (p.dataset.route !== key) { p.innerHTML = html; p.__html = html; p.dataset.route = key; delete p.dataset.seen; } else morphHTML(p, html);
+}
+function showPane(p) {
+  if (Swipe.on) return;   // two are on screen: Swipe puts them in order when it ends
+  for (const x of p.parentNode.children) if (x !== p) x.classList.add('off');
+  p.classList.remove('off', 'near');
+}
+/* When nothing is happening: builds the tabs nobody has opened yet, one at a time, and leaves the swipe's neighbor ready */
+let warmT = 0;
+function warmPanes(wait = 700) {
+  clearTimeout(warmT);
+  warmT = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => {
+    if (document.hidden || !S.onboarded || Swipe.on || Swipe.t) return;
+    const near = Swipe.next(); if (near && paneFor(near, false)?.classList.contains('near')) try { drawPane(near); } catch (e) { }   // what changed on this screen may show on that one
+    const next = near && !paneFor(near, false)?.classList.contains('near') ? near : NAV.map(n => n.id).find(id => !paneFor(id, false));
+    if (!next) return;
+    try {   // styled and laid out now too (that is what near + offsetHeight ask for): the browser remembers it while the pane is hidden
+      const p = drawPane(next); p.classList.add('near'); void p.offsetHeight; if (next !== near) p.classList.remove('near');
+    } catch (e) { return; }   // it will say so when it is opened
+    if (next === near) { document.querySelectorAll('#view > .near').forEach(x => x.classList.remove('near')); paneFor(near).classList.add('near'); }
+    warmPanes(120);
+  }, { timeout: 1500 }), wait);
+}
+function drawPane(key) { const p = paneFor(key); paintPane(p, key, stableIds(VIEWS[key], key)); return p; }
 /* The screen's SVG gradient ids restart from zero on every render, so an unchanged figure keeps
-   the same markup and the in-place update skips it. Sheets keep their own ids (no prefix), so no clashes. */
-function stableIds(fn) {
-  const saved = figSeq; figSeq = 0; svgIdPrefix = 'v';
+   the same markup and the in-place update skips it. Each pane has its own prefix and sheets have none, so no clashes. */
+function stableIds(fn, key = '') {
+  const saved = figSeq; figSeq = 0; svgIdPrefix = 'v' + key;
   try { return fn(); } finally { figSeq = saved; svgIdPrefix = ''; }
 }
 /* A screen that throws shows a friendly card instead of freezing or going blank; the tab bar keeps working
@@ -99,23 +128,26 @@ function crashHTML(e) {
 }
 function render(scrollTop = false) {
   const app = document.getElementById('app'), v = document.getElementById('view');
-  if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; v.dataset.route = ''; Intro.show(); renderNav(); Helm.sync(); return; }   // js/intro.js
+  if (!S.onboarded) { app.classList.add('onboarding'); v.innerHTML = ''; Intro.show(); renderNav(); Helm.sync(); return; }   // js/intro.js
   app.classList.remove('onboarding'); Intro.hide(); clockSeen(); helmThemeSync();
   let html, key = route;
-  try { html = stableIds(({ today: viewToday, train: viewTrain, habits: viewHabits, me: viewMe, path: viewPath, settings: viewSettings, insights: viewInsights })[route]); }
+  try { html = stableIds(VIEWS[route], route); }
   catch (e) { console.error(e); ErrLog.add(e, 'render ' + route); html = crashHTML(e); key = 'crash'; }
-  paintView(v, key, html, scrollTop);
+  const p = paneFor(key), shown = !p.classList.contains('off');
+  paintPane(p, key, html);
+  const first = scrollTop && (!p.dataset.seen || (!shown && p.dataset.pane === 'other'));   // rings fill and numbers count the first time a screen opens
+  p.dataset.seen = 1; showPane(p);
   Helm.sync();   // the moving helmet, on the screens that have a place for it (ranks.js, helm.js)
   renderNav();
   if (scrollTop) {
     window.scrollTo({ top: 0 });
     PathView.sync(true);   // Path to King opens where you are
-    v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
-    clearTimeout(render._t); render._t = setTimeout(() => v.classList.remove('enter'), 1200);
+    if (first && !Swipe.on) { p.classList.add('enter'); setTimeout(() => p.classList.remove('enter'), 1200); }
   } else PathView.sync();
-  for (const [sel, cls] of fxQueue) document.querySelectorAll(sel).forEach(n => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); });
+  for (const [sel, cls] of fxQueue) document.querySelectorAll(sel).forEach(n => { if (n.closest('.pane.off')) return; n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); });
   fxQueue = [];
-  countUps(scrollTop);
+  countUps(first);
+  warmPanes();
   Motion.routeChanged(tr(!S.onboarded ? '' : route === 'path' ? 'Path to King' : route === 'insights' ? 'Insights' : route === 'settings' ? ((SETTINGS_SECS.find(x => x.id === settingsSec) || {}).title || 'Settings') : (NAV.find(n => n.id === route) || {}).label || ''));
   tick();
 }
@@ -244,9 +276,12 @@ function readyMissionTab() {
 }
 function missionsCard() {
   if (!can('missions')) return '';
+  return foldable('missions', 'Missions', 'target', missionsOpen, 'missions-card');
+}
+function missionsOpen() {
   const list = missionTab === 'daily' ? dailyMissions() : weeklyMissions();
   const done = list.filter(m => m.claimed).length;
-  return card(`${cardHead('Missions', `<div class="seg sm"><button class="${missionTab === 'daily' ? 'on' : ''}" aria-pressed="${missionTab === 'daily'}" data-act="missionTab" data-v="daily">Daily</button><button class="${missionTab === 'weekly' ? 'on' : ''}" aria-pressed="${missionTab === 'weekly'}" data-act="missionTab" data-v="weekly">Weekly</button></div>`, 'target')}
+  return card(`${cardHead('Missions', `<div class="seg sm"><button class="${missionTab === 'daily' ? 'on' : ''}" aria-pressed="${missionTab === 'daily'}" data-act="missionTab" data-v="daily">Daily</button><button class="${missionTab === 'weekly' ? 'on' : ''}" aria-pressed="${missionTab === 'weekly'}" data-act="missionTab" data-v="weekly">Weekly</button></div>${foldBtn('missions')}`, 'target')}
     <p class="tiny muted">${done}/${list.length} claimed ${missionTab === 'daily' ? '· resets at midnight' : '· resets Monday'}</p>
     <ul class="missions">${list.map(missionRow).join('')}</ul>`, 'missions-card');
 }
@@ -272,6 +307,12 @@ function appearanceHTML() {
     ${musicSettingsHTML()}`;
 }
 
+
+/* A card that can be closed, down to its title. What's closed isn't worked out nor drawn: draw() only runs while it is open.
+   The open card carries foldBtn(id) in its own head. Saved in S.settings.folds, so it follows the person. */
+const folded = id => !!(S.settings.folds || {})[id];
+const foldBtn = id => `<button class="icon-btn fold-btn" data-act="fold" data-v="${id}" aria-expanded="${!folded(id)}" aria-label="${folded(id) ? 'Show this card' : 'Hide this card'}">${icon('fold', 'sm')}</button>`;
+const foldable = (id, title, ic, draw, cls = '') => folded(id) ? `<section class="card glass tint folded ${cls}" data-act="fold" data-v="${id}">${cardHead(title, foldBtn(id), ic)}</section>` : draw();
 
 /* =====================================================================
    TRAIN
@@ -503,10 +544,10 @@ function viewMe() {
     <div class="stat glass"><b data-count="${li.xp}" data-ck="xptotal">${fmtN(li.xp)}</b><span>Total XP</span></div>
   </div>
   <div class="grid">
-    ${card(`${cardHead('Bodyweight', `<button class="btn soft sm" data-act="weighIn">${icon('plus', 'xs')} Log</button>`, 'scale')}${lineChart(bw, { unit: ' kg' })}
-      ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`)}
-    ${can('analytics') ? card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
-      <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`) : lockedRows('analytics')}
+    ${foldable('weight', 'Bodyweight', 'scale', () => card(`${cardHead('Bodyweight', `<button class="btn soft sm" data-act="weighIn">${icon('plus', 'xs')} Log</button>${foldBtn('weight')}`, 'scale')}${lineChart(bw, { unit: ' kg' })}
+      ${S.goal && S.goal.type === 'weight' ? `<p class="tiny muted mt-s">Goal: ${S.goal.target} kg</p>` : ''}`))}
+    ${can('analytics') ? foldable('perweek', 'Workouts per week', 'chart', () => card(`${cardHead('Workouts per week', `<button class="link" data-act="openInsights" data-k="month">Insights ${icon('right', 'xs')}</button>${foldBtn('perweek')}`, 'chart')}${barChart(perWeek, labels, { goal: p.trainDays })}
+      <button class="btn soft wide mt" data-act="openInsights" data-k="week">${icon('chart', 'sm')} Weekly, monthly and yearly insights</button>`)) : lockedRows('analytics')}
     ${hzAllMap()}
     ${card(planCardHTML(), 'plan-card-me')}
     ${accountCard()}
@@ -817,6 +858,12 @@ const Updater = {
    ACTIONS (click)
    ===================================================================== */
 const ACT = {
+  fold: (d, el) => {
+    const f = { ...(S.settings.folds || {}) }, open = !!f[d.v]; if (open) delete f[d.v]; else f[d.v] = true;
+    S.settings.folds = f; SFX.play('tap'); haptic(6); save(); render();
+    const card = open && onPane().querySelector(`.fold-btn[data-v="${d.v}"]`)?.closest('section');
+    if (card && Gfx.motion()) card.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  },
   settingsBack: () => { if (navDepth > 0) history.back(); else go(settingsSec ? 'settings' : 'me'); },
   closeSheet: () => closeSheet(),
   confirmYes: () => { const cb = confirmCb; confirmCb = null; closeSheet(true); cb && cb(); },
@@ -884,7 +931,7 @@ const ACT = {
   },
   weighIn: () => openSheet(`<h3 class="sheet-title">Weigh in</h3><p class="muted small">Best: morning, after the bathroom, before eating. Once a week is enough.</p>
     <input class="inp mt" type="number" inputmode="decimal" step="0.1" id="wVal" placeholder="kg" value="${latestWeight() || ''}" data-enter="saveWeight"><button class="btn primary wide mt" data-act="saveWeight">Save</button>`),
-  saveWeight: () => { const v = parseFloat(String(document.getElementById('wVal').value).replace(',', '.')); if (!(v >= 30 && v <= 200)) return toast('Enter a weight in kg'); logWeight(v); closeSheet(); refresh(); },
+  saveWeight: () => { const v = parseFloat(String(document.getElementById('wVal').value).replace(',', '.')); if (!inBody('weight', v)) return toast('Enter a weight between 30 and 200 kg'); logWeight(v); closeSheet(); refresh(); },
 
   /* Skills */
   openSkill: d => openSheet(skillSheet(d.skill), { cls: 'tall' }),
@@ -992,15 +1039,16 @@ const ACT = {
     const p = S.profile;
     openSheet(`<h3 class="sheet-title">Edit profile</h3><div class="form-grid">
       <label class="field span2"><span>Name</span><input class="inp" id="pfName" value="${esc(p.name)}"></label>
-      <label class="field"><span>Height (cm)</span><input class="inp" id="pfH" type="number" value="${p.heightCm}"></label>
-      <label class="field"><span>Age</span><input class="inp" id="pfAge" type="number" value="${p.age}"></label>
+      <label class="field"><span>Height (cm)</span><input class="inp" id="pfH" type="number" inputmode="numeric" min="${BODY_LIMITS.height[0]}" max="${BODY_LIMITS.height[1]}" value="${p.heightCm}"></label>
+      <label class="field"><span>Age</span><input class="inp" id="pfAge" type="number" inputmode="numeric" min="${BODY_LIMITS.age[0]}" max="${BODY_LIMITS.age[1]}" value="${p.age}"></label>
       <label class="field"><span>Sex</span><select id="pfSex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option></select></label>
       </div><button class="btn primary wide mt" data-act="saveProfile">Save</button>`);
   },
   saveProfile: () => {
-    const p = S.profile;
-    p.name = document.getElementById('pfName').value.trim(); p.heightCm = +document.getElementById('pfH').value || p.heightCm;
-    p.age = +document.getElementById('pfAge').value || p.age; p.sex = document.getElementById('pfSex').value;
+    const p = S.profile, h = Math.round(+document.getElementById('pfH').value), age = Math.floor(+document.getElementById('pfAge').value);
+    if (h !== p.heightCm && !inBody('height', h)) return toast('Enter a height between 120 and 250 cm');
+    if (age !== p.age && !inBody('age', age)) return toast('Enter an age between 10 and 99');
+    p.name = document.getElementById('pfName').value.trim(); p.heightCm = h; p.age = age; p.sex = document.getElementById('pfSex').value;
     closeSheet(); refresh();
   },
   exportData: () => { downloadJSON(JSON.stringify(S, null, 1), `ledger-backup-${today()}.json`); toast('Backup downloaded'); },
@@ -1148,6 +1196,7 @@ Billing.init();   // Google Play subscriptions (Android app with a RevenueCat ke
 // Pieces that only depend on the saved state are remembered between renders (memoState in ui.js)
 Gfx.init();
 Motion.init();
+Swipe.init();
 dayCompletion = memoState(dayCompletion);
 dayShare = memoState(dayShare);
 weeklyReview = memoState(weeklyReview);

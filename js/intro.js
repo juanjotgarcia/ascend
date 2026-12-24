@@ -86,7 +86,8 @@ const Intro = {
       </div>`;
     document.body.appendChild(el);
     el.addEventListener('click', e => this.click(e));
-    el.addEventListener('input', e => { const x = e.target; if (x.name) { this.a[x.name] = x.name === 'name' ? x.value.replace(/^\s+/, '') : x.value; this.check(); } });
+    el.addEventListener('input', e => { const x = e.target; if (x.name === 'name') this.a.name = x.value.replace(/^\s+/, ''); else if (x.name) this.number(x); this.check(); });
+    el.addEventListener('focusout', e => { const x = e.target, L = BODY_LIMITS[x.name]; if (L && x.value && +x.value < L[0]) this.limit(x, `min ${L[0]}`); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); const b = this.btn(); if (!b.disabled) b.click(); else e.target.blur(); } });
     el.addEventListener('contextmenu', e => { if (!e.target.matches('input')) e.preventDefault(); });   // holding the button is part of the story
     this.onPop = () => { if (!this.guard) return; this.guard = false; if (this.step > 0) { this.back(); if (this.step > 0) this.hold(); } };
@@ -225,11 +226,29 @@ const Intro = {
     if (sc.do) sc.do.call(this, z, b);
   },
 
+  /* A number being typed: only digits (weight takes one decimal), and never past the limit. The key that would pass it does nothing,
+     and the unit under the number says the limit for a moment */
+  number(x) {
+    const k = x.name, most = (BODY_LIMITS[k] || [0, 99])[1], raw = x.value.replace(',', '.');
+    let v = (k === 'weight' ? (raw.replace(/[^\d.]/g, '').match(/^\d*\.?\d?/) || [''])[0] : raw.replace(/\D/g, '')).replace(/^0+(?=\d)/, '');
+    const over = +v > most; if (over) v = String(this.a[k] ?? '');
+    if (x.value !== v) x.value = v;
+    this.a[k] = v;
+    if (over) this.limit(x, `max ${most}`); else this.limit(x, '');
+  },
+  limit(x, say) {
+    const box = x.closest('label'), em = box && box.querySelector('em');
+    if (say) { const n = box || x; n.classList.remove('no'); void n.offsetWidth; n.classList.add('no'); haptic(20); }
+    if (!em) return;
+    clearTimeout(em._t); box.classList.toggle('bad', !!say); setText(em, tr(`${say ? say + ' ' : ''}${em.dataset.u}`));
+    if (say.startsWith('max')) em._t = setTimeout(() => this.limit(x, ''), 1800);
+  },
+
   /* ---------- What the answers turn into ---------- */
   gym() { return this.a.style === 'gym'; },
   noBar() { return !this.gym() && this.a.bars === 'none'; },
   schedule() { return [...this.a.week].sort((x, y) => x - y); },
-  kg() { const w = +this.a.weight; return w >= 30 && w <= 300 ? w : 0; },
+  kg() { return inBody('weight', this.a.weight) ? +this.a.weight : 0; },
   level() { const pu = +this.a.pullups || 0; return this.gym() ? this.a.experience : pu >= 15 ? 'advanced' : pu >= 5 ? 'intermediate' : 'beginner'; },
   /* The first Main Quest: one they can climb today with what they have, on the Free plan */
   quest() {
@@ -247,7 +266,7 @@ const Intro = {
      Counting 7 good days in 10, because nobody does all of them */
   pace() { return .7 * (10 * this.a.habits.length + 30) + .8 * 95 * this.a.week.length / 7; },
   finish(account) {
-    const a = this.a, gym = this.gym(), age = +a.age, d = { name: a.name.trim(), height: a.height, weight: this.kg(), age: a.age, sex: a.sex,
+    const a = this.a, gym = this.gym(), age = inBody('age', a.age) ? +a.age : 0, d = { name: a.name.trim(), height: inBody('height', a.height) ? a.height : '', weight: this.kg(), age: inBody('age', a.age) ? a.age : '', sex: a.sex,
       pullups: a.pullups, pushups: a.pushups, dips: a.dips, pistol: 'no', trainDays: a.week.length, schedule: this.schedule(),
       bodyGoal: a.goal === 'muscle' ? 'gain' : a.goal === 'fat' ? 'cut' : 'maintain',
       goal: this.quest().id, target: this.reach().to, weeks: a.weeks, why: '', discipline: gym ? 'gym' : 'cal',
@@ -386,7 +405,7 @@ const OB = [
     } },
 
   { id: 'start', cam: 'corner', aura: OB_BLUE, rings() { return [this.a.week.length / 7, 1]; }, html() {
-      const a = this.a, num = (k, l, fig) => `<div class="ob-num"><span class="ob-fig">${figureSVG(fig, 60)}</span><span class="grow">${l}</span><button data-z="num" data-k="${k}" data-d="-1" aria-label="Less">${icon('minus', 'sm')}</button><input name="${k}" type="number" inputmode="numeric" min="0" max="99" value="${esc(a[k])}" aria-label="${l}"><button data-z="num" data-k="${k}" data-d="1" aria-label="More">${icon('plus', 'sm')}</button></div>`;
+      const a = this.a, num = (k, l, fig) => `<div class="ob-num"><span class="ob-fig">${figureSVG(fig, 60)}</span><span class="grow">${l}</span><button data-z="num" data-k="${k}" data-d="-1" aria-label="Less">${icon('minus', 'sm')}</button><input name="${k}" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(a[k])}" aria-label="${l}"><button data-z="num" data-k="${k}" data-d="1" aria-label="More">${icon('plus', 'sm')}</button></div>`;
       if (this.gym()) return `<h2>Where are you today?</h2><p class="ob-say">It sets your first weights. The log corrects them fast.</p>
         <div class="lv ink ob-form">${obField('Experience', obSeg('experience', [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']], a.experience, 'Experience'))}
         ${obField('Where do you train?', obSeg('kit', [['gym', 'Full gym'], ['home', 'Home gym'], ['db', 'Dumbbells']], a.kit, 'Where do you train?'))}</div>`;
@@ -394,8 +413,8 @@ const OB = [
         <div class="lv ink ob-form">${num('pullups', 'Pull-ups', 'pullup')}${num('pushups', 'Push-ups', 'pushup')}${num('dips', 'Dips', 'dip')}
         ${obField('What can you use?', obSeg('bars', [['both', 'Pull-up & dip bars'], ['bar', 'Pull-up bar'], ['none', 'Nothing yet']], a.bars, 'What can you use?'))}</div>`; } },
 
-  { id: 'body', cam: 'corner', aura: OB_BLUE, rings() { return [this.a.week.length / 7, 1]; }, ok() { const a = this.a, w = this.kg(); return !!w && +a.height >= 120 && +a.height <= 230 && +a.age >= 10 && +a.age <= 100; }, html() {
-      const a = this.a, f = (k, l, ph, u) => `<label><span>${l}</span><input name="${k}" type="number" inputmode="decimal" value="${esc(a[k])}" placeholder="${ph}"><em>${u}</em></label>`;
+  { id: 'body', cam: 'corner', aura: OB_BLUE, rings() { return [this.a.week.length / 7, 1]; }, ok() { return ['age', 'height', 'weight'].every(k => inBody(k, this.a[k])); }, html() {
+      const a = this.a, f = (k, l, ph, u) => `<label><span>${l}</span><input name="${k}" type="text" inputmode="${k === 'weight' ? 'decimal' : 'numeric'}" maxlength="${k === 'age' ? 3 : k === 'height' ? 4 : 6}" autocomplete="off" value="${esc(a[k])}" placeholder="${ph}"><em data-u="${u}" aria-live="polite">${u}</em></label>`;
       return `<h2>So it fits your body.</h2><p class="ob-say">They set your first weights and what to leave out.</p>
       <div class="lv ink ob-form"><div class="ob-three">${f('age', 'Age', '22', 'yrs')}${f('height', 'Height', '171', 'cm')}${f('weight', 'Weight', '61', 'kg')}</div>
       ${obSeg('sex', [['m', 'Male'], ['f', 'Female']], a.sex, 'Sex')}

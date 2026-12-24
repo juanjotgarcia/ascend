@@ -10,6 +10,19 @@
 
 const RELEASES = [
   {
+    v: '1.49.0', date: '2026-12-24',
+    title: 'Lighter and closer',
+    intro: 'Changing screens no longer builds them again, and Train is one swipe away.',
+    items: [
+      ['new', 'Swipe between Today and Train', 'Slide your finger sideways and the other screen comes with it. The menu below works as always.'],
+      ['improved', 'Screens that stay ready', 'Today, Train, Habits and Me keep their place while you look at another one, so changing between them is faster.'],
+      ['new', 'Close the cards you don\'t need', 'Tap the small arrow of a card and only its title stays. Tap again and it is all back.'],
+      ['fixed', 'Clean habit maps', 'The specks over the small maps in Habits should be gone, and checking a habit no longer throws confetti.'],
+      ['new', 'Google, without leaving the app', 'With the newest Android app, you choose your Google account in a window over Galeo.'],
+      ['new', 'Widgets that follow your phone', 'Settings → Widgets → Customize has a new tone, Auto: light by day, black in dark mode. It needs the newest Android app.'],
+    ],
+  },
+  {
     v: '1.48.0', date: '2026-12-24',
     title: 'Your days, alive',
     intro: 'A new way to see your habits, a new welcome and one Galeo.',

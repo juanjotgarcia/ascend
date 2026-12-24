@@ -9,3 +9,5 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '971517539361',
   appId: '1:971517539361:web:ec9329b2df84037bdd5f60',
 };
+/* The project's web client id: Google's account window in the Android app makes its proof for it (public too) */
+const GOOGLE_CLIENT = '971517539361-qf66fm31e0k41elijag17aovtl98pp0c.apps.googleusercontent.com';

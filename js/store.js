@@ -55,7 +55,8 @@ function defaultState() {
     sub: null,             // subscription as Google Play / RevenueCat last reported it (plans.js)
     seenAt: 0,             // the latest time this progress was open (clockSeen): a phone clock behind it pauses XP
     seen: [],              // the days it was open, the last 400 (quit-habit milestones need real days, habits.js)
-    settings: { habitOrder: false,   // true: the person arranged their habits, and S.habits is in that order (habits.js)
+    settings: { folds: {},   // the cards the person closed: { id: true } (foldable, app.js)
+      habitOrder: false,   // true: the person arranged their habits, and S.habits is in that order (habits.js)
       glassMl: 250, restSec: 90, sound: true, waterTarget: 0, kcalTarget: 0, proteinTarget: 0, faith: false,
       theme: { ...THEME_DEFAULTS, colors: {} },
       review: { day: 1, auto: true, week: true, month: true, quarter: true, year: true },   // weekly review day: 0 = Sunday
@@ -229,6 +230,9 @@ function removeXP(key) { if (S.xpLog[key]) { delete S.xpLog[key]; return true; }
 function xpOnDay(k) { let t = 0; for (const v of Object.values(S.xpLog)) if (dayKey(new Date(v[1])) === k) t += v[0]; return t; }
 
 /* ---------- Common selectors ---------- */
+/* What a body can measure: [least, most]. The welcome, the profile and the weigh-in all read it */
+const BODY_LIMITS = { age: [10, 99], height: [120, 250], weight: [30, 200] };
+const inBody = (k, v) => +v >= BODY_LIMITS[k][0] && +v <= BODY_LIMITS[k][1];
 function latestWeight() { const b = S.bodyweight; return b.length ? b[b.length - 1].kg : null; }
 function workoutsOn(k) { return S.workouts.filter(w => w.date === k); }
 function familyLevel(fam) {

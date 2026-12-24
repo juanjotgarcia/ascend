@@ -39,7 +39,23 @@ const Cloud = {
     return this.loading;
   },
 
-  /* Android: sign-in runs in a Chrome tab (auth.html) and comes back as a ledger://auth link. Any web page can open
+  /* Android: Google's account window opens over the app and hands the proof straight to it. An older app without that window, or a
+     phone where Google can't open it, goes through the Chrome tab below. */
+  async nativeSignIn() {
+    if (this.asking) return;
+    this.asking = true;
+    try {
+      const loading = this.load();   // while they choose the account
+      const r = await Native.p.account.google({ client: GOOGLE_CLIENT });
+      if (!r || !r.token) { this.pendingDelete = 0; return; }   // they closed it
+      if (!(await loading)) { this.pendingDelete = 0; toast('Can\'t reach Google right now — check your connection'); return; }
+      try { await this.useTokens(r.token, null); } catch (e) { toast(`Couldn't finish: ${esc(e.message || e)}`); }
+    } catch (e) {
+      if (e && e.code === 'network') { this.pendingDelete = 0; toast('Can\'t reach Google right now — check your connection'); }
+      else { console.warn('account window', e); this.openAuthTab(); }
+    } finally { this.asking = false; }
+  },
+  /* The Chrome tab (auth.html) signs in and comes back as a ledger://auth link. Any web page can open
      such a link with tokens for a different Google account, which would sign the app into that account and upload
      this person's progress to it. So the app sends a one-time code out and only accepts a link that brings it back. */
   openAuthTab() {
@@ -53,7 +69,7 @@ const Cloud = {
     return !!(state && saved.nonce && state === saved.nonce && Date.now() - saved.at < 15 * 60000);   // one use, 15 minutes
   },
   async signIn() {
-    if (Native.isApp) { this.openAuthTab(); return; }
+    if (Native.isApp) return this.nativeSignIn();
     if (!(await this.load())) { toast('Can\'t reach Google right now — check your connection'); return; }
     const p = new firebase.auth.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -68,6 +84,9 @@ const Cloud = {
     if (!idToken && !accessToken) throw new Error('No sign-in token received');
     if (!this.authStateOk(state)) { this.pendingDelete = 0; throw new Error('this sign-in link didn\'t come from this app. Tap Continue with Google again'); }
     if (!(await this.load())) throw new Error('Can\'t reach Google right now');
+    return this.useTokens(idToken, accessToken);
+  },
+  async useTokens(idToken, accessToken) {
     const cred = firebase.auth.GoogleAuthProvider.credential(idToken || null, accessToken || null);
     // Coming back from the "confirm it's you" step of Delete account
     if (this.pendingDelete && this.user && Date.now() - this.pendingDelete < 10 * 60000) {
@@ -82,19 +101,20 @@ const Cloud = {
     if (this.unsynced()) await this.push();
     if (this.unsub) { this.unsub(); this.unsub = null; }
     await this.auth.signOut();
+    if (Native.isApp) Native.p.account.forget().catch(() => { });   // next time Google asks which account
     this.setMeta({ uid: null, syncedAt: 0 });
     toast('Signed out — your progress stays on this device');
   },
 
   /* Delete account (Google Play requires it in-app): removes users/{uid} and every part, then the sign-in itself.
      Firebase only deletes an account signed in during the last few minutes, so older sessions confirm with Google first
-     (a popup on the web; on Android the Chrome tab comes back to signInWithTokens, which finishes the job). */
+     (a popup on the web, Google's window on Android; useTokens finishes the job). */
   async deleteAccount() {
     if (!this.user) return;
     const fresh = Date.now() - new Date(this.user.metadata.lastSignInTime || 0).getTime() < 4 * 60000;
     if (!fresh) {
       this.pendingDelete = Date.now();
-      if (Native.isApp) { toast('Confirm it\'s you with Google to finish deleting'); this.openAuthTab(); return; }
+      if (Native.isApp) { toast('Confirm it\'s you with Google to finish deleting'); return this.nativeSignIn(); }
       const p = new firebase.auth.GoogleAuthProvider();
       p.setCustomParameters({ login_hint: this.user.email || '' });
       try { await this.user.reauthenticateWithPopup(p); }

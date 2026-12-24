@@ -78,7 +78,7 @@ const Motion = {
     }
     if (!v.classList.contains('stretching')) {
       v.classList.add('stretching');
-      this.head = p > 0 ? v.querySelector(':scope > header, :scope > .hero') : null;
+      this.head = p > 0 ? onPane().querySelector(':scope > header, :scope > .hero') : null;
     }
     v.style.transform = `translate3d(0,${p.toFixed(2)}px,0)`;
     // The title lags behind the content when pulled down, opening a soft gap (like the reference).
@@ -131,7 +131,7 @@ const Motion = {
     if (!this.bar) return;
     if (this.dirty) {
       this.dirty = false;
-      const v = this.view, h = v && !document.querySelector('#app.onboarding') && !v.querySelector('.sticky-head') && v.querySelector('h1');
+      const v = onPane(), h = v && !document.querySelector('#app.onboarding') && !v.querySelector('.sticky-head') && v.querySelector('h1');
       this.barAt = h ? h.getBoundingClientRect().bottom + scrollY - this.bar.offsetHeight * 0.6 : Infinity;
     }
     const on = scrollY > this.barAt;
@@ -159,5 +159,84 @@ const Motion = {
     if (this.pt) { clearTimeout(this.pt); this.pt = 0; if (cancel) return; el.classList.add('pressed'); }
     if (cancel) { el.classList.remove('pressed'); return; }
     setTimeout(() => el.classList.remove('pressed'), 110);
+  },
+};
+
+/* ---------- Swipe between Today and Train (v1.49) ----------
+   The two screens sit side by side and follow the finger; the pill in the menu goes with them. Letting go past 40% of the way, or with
+   a quick flick, changes the tab; otherwise they go back. The neighbor is ready beforehand (warmPanes, app.js), so the first
+   frame of a swipe builds nothing. What already uses a sideways finger keeps it: the helmet, rows that scroll, text fields, charts. */
+const Swipe = {
+  TABS: ['today', 'train'], on: null, t: null, done: null,   // on: a swipe in progress { to, dir, cur, pane, x }
+
+  init() {
+    const o = { passive: true };
+    addEventListener('touchstart', e => this.start(e), o);
+    addEventListener('touchmove', e => this.move(e), o);
+    addEventListener('touchend', () => this.end(false), o);
+    addEventListener('touchcancel', () => this.end(true), o);
+  },
+  /* The tab beside the open one, or null */
+  next() { const i = this.TABS.indexOf(route); return i < 0 || innerWidth >= 1000 ? null : this.TABS[i + 1] || this.TABS[i - 1]; },
+  taken(el) {
+    if (el.closest('[data-helm], input, select, textarea, .hz-area')) return true;
+    for (let n = el; n && n.id !== 'view'; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+    return false;
+  },
+  start(e) {
+    if (this.done) this.done();   // a touch while the last swipe is still arriving: it arrives now
+    this.t = null;
+    if (e.touches.length !== 1 || !S.onboarded || !this.next() || !e.target.closest('#view') || Motion.blocked(e.target)) return;
+    this.t = { x: e.touches[0].clientX, y: e.touches[0].clientY, el: e.target, seen: [] };
+  },
+  move(e) {
+    const d = this.t; if (!d) return;
+    if (e.touches.length !== 1) return this.end(true);
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (!this.on) {
+      const dx = x - d.x, dy = y - d.y, ax = Math.abs(dx), ay = Math.abs(dy);
+      if (ay > 10 && ay >= ax) { this.t = null; return; }   // a scroll
+      if (ax < 12 || ax < ay * 1.3) return;
+      const dir = dx < 0 ? 1 : -1, to = this.TABS[this.TABS.indexOf(route) + dir];
+      if (!to || this.taken(d.el)) { this.t = null; return; }
+      if (!this.begin(to, dir)) { this.t = null; return; }
+      d.x = x;
+    }
+    d.seen.push([e.timeStamp, x]); while (d.seen.length > 2 && e.timeStamp - d.seen[0][0] > 90) d.seen.shift();
+    this.place(Math.max(0, Math.min(innerWidth, (d.x - x) * this.on.dir)));
+  },
+  begin(to, dir) {
+    const cur = onPane(); let pane;
+    try { pane = drawPane(to); } catch (err) { return false; }
+    Motion.up(); Motion.pressUp(true); Motion.barOn = false; if (Motion.bar) Motion.bar.classList.remove('on');
+    pane.dataset.seen = 1; pane.classList.remove('off', 'near'); pane.classList.add('slide'); pane.style.top = scrollY + 'px'; cur.classList.add('leave');
+    document.getElementById('nav').classList.add('drag');
+    this.on = { to, dir, cur, pane, x: 0, w: innerWidth };
+    return true;
+  },
+  at(x) { const { dir, w } = this.on; return [`translate3d(${-x * dir}px,0,0)`, `translate3d(${(w - x) * dir}px,0,0)`]; },
+  place(x) {
+    const o = this.on, [a, b] = this.at(x); o.x = x; o.cur.style.transform = a; o.pane.style.transform = b;
+    document.getElementById('nav').style.setProperty('--ni', NAV.findIndex(n => n.id === route) + o.dir * x / o.w);
+  },
+  end(cancel) {
+    const d = this.t, o = this.on; this.t = null; if (!o || this.done) return;
+    const [a, b] = d ? [d.seen[0], d.seen[d.seen.length - 1]] : [], v = a && b[0] > a[0] ? (a[1] - b[1]) / (b[0] - a[0]) * o.dir : 0;   // px per ms, towards the new screen
+    const yes = !cancel && (v > .35 || (o.x > o.w * .4 && v > -.2)), left = yes ? o.w - o.x : o.x;
+    if (yes) { SFX.play('nav'); haptic(6); }
+    const nav = document.getElementById('nav'); nav.classList.remove('drag'); nav.style.setProperty('--ni', NAV.findIndex(n => n.id === (yes ? o.to : route)));
+    const ms = Motion.on() ? Math.max(140, Math.min(320, left / Math.max(Math.abs(v), 1.1))) : 0, to = this.at(yes ? o.w : 0), opt = { duration: ms, easing: 'cubic-bezier(.22, .9, .3, 1)', fill: 'forwards' };
+    const moves = [o.cur.animate([{ transform: o.cur.style.transform }, { transform: to[0] }], opt), o.pane.animate([{ transform: o.pane.style.transform }, { transform: to[1] }], opt)];
+    const timer = setTimeout(() => this.done && this.done(), ms + 60);
+    this.done = () => { clearTimeout(timer); moves.forEach(m => m.cancel()); this.finish(yes); };
+    moves[1].onfinish = () => this.done && this.done();
+  },
+  /* Both panes back to normal, in the same frame as the change of tab: nothing jumps */
+  finish(yes) {
+    const o = this.on; this.done = this.t = null; if (!o) return;
+    o.cur.classList.remove('leave'); o.pane.classList.remove('slide'); o.cur.style.transform = o.pane.style.transform = o.pane.style.top = '';
+    document.getElementById('nav').classList.remove('drag'); this.on = null;
+    if (yes) go(o.to, false, true);
+    else { o.pane.classList.add('off'); renderNav(); document.getElementById('nav').style.setProperty('--ni', NAV.findIndex(n => n.id === route)); Motion.routeChanged(Motion.barTitle ? Motion.barTitle.textContent : ''); warmPanes(); }
   },
 };

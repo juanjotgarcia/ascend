@@ -98,7 +98,7 @@ const WIDGETS = [
 ];
 /* ---------- How the two habit widgets look (S.settings.widgets) ----------
    The first one of each list is the standard look. WidgetArt.Look reads the same names. */
-const WG_LOOK = { glass: ['color', 'black', 'light'], clear: ['soft', 'clear', 'solid'], shape: ['squares', 'dots'], ink: ['color', 'mono'], glow: true, streak: true, rate: true, letters: true };
+const WG_LOOK = { glass: ['color', 'black', 'light', 'auto'], clear: ['soft', 'clear', 'solid'], shape: ['squares', 'dots'], ink: ['color', 'mono'], glow: true, streak: true, rate: true, letters: true };
 function widgetLook() {
   const mine = isObj(S.settings.widgets) ? S.settings.widgets : {};
   return Object.fromEntries(Object.entries(WG_LOOK).map(([k, v]) => [k, Array.isArray(v) ? (v.includes(mine[k]) ? mine[k] : v[0]) : typeof mine[k] === 'boolean' ? mine[k] : v]));
@@ -127,7 +127,7 @@ function widgetCustomize() {
   return `<div class="wg-top"><div class="wg-stage"${a ? ` style="--w1:${a};--w2:${b};--w3:${c}"` : ''}>${WG.pic ? `<img src="${esc(WG.pic)}" alt="Your widget, as it will look">` : ''}</div>
       <div class="seg sm">${[['habit', 'One habit'], ['habits', 'Habits']].map(([v, l]) => `<button class="${WG.kind === v ? 'on' : ''}" data-act="wgKind" data-v="${v}">${l}</button>`).join('')}</div></div>
     ${card(`${cardHead('Glass')}
-      ${pick('glass', 'Tone', [['color', 'Color'], ['black', 'Black'], ['light', 'Light']], { color: WG.kind === 'habit' ? 'The glass takes the color of the habit.' : 'The glass takes the color of your theme, or of the song.', black: 'Black and gray glass. The days keep their color.', light: 'Pale glass with dark words.' }[L.glass])}
+      ${pick('glass', 'Tone', [['color', 'Color'], ['black', 'Black'], ['light', 'Light'], ['auto', 'Auto']], { auto: Native.widgetsV && Native.widgetsV < 6 ? 'Auto comes with the newest Galeo app. Until you install it, your widgets stay in color.' : 'Light glass by day, black glass when your phone is in dark mode.', color: WG.kind === 'habit' ? 'The glass takes the color of the habit.' : 'The glass takes the color of your theme, or of the song.', black: 'Black and gray glass. The days keep their color.', light: 'Pale glass with dark words.' }[L.glass])}
       ${pick('clear', 'See-through', [['clear', 'Clear'], ['soft', 'Medium'], ['solid', 'Solid']], { clear: 'Best on a calm wallpaper.', soft: 'Easy to read on any photo.', solid: 'Nothing shows through.' }[L.clear])}`, 'wg-set')}
     ${card(`${cardHead('Days')}
       ${pick('shape', 'Shape', [['squares', 'Squares'], ['dots', 'Circles']])}
